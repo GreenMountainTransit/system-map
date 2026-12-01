@@ -3158,12 +3158,22 @@ function restoreBusFocus() {
   buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
   document.getElementById("announce").textContent = "Showing the routes you had selected.";
 }
+// The zoom that shows about half of this route around a hovered stop: one level closer than fitting the whole route.
+const halfZoom = {};
+function halfRouteZoom() {
+  const rid = routeParam; if (halfZoom[rid]) return halfZoom[rid];
+  const b = new mapboxgl.LngLatBounds();
+  for (const f of linesData?.features || []) if (f.properties.route_id === rid) for (const c of f.geometry.coordinates) b.extend(c);
+  if (b.isEmpty()) return Math.max(map.getZoom(), 14);
+  const whole = map.cameraForBounds(b, { padding: panelPad() })?.zoom ?? 13;
+  return (halfZoom[rid] = Math.min(16, Math.max(11.5, whole + 0.7))); // a little more than half the route in view
+}
 { let hoverTimer = null;
   document.addEventListener("mouseover", (e) => {
     const row = e.target.closest?.(".stop-list .stop-row[data-stop]"); clearTimeout(hoverTimer);
     if (!row || !matchMedia("(hover: hover)").matches || followState) return;
     hoverTimer = setTimeout(() => { const s = stopsById[row.dataset.stop]; if (!s) return;
-      map.easeTo({ center: s.coords, zoom: Math.max(map.getZoom(), 15.5), padding: panelPad(), duration: reduceMotion ? 0 : 600 }); }, 250);
+      map.easeTo({ center: s.coords, zoom: halfRouteZoom(), padding: panelPad(), duration: reduceMotion ? 0 : 600 }); }, 250);
   });
 }
 function closeStop() {
