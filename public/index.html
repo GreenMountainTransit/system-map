@@ -911,9 +911,8 @@ function ctrlHint(text, selector = ".expand-ctrl:not([hidden]) .expand-btn", kee
       ctrlHint(`${tapOrClick()} a location on the map to see nearby service`, ".spot-btn", true);
       ctrlHint(isFullscreen() || new URLSearchParams(location.search).get("full") === "1" ? "Minimize" : "Expand to full screen", ".expand-ctrl:not([hidden]) .expand-btn", true);
     }, 500); };
-  // Only on this device's very first visit (remembered in its browser), and never in the full-page tab.
-  const firstVisit = (() => { try { if (localStorage.getItem("gmt-hints-seen")) return false; localStorage.setItem("gmt-hints-seen", "1"); return true; } catch { return true; } })();
-  if (firstVisit && new URLSearchParams(location.search).get("full") !== "1")
+  // Every time the page loads (so riders always learn full screen is an option), but not in the full-page tab.
+  if (new URLSearchParams(location.search).get("full") !== "1")
     map.once("load", () => { if (activation.active) setTimeout(hintOnce, 300); else addEventListener("gmt-map-activated", hintOnce, { once: true }); });
 }
 const tapOrClick = () => (matchMedia("(hover: none) and (pointer: coarse)").matches ? "Tap" : "Click");
@@ -3157,7 +3156,7 @@ async function toggleTripEtas(row, keepOpen) {
   row.setAttribute("aria-expanded", "true"); openTripEtas = trip;
   if (!keepOpen) {
     if (isPhone() && stopPanel.dataset.snap !== "open") snapSheet(stopPanel, "open"); // phones: room for the list
-    setTimeout(() => row.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" }), 250);
+    setTimeout(() => scrollWithin(row, "start"), 250); // scroll the panel only, never the page around an embed
   }
 }
 // Listened for on the stop panel itself: the panel stops clicks from reaching the page (see stopPanel listeners).
@@ -3194,6 +3193,19 @@ function halfRouteZoom() {
     hoverTimer = setTimeout(() => { const s = stopsById[row.dataset.stop]; if (!s) return;
       map.easeTo({ center: s.coords, zoom: halfRouteZoom(), padding: panelPad(), duration: reduceMotion ? 0 : 600 }); }, 250);
   });
+}
+// Scroll an item into view inside its own scrolling panel. (scrollIntoView also scrolls the page that embeds the map,
+// e.g. ridegmt.com, which jumps the whole page.)
+function scrollWithin(el, mode = "nearest") {
+  if (!el) return;
+  let box = el.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!box) return;
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const top = box.scrollTop + (r.top - b.top);
+  if (mode === "start") box.scrollTo({ top: top - 8, behavior: reduceMotion ? "auto" : "smooth" });
+  else if (r.top < b.top) box.scrollTop = top;
+  else if (r.bottom > b.bottom) box.scrollTop = top - box.clientHeight + r.height;
 }
 function closeStop() {
   openTripEtas = null;
@@ -4733,7 +4745,7 @@ function wireSearch(routePool, stopPool) {
   }
   function sync() {
     list.querySelectorAll("[role=option]").forEach((el) => el.setAttribute("aria-selected", +el.dataset.i === active));
-    if (active >= 0) { input.setAttribute("aria-activedescendant", "q-" + active); list.querySelector(`#q-${active}`)?.scrollIntoView({ block: "nearest" }); }
+    if (active >= 0) { input.setAttribute("aria-activedescendant", "q-" + active); scrollWithin(list.querySelector(`#q-${active}`), "nearest"); }
     else input.removeAttribute("aria-activedescendant");
   }
   function close() { list.hidden = true; list.innerHTML = ""; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); items = []; active = -1; }
