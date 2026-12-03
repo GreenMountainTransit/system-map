@@ -590,7 +590,7 @@
     // page can say so plainly ("Buses run again tomorrow (Monday) from 5:42 AM") instead of mixing days.
     let next = null;
     if (!result.options.length && !arriveBy && !result.walkFaster) {
-      for (let k = 1; dayOffset + k <= 6 && !next; k++) { // within the days the page offers (today + 6)
+      for (let k = 1; k <= 7 && !next; k++) { // up to a week after the chosen day
         const o2 = dayOffset + k, n2 = await network(o2), d2 = dayAt(o2);
         n2.patterns.forEach((p) => p.trips.forEach((t) => { t.times = t.sched.slice(); t.live = false; }));
         const found = [], seen = new Set();

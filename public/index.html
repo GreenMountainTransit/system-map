@@ -145,6 +145,17 @@
   .pl-fast-tag { font-size: .74rem; font-weight: 700; color: var(--live); }
   .pl-alt-ico { display: inline-flex; vertical-align: -3px; margin-right: 5px; color: var(--gmt); } .pl-alt-ico svg { width: 16px; height: 16px; }
   .pl-nextday { font-size: .74rem; font-weight: 600; color: #9a3412; }
+  .pl-cal { margin: 8px 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; max-width: 300px; }
+  .pl-cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; } .pl-cal-head strong { flex: 1; text-align: center; font-size: .88rem; }
+  .pl-cal-head button { border: 0; background: none; font: inherit; font-size: 1.1rem; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; color: var(--ink); }
+  .pl-cal-head button:disabled { color: var(--line); cursor: default; } .pl-cal-head button:hover:not(:disabled) { background: var(--hover); }
+  .pl-cal-dow, .pl-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+  .pl-cal-dow span { font-size: .7rem; color: var(--muted); font-weight: 700; padding: 2px 0; }
+  .pl-cal-grid button, .pl-cal-grid span { height: 32px; display: grid; place-items: center; font: inherit; font-size: .82rem; border-radius: 4px; }
+  .pl-cal-grid button { border: 0; background: none; cursor: pointer; color: var(--ink); } .pl-cal-grid button:hover { background: var(--hover); }
+  .pl-cal-grid button.today { font-weight: 800; box-shadow: inset 0 0 0 1px var(--gmt); }
+  .pl-cal-grid button.on { background: var(--gmt); color: #fff; } .pl-cal-grid span.off { color: #b6bdb8; }
+  .pl-cal-note { margin: 6px 0 0; font-size: .72rem; color: var(--muted); }
   .pl-daynote { margin: 10px 0 0; font-size: .76rem; color: var(--muted); }
   .pl-go { margin-left: auto; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font-weight: 600; font-size: .88rem; padding: 8px 16px; cursor: pointer; }
   .pl-prefs { margin-top: 10px; display: grid; gap: 8px; }
@@ -588,10 +599,10 @@ const SWIFTLY_KEY = "__SWIFTLY_KEY__";          // filled in automatically when 
 const REFRESH_MS = 15000;                       // how often live buses and arrival times update
 const HOME_BOUNDS = [[-73.28, 44.365], [-72.97, 44.585]]; // opening view: Burlington area out to Shelburne, Essex and Williston
 // The first is the default. Mapbox Standard: a soft, detailed map with 3D buildings (the closest to Trillium's system map
-// that GMT's Mapbox account can use); then a plain greyscale map; then satellite photos.
+// that GMT's Mapbox account can use); then a plain grayscale map; then satellite photos.
 const BASEMAPS = [
   { id: "standard", label: "Map", url: "mapbox://styles/mapbox/standard", standard: true },
-  { id: "light", label: "Greyscale", url: "mapbox://styles/mapbox/light-v11" },
+  { id: "light", label: "Grayscale", url: "mapbox://styles/mapbox/light-v11" },
   { id: "satellite", label: "Satellite", url: "mapbox://styles/mapbox/satellite-streets-v12" },
 ];
 // --------------------------------
@@ -1571,7 +1582,7 @@ function setPickingSpot(on) {
 }
 // Hover labels on map buttons (location, choose a location, 3D, full screen). Mapbox adds some buttons a moment
 // after the map starts, so this listens on the page and reads each button's label when hovered.
-const BASEMAP_HINTS = { standard: "Map with buildings, places and 3D", light: "Greyscale map: routes stand out", satellite: "Satellite photos with street names" };
+const BASEMAP_HINTS = { standard: "Map with buildings, places and 3D", light: "Grayscale map: routes stand out", satellite: "Satellite photos with street names" };
 const HOVER_LABELS = {
   '.basemaps button[data-id="light"]': () => BASEMAP_HINTS.light,
   '.basemaps button[data-id="standard"]': () => BASEMAP_HINTS.standard,
@@ -1695,7 +1706,14 @@ async function showNearby(here, title, onlyRoutes, place) {
       if (openStopId !== nearbyKey) return;
       const area = document.getElementById("near-list");
       if (!area) return;
-      area.innerHTML = near.map(({st, m, services: directions}) => {
+      // Soonest first: each stop's services by their next departure, and stops by their soonest departure, then distance.
+      const nowS = Date.now() / 1000, nextOf = (st, rid, dir) => Math.min(Infinity, ...((result[rid]?.[st.stop_id] || {})[dir] || [])
+        .filter((a) => a && Number.isFinite(a.time) && a.time >= nowS - 90).map((a) => a.time));
+      const ordered = near.map((o) => ({ ...o, services: [...o.services].sort((x, y) => nextOf(o.st, x.rid, x.dir) - nextOf(o.st, y.rid, y.dir) || 0) }))
+        .map((o) => ({ ...o, soonest: Math.min(Infinity, ...o.services.map((e) => nextOf(o.st, e.rid, e.dir))) }))
+        .sort((a, b) => (a.soonest === b.soonest ? 0 : a.soonest - b.soonest || 0) || a.m - b.m)
+        .sort((a, b) => (isFinite(a.soonest) === isFinite(b.soonest) ? 0 : isFinite(a.soonest) ? -1 : 1)); // stops with no more trips last
+      area.innerHTML = ordered.map(({st, m, services: directions}) => {
         const services = directions.map(({rid, dir, headsign}) => {
           const byDirection = result[rid]?.[st.stop_id] || {};
           // GMTLive.arrivals groups each stop's arrivals by GTFS direction ID.
@@ -1720,7 +1738,7 @@ async function showNearby(here, title, onlyRoutes, place) {
             <span class="near-stop">${walkText(m)}</span>
             <span class="near-next">${services.join("")}</span>
           </button></div>`;
-      }).join("") + `<p class="src">Nearest stops · Next three arrivals in each direction. Tap a stop for details.</p>`;
+      }).join("") + `<p class="src">Soonest departures first, then the closest stops · Next three arrivals in each direction. Tap a stop for details.</p>`;
       area.querySelectorAll(".near-opt").forEach(btn => btn.onclick = () => showStop(btn.dataset.stop, true));
     } finally { fetching = false; }
   };
@@ -1786,6 +1804,7 @@ const dataReady = Promise.all(["routes.geojson", "stops.geojson", "routes.json"]
   })))
   .then(async ([lines, stops, meta]) => {
     if (PREVIEW) startPreview(meta);
+    feedDates = meta.feed || null; // the dates the schedule covers (for the trip planner's calendar)
     linesData = lines; stopsData = stops;
     freqData = await fetch(DIR + "frequency.geojson").then((r) => (r.ok ? r.json() : null)).catch(() => null) || { type: "FeatureCollection", features: [] };
     fetch(DIR + "ridership.json").then((r) => (r.ok ? r.json() : null)).then((d) => (ridershipData = d)).catch(() => {}); // optional
@@ -3705,7 +3724,10 @@ function plannerHtml() {
     <button type="button" class="pl-mappick" id="pl-mappick">${ICON.place}Choose your start and finish on the map</button>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
-      <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}</select>
+      <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
+        ${planState.dayOffset > 6 ? `<option value="${planState.dayOffset}" selected>${esc(dayLabel(planState.dayOffset))}</option>` : ""}
+        <option value="more">See more dates…</option></select>
+      <div id="pl-cal" class="pl-cal" hidden></div>
       <label for="pl-when" class="sr-only">When</label>
       <select id="pl-when">${planState.dayOffset ? "" : `<option value="now" ${planState.when === "now" ? "selected" : ""}>Leave now</option>`}<option value="at" ${planState.when === "at" ? "selected" : ""}>Leave at</option><option value="by" ${planState.when === "by" ? "selected" : ""}>Arrive by</option></select>
       <span class="pl-timesel" id="pl-timesel" role="group" aria-label="${planState.when === "by" ? "Arrival time" : "Departure time"}" ${planState.when === "now" ? "hidden" : ""}>${timeSelects(planState.time)}</span>
@@ -3728,6 +3750,7 @@ function wirePlanner() {
   };
   document.getElementById("pl-swap").onclick = () => { [planState.from, planState.to] = [planState.to, planState.from]; buildSystemPanel(); planTrip(); };
   document.getElementById("pl-day").onchange = (e) => {
+    if (e.target.value === "more") { e.target.value = String(planState.dayOffset); openPlanCalendar(); return; }
     planState.dayOffset = +e.target.value;
     // "Leave now" only applies to today; another day starts at "Leave at 8:00 AM".
     if (planState.dayOffset && planState.when === "now") { planState.when = "at"; if (!planState.time) planState.time = "08:00"; }
@@ -3897,6 +3920,46 @@ function endPlanPick() { planPick = false; planPickBar(null); }
 function weekdayOf(o, withDate) {
   const { ymd } = GMTPlanner.dayAt(o), d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8), 12));
   return d.toLocaleDateString("en-US", withDate ? { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" } : { weekday: "long", timeZone: "UTC" });
+}
+// ---------- trip planner calendar ("See more dates…") ----------
+// Any date the schedule covers (feedDates, from the GTFS), as a month grid. Picking a date plans for that day.
+let feedDates = null, calMonth = null;
+const ymdOf = (d) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}`;
+function dayLabel(o) {
+  const { ymd } = GMTPlanner.dayAt(o), d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8), 12));
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+}
+function openPlanCalendar() {
+  const el = document.getElementById("pl-cal"); if (!el) return;
+  const today = GMTPlanner.dayAt(0).ymd, t = new Date(Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8), 12));
+  const end = feedDates?.end ? new Date(feedDates.end + "T12:00:00Z") : new Date(t.getTime() + 90 * 864e5);
+  if (!calMonth) { const cur = GMTPlanner.dayAt(planState.dayOffset).ymd; calMonth = new Date(Date.UTC(+cur.slice(0, 4), +cur.slice(4, 6) - 1, 1, 12)); }
+  const y = calMonth.getUTCFullYear(), m = calMonth.getUTCMonth(), first = new Date(Date.UTC(y, m, 1, 12)), days = new Date(Date.UTC(y, m + 1, 0, 12)).getUTCDate();
+  const chosen = GMTPlanner.dayAt(planState.dayOffset).ymd, startMonth = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1, 12), endMonth = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 1, 12);
+  let cells = "";
+  for (let i = 0; i < first.getUTCDay(); i++) cells += `<span></span>`;
+  for (let d = 1; d <= days; d++) {
+    const dt = new Date(Date.UTC(y, m, d, 12)), off = Math.round((dt - t) / 864e5), ok = off >= 0 && dt <= end, ymd = ymdOf(dt);
+    cells += ok ? `<button type="button" data-off="${off}" class="${ymd === chosen ? "on" : ""}${ymd === today ? " today" : ""}" aria-label="${dt.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}"${ymd === chosen ? ' aria-pressed="true"' : ""}>${d}</button>`
+      : `<span class="off" aria-hidden="true">${d}</span>`;
+  }
+  el.innerHTML = `<div class="pl-cal-head">
+      <button type="button" class="pl-cal-nav" data-step="-1" aria-label="Previous month" ${calMonth.getTime() <= startMonth ? "disabled" : ""}>‹</button>
+      <strong>${first.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}</strong>
+      <button type="button" class="pl-cal-nav" data-step="1" aria-label="Next month" ${calMonth.getTime() >= endMonth ? "disabled" : ""}>›</button>
+      <button type="button" class="pl-cal-close" aria-label="Close calendar">×</button></div>
+    <div class="pl-cal-dow" aria-hidden="true">${["S", "M", "T", "W", "T", "F", "S"].map((x) => `<span>${x}</span>`).join("")}</div>
+    <div class="pl-cal-grid">${cells}</div>
+    <p class="pl-cal-note">Schedules are available through ${end.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}.</p>`;
+  el.hidden = false;
+  el.querySelectorAll(".pl-cal-nav").forEach((b) => (b.onclick = () => { calMonth = new Date(Date.UTC(y, m + +b.dataset.step, 1, 12)); openPlanCalendar(); }));
+  el.querySelector(".pl-cal-close").onclick = () => { el.hidden = true; };
+  el.querySelectorAll("button[data-off]").forEach((b) => (b.onclick = () => {
+    planState.dayOffset = +b.dataset.off; calMonth = null;
+    if (planState.dayOffset && planState.when === "now") { planState.when = "at"; if (!planState.time) planState.time = "08:00"; }
+    buildSystemPanel(); if (planState.from && planState.to) planTrip();
+  }));
+  (el.querySelector("button.on") || el.querySelector("button[data-off]"))?.focus();
 }
 function planDays() {
   return Array.from({ length: 7 }, (_, i) => {
@@ -4089,7 +4152,7 @@ function planResultsHtml() {
   const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"], ["transfers", "Fewest transfers"]]
     .map(([k, t]) => `<button type="button" role="radio" data-sort="${k}" aria-checked="${sort === k}">${t}</button>`).join("")}</div>` : "";
   const swipeNote = isPhone() ? `<p class="pl-daynote">Swipe the panel down to see the trip on the map; swipe up to come back.</p>` : "";
-  const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planDays()[planState.dayOffset])}, from the timetable.</p>` : "";
+  const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planDays()[planState.dayOffset])}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}<ul class="pl-opts">${cards}</ul>
     <p class="src">${relayReady && !planState.dayOffset ? "Trips use live bus predictions for every bus and transfer (the timetable where a bus has no live prediction)" : "Trips use GMT’s timetable"}, with walking up to about 10 minutes and at least 2 minutes to transfer.</p>`;
 }
