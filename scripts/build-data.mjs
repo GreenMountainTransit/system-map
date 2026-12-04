@@ -242,7 +242,7 @@ const routeMeta = (r) => {
     sort: Number(r.route_sort_order) || 0, group,
     // Description: route-info.json (staff) first, then the GTFS route_desc, then (Neighborhood Specials) an automatic line.
     legend: staffLegend(short), // staff override for the route list's short line ("" = automatic)
-    description: staffDesc(short) || (r.route_desc || "").trim() || (group === "school" ? "Neighborhood Special: open to the public during the school year. Regular fares apply." : ""),
+    description: staffDesc(short) || (r.route_desc || "").trim() || (group === "neighborhood" ? "Neighborhood Special: open to the public during the school year. Regular fares apply." : ""),
     service: service[r.route_id] || null,
   };
 };
@@ -362,7 +362,7 @@ const freqFeatures = [];
     const on = freqServices; // regular weekday schedule (see above)
     for (const [routeId, sched] of schedByRoute) {
       const g = groupFor(routeById[routeId].route_short_name || routeId);
-      if (g !== "local") continue; // no commuter/express, school or shopping routes
+      if (g !== "local") continue; // no commuter/express, Neighborhood Special or shopping routes
       for (const trip of sched) {
         if (!on.has(trip.s)) continue;
         const ids = trip.st.map((x) => x[0]);
