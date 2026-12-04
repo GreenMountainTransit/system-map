@@ -96,7 +96,7 @@ The **Frequency** view colors each street by how often a local bus comes there o
 - A street's frequency is the minutes in the period divided by the departures serving it (clockface: 3 an hour = every 20 min). Departures from the transit center set it; trips heading in only count on streets no outbound trip uses (such as one-way inbound streets).
 - It's measured by street, not by stop, so routes sharing a street add up even where they use different stops (for example Routes 1 and 11 on Market Street).
 - Direction is ignored on the map: each street is drawn once, as a single line, whichever way the buses run.
-- Commuter/express, school and shopping routes are left out.
+- Commuter/express routes, Neighborhood Specials and Shopping Specials are left out.
 
 The legend is clickable to show or hide each tier. Link straight to it with `?view=frequency`.
 
