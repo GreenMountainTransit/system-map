@@ -331,6 +331,11 @@
   .fs-hint::after { content: ""; position: absolute; right: -6px; top: 50%; transform: translateY(-50%); border: 6px solid transparent; border-right: 0; border-left-color: var(--ink); }
   .fs-hint.out { opacity: 0; }
   .fs-hint.compact { font-size: .7rem; padding: 4px 7px; }
+  @media (max-width: 640px) { /* phones: small, and wrapping instead of running off the screen */
+    .fs-hint { font-size: .66rem; font-weight: 600; padding: 4px 7px; border-radius: 3px; line-height: 1.25;
+      white-space: normal; max-width: min(170px, calc(100vw - 80px)); }
+    .fs-hint::after { right: -5px; border-width: 5px; }
+  }
   .gesture-hint { right: auto !important; top: auto !important; bottom: 34px; transform: none !important; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .gesture-hint::after { display: none; }
   .gesture-hint svg { width: 16px; height: 16px; }
@@ -2749,7 +2754,7 @@ function buildSystemPanel() {
       <ul class="tiers" aria-label="Filter by frequency">${FREQ.map((t) => `<li><button type="button" data-tier="${t.tier}" aria-pressed="${freqTiers.has(t.tier)}">
         <span class="swatch ${t.dashed ? "dashed" : ""}" style="--c:${t.color};--w:${[0, 7, 5, 3.5, 2.5][t.tier]}px"></span><span>${t.label}</span>
         <span class="tick" aria-hidden="true">${ICON.check}</span></button></li>`).join("")}</ul>
-      <p class="freq-note">This is a scheduled corridor average, not a guaranteed interval between buses at a particular stop. The calculation groups trips by when they pass the Downtown Transit Center (or an origin terminal), combines shared routes, and does not show direction-specific waiting or bunching. For an actual trip use stop departures or Trip planner. Local weekday service only; commuter, school and shopping routes excluded.</p>
+      <p class="freq-note">This is a scheduled corridor average, not a guaranteed interval between buses at a particular stop. The calculation groups trips by when they pass the Downtown Transit Center (or an origin terminal), combines shared routes, and does not show direction-specific waiting or bunching. For an actual trip use stop departures or Trip planner. Local weekday service only; commuter routes, Neighborhood Specials and Shopping Specials excluded.</p>
     </div>` : `
     <div class="scroll">
       <div class="legend-bar"><span id="vis-count" aria-live="polite"></span>
@@ -4833,7 +4838,7 @@ function freqText(r) {
   //   Shopping Specials:     "Thursdays only · free morning shuttle"
   //   frequent routes:       "Mon–Sat · weekdays every 20–30 min, evenings every 60 min" (always "every N min", never "hourly")
   //   limited routes:        "Weekdays · 3 morning and 4 afternoon trips"
-  if (r.group === "school") {
+  if (r.group === "neighborhood") {
     const p = main.parts || {}, am = (p.morning || 0) > 0, pm = (p.midday || 0) + (p.afternoon || 0) + (p.evening || 0) > 0;
     return `School days ∙ ${am && pm ? "morning and afternoon trips" : am ? "morning trip" : "afternoon trip"}`;
   }
