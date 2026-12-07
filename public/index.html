@@ -242,6 +242,11 @@
   .tl-xfer-box { margin: 2px 0; padding: 7px 9px; border-radius: 6px; background: #fff7e0; border: 1px solid #f0d58a; color: var(--ink); }
   .tl-xfer-box .tl-move { flex-wrap: wrap; gap: 6px; } .tl-xfer-box .tl-move svg { color: #8a5a00; }
   .tl-xfer-box .st-transfer { margin: 4px 0 0; }
+  .tl-stay-box { display: grid; gap: 3px; margin: -2px 0 2px; padding: 7px 9px; border-radius: 6px; background: #e7f5ec; border: 1px solid #9fd3b2; color: var(--ink); }
+  .tl-stay-head { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; color: #0a6b33; }
+  .tl-stay-msg { font-size: .8rem; line-height: 1.35; } .tl-stay-msg .chip { vertical-align: 1px; margin: 0 1px; }
+  .tl-stay-fare { font-size: .72rem; color: var(--muted); }
+  .tl-stayrow .tl-body { padding-bottom: 10px; }
   .tl-stops-btn { display: flex; align-items: center; gap: 4px; margin-top: 3px; padding: 2px 0; border: 0; background: none; font: inherit; font-size: .76rem; color: var(--muted); cursor: pointer; }
   .tl-stops-btn::before { content: "▸"; } .tl-stops-btn[aria-expanded="true"]::before { content: "▾"; }
   .tl-stops-btn:hover { color: var(--ink); text-decoration: underline; }
@@ -4146,6 +4151,17 @@ async function checkLive() {
   if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); if (sc) sc.scrollTop = y; }
   if (!planState.alt) drawPlan(false);
 }
+// How long a step really takes: a ride by its times; a walk or bike ride by the street directions once they've loaded
+// (the planner's first estimate is a quick straight-line one, which can be well off where streets wind or climb).
+function legSecs(l) { return l.kind === "ride" ? l.arr - l.dep : (walkInfo.get(walkKey(l))?.secs ?? l.secs); }
+// When to set off and when you'll arrive, from the buses' times and those walking/biking times -- so the trip card,
+// its steps, "Leave in" and the bike note always agree.
+function tripTimes(o) {
+  const rides = o.legs.filter((l) => l.kind === "ride"); if (!rides.length) return { start: o.depart, end: o.arrive };
+  const fi = o.legs.indexOf(rides[0]), li = o.legs.indexOf(rides[rides.length - 1]);
+  const before = o.legs.slice(0, fi).reduce((a, l) => a + legSecs(l), 0), after = o.legs.slice(li + 1).reduce((a, l) => a + legSecs(l), 0);
+  return { start: rides[0].dep - before, end: rides[rides.length - 1].arr + after };
+}
 // The card's key line, as in Google Maps: when and where the first bus leaves (green when it's a live time).
 function firstBusLine(o) {
   const ride = o.legs.find((l) => l.kind === "ride"); if (!ride) return "";
@@ -4189,17 +4205,12 @@ function bikeBusValue(o) {
     timeSaved: Math.max(0, Math.round((direct.secs - busElapsedFromBoarding) / 60)) };
 }
 function bikeBusIntro(o) {
-  const firstBus = o.legs.find(l => l.kind === "ride");
-  if (!firstBus || !o.legs.some(l => l.kind === "bike")) return "";
-  const first = o.legs[0];
-  const firstSecs = first?.kind === "bike" ? (walkInfo.get(walkKey(first))?.secs ?? first.secs) : 0;
-  const leave = firstBus.dep - firstSecs;
-  const minutes = Math.ceil((leave - Date.now() / 1000) / 60);
-  const whenLeave = !planState.dayOffset && planState.when === "now"
-    ? minutes > 0 ? `Leave in ${minutes} min` : minutes >= -1 ? "Leave now" : `Departure already passed`
-    : `Leave at ${clock(leave)}`;
-  const value = bikeBusValue(o);
-  return `<p class="pl-climb">${ICON.bike}${esc(whenLeave)} to bike to Route ${esc(firstBus.short)} (${clock(firstBus.dep)}).${value.timeSaved ? ` About ${value.timeSaved} min quicker than cycling the full trip if you started when the bus leaves.` : ""}</p>`;
+  const firstBus = o.legs.find((l) => l.kind === "ride");
+  if (!firstBus || !o.legs.some((l) => l.kind === "bike")) return "";
+  const first = o.legs[0], tt = tripTimes(o), direct = altInfo.get(altKey())?.bike?.secs;
+  const saved = direct ? Math.round((direct - (tt.end - tt.start)) / 60) : 0; // vs. biking the whole way, leaving at the same time
+  const lead = first?.kind === "bike" ? `Bike ${dur(legSecs(first))} to ${esc(firstBus.fromName)}, then take Route ${esc(firstBus.short)} at ${clock(firstBus.dep)}.` : `Take Route ${esc(firstBus.short)} at ${clock(firstBus.dep)}, and bike the rest.`;
+  return `<p class="pl-climb">${ICON.bike}${lead}${saved >= 2 ? ` About ${saved} min faster than biking the whole way.` : ""}</p>`;
 }
 // No bus trips left on the chosen day: say so plainly, with when buses run again for this trip and a button to see
 // that day's trips -- never mixing in another day's buses or suggesting an overnight wait.
@@ -4230,21 +4241,22 @@ function planResultsHtml() {
     if (first >= 0) { planState.selected = first; queueMicrotask(() => { drawPlan(false); fetchWalks(selectedOption()); }); } // and draw it
   }
   const entries = r.options.map((o, i) => [o, i]).filter(([o]) => useful(o)).map(([o, i]) => {
-    const chips = o.legs.map((l) => l.kind !== "ride" ? `<span class="pl-walk">${l.kind === "bike" ? ICON.bike : ICON.walk}${Math.max(1, Math.round(l.secs / 60))}</span>`
+    const tt = tripTimes(o), mins = (k) => o.legs.filter((l) => l.kind === k).reduce((a, l) => a + legSecs(l), 0), walkS = mins("walk"), bikeS = mins("bike");
+    const chips = o.legs.map((l) => l.kind !== "ride" ? `<span class="pl-walk">${l.kind === "bike" ? ICON.bike : ICON.walk}${Math.max(1, Math.round(legSecs(l) / 60))}</span>`
       : `<span class="chip" style="background:${esc(l.color)};color:${esc(readableOn(l.color, l.text))}">${esc(l.short)}</span>` + (l.stayOn?.then
         ? `<span class="pl-sep pl-same" title="Same bus" aria-label="then the same bus continues as">→</span><span class="chip" style="background:${esc(l.stayOn.then.color)};color:${esc(readableOn(l.stayOn.then.color, l.stayOn.then.text))}">${esc(l.stayOn.then.short)}</span>` : "")).join(`<span class="pl-sep">›</span>`);
     const open = !planState.alt && i === planState.selected && planState.expanded; // details only once a trip is clicked
     const html = `<li class="pl-opt ${open ? "open" : ""} ${!planState.alt && i === planState.selected ? "sel" : ""}"><button type="button" class="pl-card" data-opt="${i}" aria-expanded="${open}">
-        <span class="pl-times"><strong>${clock(o.depart)} – ${dayTag(o.arrive, o.depart)}${clock(o.arrive)}</strong><span>${dur(Math.floor(o.arrive / 60) * 60 - Math.floor(o.depart / 60) * 60)}</span></span>
-        ${vtDate(o.arrive) !== vtDate(o.depart) ? `<span class="pl-nextday">Continues the next morning: no later connection runs that day.</span>` : ""}
+        <span class="pl-times"><strong>${clock(tt.start)} – ${dayTag(tt.end, tt.start)}${clock(tt.end)}</strong><span>${dur(Math.floor(tt.end / 60) * 60 - Math.floor(tt.start / 60) * 60)}</span></span>
+        ${vtDate(tt.end) !== vtDate(tt.start) ? `<span class="pl-nextday">Continues the next morning: no later connection runs that day.</span>` : ""}
         <span class="pl-chips">${chips}</span>
         ${firstBusLine(o)}
         <span class="pl-meta">${[tripFareText(o), o.rides === 1 ? "No transfers" : `${o.rides - 1} transfer${o.rides > 2 ? "s" : ""}`,
-          o.bikeSecs ? `${Math.max(1, Math.round(o.bikeSecs / 60))} min bike` : "",
-          o.walkSecs ? `${Math.max(1, Math.round(o.walkSecs / 60))} min walk` : o.bikeSecs ? "" : "No walking"].filter(Boolean).join(" · ")}</span>
+          bikeS ? `${Math.max(1, Math.round(bikeS / 60))} min bike` : "",
+          walkS ? `${Math.max(1, Math.round(walkS / 60))} min walk` : bikeS ? "" : "No walking"].filter(Boolean).join(" · ")}</span>
         ${r.prefs?.accessible ? accessNote(o) : ""}
         @@BADGE@@</button>${open ? `${bikeBusIntro(o)}<ol class="pl-steps">${stepsHtml(o)}</ol>${bikeClimbHtml(o)}${costHtml(o)}` : ""}</li>`;
-    return { bus: true, arrive: o.arrive, depart: o.depart, walk: o.walkSecs || 0, rides: o.rides, html };
+    return { bus: true, arrive: tt.end, depart: tt.start, walk: walkS, rides: o.rides, html };
   });
   // Walk / Bike the whole way: arriving at start + travel time (or, for "Arrive by", leaving that long before).
   for (const k of ["walk", "bike"]) {
@@ -4345,21 +4357,27 @@ function costHtml(o) {
 // The Vermont date of a time, and "Mon " in front of a time that falls on a later day than `ref`.
 const vtDate = (e) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).formatToParts(new Date(e * 1000)).map((x) => x.value).join("");
 const dayTag = (e, ref) => (vtDate(e) !== vtDate(ref) ? new Date(e * 1000).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" }) + " " : "");
+// The "stay on board" card: the same bus continues (as another route, or after turning around) -- no transfer.
+function stayCard(msg, newRoute) {
+  const check = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  return `<div class="tl-stay-box"><span class="tl-stay-head">${check}Stay on board · no transfer</span><span class="tl-stay-msg">${msg}</span>`
+    + (newRoute ? `<span class="tl-stay-fare">Tap or pay again as the route changes (Ride Ready fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).</span>` : "") + `</div>`;
+}
 const openStopLegs = new Set(); // rides whose stop-by-stop list is showing ("depart|leg")
 // A trip's steps as a timeline, like Google Maps and Transit: times on the left, a line down the middle (dotted for
 // walking, the route's color for riding, with a dot at each place), and what to do on the right.
 function stepsHtml(o) {
   const last = o.legs.length - 1;
   const dist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1609).toFixed(1) + " mi");
-  const fare = `Pay again at the farebox as the route changes (with Ride Ready, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).`;
-  const t = (e, live) => (isFinite(e) ? `<span class="${live ? "tl-live" : ""}">${dayTag(e, o.depart)}${clock(e)}</span>` : "");
+  const t = (e, live) => (isFinite(e) ? `<span class="${live ? "tl-live" : ""}">${dayTag(e, tripTimes(o).start)}${clock(e)}</span>` : "");
   // rail: the line above the dot ("a-") and below it ("b-"), or a whole segment ("s-"); colors in --ca / --cb.
   const row = (cls, time, rail, body, ca = "", cb = "") =>
     `<li class="tl ${cls}" style="${ca ? `--ca:${esc(ca)};` : ""}${cb ? `--cb:${esc(cb)};` : ""}"><span class="tl-time">${time}</span>`
     + `<span class="tl-rail ${rail}" aria-hidden="true">${/a-|b-/.test(rail) ? `<span class="tl-dot"></span>` : ""}</span><div class="tl-body">${body}</div></li>`;
   const out = [];
   const first = o.legs[0];
-  out.push(row("tl-place tl-start", t(o.depart), `a-none ${first?.kind === "ride" ? "b-ride" : "b-walk"}`,
+  const tt = tripTimes(o);
+  out.push(row("tl-place tl-start", t(tt.start), `a-none ${first?.kind === "ride" ? "b-ride" : "b-walk"}`,
     `<strong>${esc(planState.from?.label || "Start")}</strong>`, "", first?.kind === "ride" ? first.color : ""));
   o.legs.forEach((l, i) => {
     if (l.kind === "walk" && (l.station || l.timed) && i !== last && i !== 0) {
@@ -4386,11 +4404,12 @@ function stepsHtml(o) {
         ? `<span class="st-transfer">Timed transfer: Route ${esc(l.short)} waits for Route ${esc(prev.short)}${liveBoth ? " (live)" : ""}</span>`
         : `<span class="st-transfer ${spare < 3 ? "tight" : ""}">${spare < 3 ? "Tight connection: " : ""}${Math.max(0, spare)} min to transfer${liveBoth ? " (live)" : ""}</span>`;
     }
-    if (l.scheduledInterline) transfer = `<span class="st-stay">Stay on board: the bus becomes Route ${esc(l.short)}. ${fare}</span>`;
+    if (l.scheduledInterline) transfer = "";
     const before = o.legs[i - 1], after = o.legs[i + 1];
     const toward = l.stayOn?.firstHeadsign || l.headsign, mins = Math.max(1, Math.round((l.arr - l.dep) / 60));
     // Changing buses at the same stop: its own step, so the switch from one route to the next is unmistakable.
     const sameBus = l.scheduledInterline, xferHere = before?.kind === "ride" && !sameBus;
+    if (before?.kind === "ride" && sameBus) out.push(row("tl-seg tl-stayrow", "", "s-ride", stayCard(`This bus becomes ${chip({ short_name: l.short, color: l.color, text_color: l.text })} <strong>Route ${esc(l.short)}</strong> toward ${esc(toward || "")}.`, true), "", before.color));
     if (xferHere) {
       out.push(row("tl-seg tl-xfer", "", "s-walk", `<div class="tl-xfer-box"><span class="tl-move">${ICON.swap}<strong>Change to Route ${esc(l.short)}</strong>${chip({ short_name: l.short, color: l.color, text_color: l.text })}</span>${transfer}</div>`));
       transfer = "";
@@ -4406,19 +4425,33 @@ function stepsHtml(o) {
     out.push(row("tl-seg tl-ridebox", "", "s-ride",
       `<span class="tl-route">${chip({ short_name: l.short, color: l.color, text_color: l.text })}<span>${toward ? `Toward ${esc(toward)}` : `Route ${esc(l.short)}`}</span></span>`
       + (planState.dayOffset ? "" : `<span class="st-livestat ${l.live ? "live" : ""}">${l.live ? `<span class="dot"></span>Live time` : "Scheduled"}</span>`)
-      + (l.stayOn?.then ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the bus becomes Route ${esc(l.stayOn.then.short)} toward ${esc(l.headsign)}. ${fare}</span>`
-        : l.stayOn ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the bus turns around and continues toward ${esc(l.headsign)}.</span>` : "")
       + stops, "", l.color));
-    mids.forEach(([name, tm, note]) => out.push(`<li class="tl tl-mid" data-legkey="${key}" style="--cb:${esc(l.color)}"${shown ? "" : " hidden"}><span class="tl-time">${isFinite(tm) ? clock(tm) : ""}</span>`
-      + `<span class="tl-rail s-ride" aria-hidden="true"><span class="tl-mini"></span></span><div class="tl-body">${esc(name)}${
-        note === "then" ? `<em> · the bus becomes Route ${esc(l.stayOn?.then?.short || "")}: stay on</em>` : note === "turn" ? "<em> · the bus turns around: stay on</em>" : ""}</div></li>`));
+    // Where the same bus becomes another route (or turns around): a green "stay on board" card at that stop, and the
+    // line takes the new route's color from there.
+    const then = l.stayOn?.then, c2 = then ? then.color : l.color;
+    let split = l.stayOn ? mids.findIndex((m) => m[2] === "then" || m[2] === "turn") : -1;
+    const stayRow = () => {
+      const at = split >= 0 ? mids[split] : null;
+      // ("toward" only when it adds something: not "At Amtrak, this bus becomes Route 4 toward Amtrak")
+      const tw = l.headsign && !String(l.stayOn.name || "").toLowerCase().includes(String(l.headsign).toLowerCase()) ? ` toward ${esc(l.headsign)}` : "";
+      const msg = then ? `At ${esc(l.stayOn.name)}, this bus becomes ${chip({ short_name: then.short, color: then.color, text_color: then.text })} <strong>Route ${esc(then.short)}</strong>${tw}.`
+        : `At ${esc(l.stayOn.name)}, the bus turns around and continues toward ${esc(l.headsign)}.`;
+      return row("tl-stop tl-stayrow", at && isFinite(at[1]) ? t(at[1]) : "", "a-ride b-ride", stayCard(msg, !!then), l.color, c2);
+    };
+    mids.forEach(([name, tm, note], k) => {
+      if (k === split) { out.push(stayRow()); return; }
+      const col = split >= 0 && k > split ? c2 : l.color;
+      out.push(`<li class="tl tl-mid" data-legkey="${key}" style="--cb:${esc(col)}"${shown ? "" : " hidden"}><span class="tl-time">${isFinite(tm) ? clock(tm) : ""}</span>`
+        + `<span class="tl-rail s-ride" aria-hidden="true"><span class="tl-mini"></span></span><div class="tl-body">${esc(name)}</div></li>`);
+    });
+    if (l.stayOn && split < 0) out.push(stayRow()); // (change point not in the stop list: show the card anyway)
     // Get off
     const stayOnNext = after?.kind === "ride" && after.scheduledInterline; // the same bus continues as the next route
     out.push(row("tl-stop", t(l.arr, l.live && !planState.dayOffset), `a-ride ${stayOnNext ? "b-ride" : "b-walk"}`,
-      `<strong>${esc(l.toName)}</strong>${after?.kind === "ride" && !stayOnNext ? `<span class="st-sub">Get off Route ${esc(l.short)}</span>` : ""}`, l.color, stayOnNext ? after.color : ""));
+      `<strong>${esc(l.toName)}</strong>${after?.kind === "ride" && !stayOnNext ? `<span class="st-sub">Get off Route ${esc(then ? then.short : l.short)}</span>` : ""}`, c2, stayOnNext ? after.color : ""));
   });
   const lastLeg = o.legs[last];
-  out.push(row("tl-place tl-end", t(o.arrive), `${lastLeg?.kind === "ride" ? "a-ride" : "a-walk"} b-none`,
+  out.push(row("tl-place tl-end", t(tt.end), `${lastLeg?.kind === "ride" ? "a-ride" : "a-walk"} b-none`,
     `<strong>${esc(planState.to?.label || "Destination")}</strong>`, lastLeg?.kind === "ride" ? lastLeg.color : ""));
   return out.join("");
 }
