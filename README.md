@@ -30,7 +30,7 @@ Other features: service alerts and detours with temporary stops and their times 
 | `src/worker.js` | The relay: a Cloudflare Worker that fetches live data, service alerts and detours from Swiftly once for all visitors, keeping the key private. Setup steps are in MAINTENANCE.md. |
 | `.github/workflows/build-data.yml` | Nightly (and on every change): downloads GMT's GTFS, builds the data, adds the Swiftly key, publishes the site. |
 
-The Mapbox token, relay address and optional Google key are stored as repository secrets, not in the code. With the relay (`RELAY_URL` secret), the Swiftly key lives only in Cloudflare and never appears on the page; without it, the page calls Swiftly directly with `SWIFTLY_KEY`. The workflow inserts it into the published page. Because the page calls Swiftly directly from visitors' browsers, the key is visible to anyone who inspects the live page, the same way Swiftly's own map works. If the key is ever misused, create a new one in Swiftly, update the secret, and re-run the workflow.
+The Mapbox token and relay address are stored as repository secrets, not in the code. With the relay (`RELAY_URL` secret), the Swiftly key lives only in Cloudflare and never appears on the page; without it, the page calls Swiftly directly with `SWIFTLY_KEY`. The workflow inserts it into the published page. Because the page calls Swiftly directly from visitors' browsers, the key is visible to anyone who inspects the live page, the same way Swiftly's own map works. If the key is ever misused, create a new one in Swiftly, update the secret, and re-run the workflow.
 
 **Swiftly rate limit:** with the relay, Swiftly gets a fixed ~135 requests per 15 minutes however many people visit. Without it, the key's limit is shared by everyone using the map. Each open map asks for bus locations every 15 seconds, plus one predictions request every 15 seconds while a stop is open. If Swiftly answers "too many requests", the map pauses live requests (1 minute, doubling up to 10) and shows scheduled times meanwhile.
 
@@ -38,9 +38,8 @@ The Mapbox token, relay address and optional Google key are stored as repository
 
 1. **Pages**: in the repo's **Settings → Pages**, set **Source** to **GitHub Actions**.
 2. **Swiftly key**: in **Settings → Secrets and variables → Actions**, click **New repository secret**. Name: `SWIFTLY_KEY`. Value: GMT's Swiftly API key.
-3. **Street View (optional)**: add a Google Maps Embed API key as the secret `GOOGLE_MAPS_KEY` to show Street View inside stop details (free; see MAINTENANCE.md). Without it, stop details link out to Google Maps.
-4. **Mapbox token**: add a public Mapbox token (starts with `pk.`, URL restriction `https://greenmountaintransit.github.io`) as the secret `MAPBOX_TOKEN`. The build stops if it's missing.
-5. **Publish**: run the workflow from the **Actions** tab (**Build map data and publish → Run workflow**).
+3. **Mapbox token**: add a public Mapbox token (starts with `pk.`, URL restriction `https://greenmountaintransit.github.io`) as the secret `MAPBOX_TOKEN`. The build stops if it's missing.
+4. **Publish**: run the workflow from the **Actions** tab (**Build map data and publish → Run workflow**).
 
 ## Embedding in CivicPlus
 

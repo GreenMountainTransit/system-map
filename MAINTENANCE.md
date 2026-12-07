@@ -16,7 +16,6 @@ Keep every account under a GMT-owned login, with at least two staff who can get 
 | Swiftly | Live bus locations, predictions, alerts and detours. The key is stored only in the Cloudflare relay (secret `SWIFTLY_KEY` on the Worker), not in GitHub. Rate limit: 1,000 requests per 15 minutes. | Swiftly dashboard / GMT's Swiftly rep | |
 | Mapbox (GMT Planning account) | The basemap, place and address search, walking/cycling/driving directions and elevation for the trip planner (`MAPBOX_TOKEN` secret). Usage alert set at 80%. | account.mapbox.com → Tokens | |
 | Cloudflare (GMT Planning account) | The relay (Worker `gmt-live-relay`) that fetches live data from Swiftly; holds the Swiftly key. Use the Workers paid plan ($5/month): the free plan stops at 100,000 requests a day. | dash.cloudflare.com → Workers & Pages | |
-| Google Cloud (optional) | Street View inside stop details (`GOOGLE_MAPS_KEY`) | console.cloud.google.com → APIs & Services | |
 | Trillium | Publishes GMT's GTFS (the link in the workflow file) | GMT's Trillium contact | |
 | CivicPlus | The ridegmt.com pages that embed the map | CivicPlus admin | |
 | planning@ridegmt.com | Where riders' "Report a problem with this map" emails go | GMT email | |
@@ -99,14 +98,6 @@ The token is stored as a GitHub secret, not in the code.
 2. Repo → **Settings → Secrets and variables → Actions** → `MAPBOX_TOKEN` → **Update**, paste the token, and save.
 3. **Actions → Build map data and publish → Run workflow**. In the run, the "Add keys" step should say "MAPBOX_TOKEN added."
 4. Check the map loads, then delete the old token in Mapbox.
-
-### Turn on embedded Street View (optional, free)
-Without this, the Street View section in stop details shows a link that opens Google Maps.
-1. In Google Cloud Console, create a project for GMT, attach a billing account (required by Google, but the Maps Embed API is free), and enable the **Maps Embed API**.
-2. **APIs & Services → Credentials → Create credentials → API key**. Then edit the key and restrict it:
-   - **Application restrictions:** Websites → `https://greenmountaintransit.github.io/*`
-   - **API restrictions:** Maps Embed API only.
-3. Add it to the repo as a secret named `GOOGLE_MAPS_KEY` (same steps as the Swiftly key), then run the workflow.
 
 ### Trip planner: driving-cost comparison
 Each suggested trip shows what driving it would cost in a typical car compared with the bus fare, with a **?** that explains the method. The figures are in `route-info.json` under `"trip_costs"`:
@@ -312,7 +303,7 @@ Each section of the code starts with a comment line like `// ---------- stop det
 - **Swiftly:** GMT's real-time vendor. Provides live bus positions and predicted arrival times.
 - **Timepoint:** a stop with a scheduled time in the timetable; buses don't leave early from timepoints.
 - **Workflow / Actions:** GitHub's automation. Ours is "Build map data and publish."
-- **Secret:** a value stored privately in GitHub settings and added to the site at build time (`MAPBOX_TOKEN`, `RELAY_URL`, `GOOGLE_MAPS_KEY`, and `SWIFTLY_KEY` if not using the relay).
+- **Secret:** a value stored privately in GitHub settings and added to the site at build time (`MAPBOX_TOKEN`, `RELAY_URL`, and `SWIFTLY_KEY` if not using the relay).
 - **Relay:** the Cloudflare Worker that fetches live data from Swiftly for all visitors, keeping the key private.
 - **Detour / trip modification:** a temporary route change set up in Swiftly Service Adjustments.
 - **Commit:** saving a change to a file in the repo. Commits to map files trigger a rebuild.
