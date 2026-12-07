@@ -110,6 +110,10 @@ jobs:
               echo "The preview's data and build logs are also under **test-map-data** in Artifacts below."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Basemap picture for the embed start card
+        env:
+          MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
+        run: node scripts/preview-basemap.mjs
       - name: Add keys from the repository secrets
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
