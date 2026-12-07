@@ -1035,8 +1035,11 @@ function setThreeD(on) {
       document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === basemap.id));
       map.setStyle(basemap.url, { diff: false });
     } else try { map.setConfigProperty("basemap", "show3dObjects", true); } catch {}
-    // Tilt and frame every route currently shown (the legend's selection, or this page's route).
-    const vis = visibleRoutes(), b = new mapboxgl.LngLatBounds();
+    // Tilt and frame the routes shown (the legend's selection, or this page's route) -- on the system map, only the
+    // urban fixed routes (and the Sunday circulators): commuter/LINK Express, Shopping and Neighborhood Specials are
+    // left out so the view stays on the Burlington core. If none of those are shown, frame whatever is.
+    const shown = visibleRoutes(), urban = shown.filter((id) => routeParam || ["local", "sunday"].includes(routes[id]?.group));
+    const vis = urban.length ? urban : shown, b = new mapboxgl.LngLatBounds();
     linesData.features.filter((f) => vis.includes(f.properties.route_id)).forEach((f) => f.geometry.coordinates.forEach((c) => b.extend(c)));
     if (b.isEmpty()) map.easeTo({ pitch: 60, duration: reduceMotion ? 0 : 900 });
     else map.fitBounds(b, { padding: panelPad(), pitch: 60, bearing: map.getBearing(), duration: reduceMotion ? 0 : 1100 });
