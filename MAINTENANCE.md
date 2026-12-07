@@ -249,6 +249,14 @@ If the map ever has to come down, replace its iframe on ridegmt.com with the pre
 
 ---
 
+### Automatic backup map
+
+The embed code in **`embed/ridegmt-embed-with-backup.html`** loads GMT's map on ridegmt.com and switches to a backup map (Swiftly's) by itself if GMT's map hasn't loaded within 15 seconds, for example if GitHub Pages is down or a build broke the page. GMT's map sends the page a "ready" signal once it's working; no signal, and the embed switches.
+
+- **Set it up once:** open the file, put the old Swiftly map address (from the embed code saved above) in place of `PASTE-THE-SWIFTLY-MAP-ADDRESS-HERE`, and paste the whole block into the ridegmt.com page (an HTML or "Insert code" widget in CivicPlus).
+- **If CivicPlus removes the script part** (some sites only allow plain iframes), the map still works, just without the automatic switch: use the manual fallback above instead.
+- **What it doesn't cover:** if only live data stops (the relay or Swiftly), GMT's map still loads and shows scheduled times with a notice, so the embed doesn't switch. If Swiftly itself is down, Swiftly's map would be down too.
+
 ## 9. Where things are in the code
 
 Each section of the code starts with a comment line like `// ---------- stop details panel ----------`. Search for these with Ctrl+F.
@@ -272,6 +280,7 @@ Each section of the code starts with a comment line like `// ---------- stop det
 | 3D view and following a bus (desktop) | `public/index.html` | `setThreeD`, `startFollow` (size: `BUS_LEN`; how far behind live it replays: `FOLLOW_DELAY_MS`) |
 | The detailed 3D bus (livery, logo, driver, signs) and the 3D stop sign | `public/bus3d.js` and `public/gmt-logo.png` | `busTexture`, `drawDriver`, `signTexture` |
 | 3D view: all buses in 3D, and street-level stop view | `public/index.html` | `fleetFrame`, `enterStopView` |
+| Drawing the 3D buses and stop sign (lighting, soft shadows) | `public/bus3d-layer.js`, with three.js in `public/vendor/three/` | `setLight`, `place`. Draws every frame from plain positions, not map tiles, so buses never blink out while zooming. If `vendor/three/` is missing, the map quietly falls back to Mapbox's own model layers. three.js is pinned at r147 (MIT license, `vendor/three/LICENSE`); there's no need to update it. |
 | Planner walking paths (Mapbox walking directions) | `public/index.html` | `fetchWalks` |
 | Frequency tiers and colors | `public/index.html` | `const FREQ` and `tierOf` |
 | Manual frequency settings for any route (frequency map) | `route-info.json` | `frequency_overrides` |

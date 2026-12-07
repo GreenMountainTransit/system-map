@@ -20,6 +20,7 @@ Other features: service alerts and detours with temporary stops and their times 
 | `public/index.html` | The map page (all views). Holds the opening view (`HOME_BOUNDS`); keys and tokens are added at publish time from GitHub secrets. |
 | `public/planner.js` | The trip planner: finds trips with transfers from the timetable (RAPTOR), and checks each trip's first bus against live predictions. |
 | `public/bus3d.js`, `public/gmt-logo.png` | The 3D models for the 3D view: GMT buses (livery, logo, destination sign, driver) and the GMT bus stop sign. |
+| `public/bus3d-layer.js`, `public/vendor/three/` | Draws those 3D models on the map (with three.js, loaded only when someone turns on 3D), so they stay put while zooming. |
 | `public/live.js` | Fetches live bus locations (`/vehicles`) and stop predictions (`/predictions`) from Swiftly in the visitor's browser and merges them with the timetable. |
 | `scripts/build-data.mjs` | Turns GMT's GTFS into the route, stop, schedule and frequency files in `public/data/`, adds amenities and nearby places. |
 | `scripts/prepare-amenities.mjs` | Turns the field-survey exports into `amenities.csv`. |
