@@ -367,6 +367,11 @@
   #spot-bar { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px);
     background: var(--ink); color: #fff; border-radius: 4px; padding: 7px 8px 7px 12px; font-size: .82rem; font-weight: 600; box-shadow: 0 1px 3px rgba(20,30,25,.2); }
   #spot-bar[hidden] { display: none; }
+  /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
+     pushes the tray past the screen's edges. 16px boxes on touch screens prevent that. */
+  @media (hover: none) and (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
+  /* Long stop names that should stay on one line (the Downtown Transit Center's bays): shrunk to fit instead. */
+  .tl-fit { display: block; white-space: nowrap; overflow: hidden; }
   #map.picking .mapboxgl-canvas-container, #map.picking .mapboxgl-canvas { cursor: crosshair !important; }
   #spot-bar button { border: 0; background: #fff; color: var(--ink); border-radius: 3px; padding: 4px 10px; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
   .ctrl-tip { position: absolute; z-index: 6; transform: translateY(-50%); background: var(--ink); color: #fff; font-size: .78rem; font-weight: 600;
@@ -4377,6 +4382,8 @@ function stepsHtml(o) {
   const out = [];
   const first = o.legs[0];
   const tt = tripTimes(o);
+  // Stop names: the Downtown Transit Center's long bay names stay on one line (shrunk to fit; see fitLines).
+  const nm = (n) => /downtown transit center/i.test(n || "") ? `<strong class="tl-fit">${esc(n)}</strong>` : `<strong>${esc(n)}</strong>`;
   out.push(row("tl-place tl-start", t(tt.start), `a-none ${first?.kind === "ride" ? "b-ride" : "b-walk"}`,
     `<strong>${esc(planState.from?.label || "Start")}</strong>`, "", first?.kind === "ride" ? first.color : ""));
   o.legs.forEach((l, i) => {
@@ -4416,7 +4423,7 @@ function stepsHtml(o) {
     }
     // Get on
     out.push(row("tl-stop", t(l.dep, l.live && !planState.dayOffset), `${before?.kind === "ride" && sameBus ? "a-ride" : "a-walk"} b-ride`,
-      `${transfer}<strong>${esc(l.fromName)}</strong>`, before?.kind === "ride" && sameBus ? before.color : "", l.color));
+      `${transfer}${nm(l.fromName)}`, before?.kind === "ride" && sameBus ? before.color : "", l.color));
     // Ride
     // "Ride 11 stops · 8 min": tap to show each stop along the line, in the timeline itself (as Google Maps does).
     const mids = (l.stopList || []).slice(1, -1), key = `${o.depart}|${i}`, shown = openStopLegs.has(key);
@@ -4442,20 +4449,30 @@ function stepsHtml(o) {
       if (k === split) { out.push(stayRow()); return; }
       const col = split >= 0 && k > split ? c2 : l.color;
       out.push(`<li class="tl tl-mid" data-legkey="${key}" style="--cb:${esc(col)}"${shown ? "" : " hidden"}><span class="tl-time">${isFinite(tm) ? clock(tm) : ""}</span>`
-        + `<span class="tl-rail s-ride" aria-hidden="true"><span class="tl-mini"></span></span><div class="tl-body">${esc(name)}</div></li>`);
+        + `<span class="tl-rail s-ride" aria-hidden="true"><span class="tl-mini"></span></span><div class="tl-body">${/downtown transit center/i.test(name) ? `<span class="tl-fit">${esc(name)}</span>` : esc(name)}</div></li>`);
     });
     if (l.stayOn && split < 0) out.push(stayRow()); // (change point not in the stop list: show the card anyway)
     // Get off
     const stayOnNext = after?.kind === "ride" && after.scheduledInterline; // the same bus continues as the next route
     out.push(row("tl-stop", t(l.arr, l.live && !planState.dayOffset), `a-ride ${stayOnNext ? "b-ride" : "b-walk"}`,
-      `<strong>${esc(l.toName)}</strong>${after?.kind === "ride" && !stayOnNext ? `<span class="st-sub">Get off Route ${esc(then ? then.short : l.short)}</span>` : ""}`, c2, stayOnNext ? after.color : ""));
+      `${nm(l.toName)}${after?.kind === "ride" && !stayOnNext ? `<span class="st-sub">Get off Route ${esc(then ? then.short : l.short)}</span>` : ""}`, c2, stayOnNext ? after.color : ""));
   });
   const lastLeg = o.legs[last];
   out.push(row("tl-place tl-end", t(tt.end), `${lastLeg?.kind === "ride" ? "a-ride" : "a-walk"} b-none`,
     `<strong>${esc(planState.to?.label || "Destination")}</strong>`, lastLeg?.kind === "ride" ? lastLeg.color : ""));
   return out.join("");
 }
+// Shrink each .tl-fit name just enough to fit on one line (no smaller than 10px).
+function fitLines(root = document) {
+  root.querySelectorAll(".tl-fit").forEach((el) => {
+    if (!el.offsetParent) return; // hidden (a closed stop list): fitted when it opens
+    el.style.fontSize = ""; let size = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth + 0.5 && size > 10) { size -= 0.5; el.style.fontSize = size + "px"; }
+  });
+}
+addEventListener("resize", () => fitLines());
 function wirePlanResults() {
+  requestAnimationFrame(() => fitLines(document.getElementById("pl-results") || document));
   document.querySelectorAll(".pl-nextday").forEach((b) => (b.onclick = () => { // see the next day's trips, from its first one
     planState.dayOffset = +b.dataset.nextDay; planState.when = "at"; planState.time = b.dataset.nextTime;
     buildSystemPanel(); planTrip();
@@ -4486,6 +4503,7 @@ function wirePlanResults() {
     if (show) openStopLegs.add(k); else openStopLegs.delete(k);
     b.setAttribute("aria-expanded", String(show));
     b.closest(".pl-steps").querySelectorAll(`.tl-mid[data-legkey="${k}"]`).forEach((r) => (r.hidden = !show));
+    fitLines(b.closest(".pl-steps"));
   }));
   document.querySelectorAll("[data-opt]").forEach((b) => b.onclick = () => {
     if (isPhone()) snapSheet(document.getElementById("panel"), "half"); // trip on the map above, details below
