@@ -560,8 +560,8 @@
   .rd-rows { margin: 0; border-top: 1px solid var(--line); }
   .rd-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); }
   .rd-rows dt { font-size: .72rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rd-rows dd { margin: 0; font-size: .95rem; font-weight: 800; white-space: nowrap; text-align: right; }
-  .rd-rows p { grid-column: 1 / -1; margin: 1px 0 0; font-size: .72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rd-rows dd { margin: 0; font-size: .95rem; font-weight: 800; white-space: nowrap; text-align: right; } .rd-rows dd small { font-size: .76rem; font-weight: 700; }
+  .rd-rows p { grid-column: 1 / -1; margin: 1px 0 0; font-size: .72rem; color: var(--muted); line-height: 1.35; } /* wraps: never cut off */
   .rd-trends .up { color: #0a8a3e; } .rd-trends .down { color: #c2410c; }
   .rd-yoy { margin: 8px 0 0; font-size: .76rem; color: var(--muted); }
   .rd-note { margin: 6px 0 0; font-size: .7rem; color: var(--faint); line-height: 1.4; }
@@ -4752,13 +4752,12 @@ function ridershipHtml(s) {
   const ranks = routeIds.map((id) => [routes[id], routeRank(s.stop_id, id)]).filter(([, r]) => r);
   return `<details class="rd-box" id="rider-box" ${riderOpen ? "open" : ""}><summary>Ridership</summary>
     <div class="rd-stats">
-      <div><strong class="rd-avg">${fmtN(avg)}</strong><span class="rd-avg-label">boardings a month at this stop, average past 12 months</span></div>
-      <div><strong>#${sr.st.rank}</strong><span>of ${fmtN(ridershipData.of)} GMT stops by boardings</span></div>
+      <div><strong class="rd-avg">${fmtN(avg)}</strong><span class="rd-avg-label">boardings a month (avg., past 12 months)</span></div>
+      <div><strong>#${sr.st.rank}</strong><span>of ${fmtN(ridershipData.of)} GMT stops</span></div>
     </div>
-    ${ranks.length ? `<p class="rd-h">Rank among stops on ${ranks.length === 1 ? "the route" : "each route"}</p>
-      <ul class="rd-ranks">${ranks.map(([r, k]) => `<li>${chip(r)}<span><b>#${k.rank}</b> of ${k.of} stops${r.long_name ? ` on ${esc(r.long_name)}` : ""}</span></li>`).join("")}</ul>` : ""}
+    ${ranks.length ? `<ul class="rd-ranks">${ranks.map(([r, k]) => `<li>${chip(r)}<span><b>#${k.rank}</b> of ${k.of} stops on this route</span></li>`).join("")}</ul>` : ""}
     <div class="rd-graph"></div>
-    <p class="src">Estimated monthly boardings at this stop, all routes combined, from GMT ridership data. <a href="${esc(ridershipData.dashboard)}" target="_blank" rel="noopener">Explore the stops dashboard ↗</a></p>
+    <p class="src">Estimated boardings, all routes. <a href="${esc(ridershipData.dashboard)}" target="_blank" rel="noopener">Stops dashboard ↗</a></p>
   </details>`;
 }
 // Trends for the chosen range: net and % change (first month vs. last), the overall direction from a
@@ -4782,8 +4781,8 @@ function trendsHtml(total, months, rangeText, sr, from) {
   const first = total[0], last = total[total.length - 1], net = last - first, pct = pctOf(first, last);
   const all = sr.total, n = all.length;
   let cur, prev, basis;
-  if (riderRange === "All") { cur = all.slice(-12); prev = n >= 24 ? all.slice(-24, -12) : null; basis = "latest 12 months vs. the 12 before"; }
-  else { cur = total; prev = from >= 12 ? all.slice(from - 12, from - 12 + total.length) : null; basis = "vs. the same months a year earlier"; }
+  if (riderRange === "All") { cur = all.slice(-12); prev = n >= 24 ? all.slice(-24, -12) : null; basis = "vs. the year before"; }
+  else { cur = total; prev = from >= 12 ? all.slice(from - 12, from - 12 + total.length) : null; basis = "vs. a year earlier"; }
   let direction, detail, cls;
   if (prev && sum(prev) > 0) {
     const yoy = pctOf(sum(prev), sum(cur));
@@ -4792,19 +4791,13 @@ function trendsHtml(total, months, rangeText, sr, from) {
   } else {
     const slope = fitSlope(total), mean = sum(total) / total.length, steady = Math.abs(slope) < mean * 0.01;
     direction = total.length < 3 ? "Not enough data" : steady ? "Steady" : slope > 0 ? "Growing" : "Declining";
-    detail = total.length < 3 ? "" : `${steady ? "about flat" : `${signed(Math.round(slope))} a month`} (no earlier year to compare; seasons may affect this)`;
+    detail = total.length < 3 ? "" : steady ? "About flat" : `${signed(Math.round(slope))} boardings a month`;
     cls = steady ? "" : tone(slope);
   }
-  const yoyMonth = n > 12 ? pctOf(all[n - 13], all[n - 1]) : null;
   return `<div class="rd-trends">
-      <p class="rd-h">Trends, ${rangeText}</p>
       <dl class="rd-rows">
-        <div><dt>Net ${net >= 0 ? "growth" : "decline"}</dt><dd class="${tone(net)}">${signed(net)}</dd><p title="${monthLabel(months[0], true)} to ${monthLabel(months[months.length - 1], true)}">${monthLabel(months[0], true)} to ${monthLabel(months[months.length - 1], true)}</p></div>
-        <div><dt>Change</dt><dd class="${tone(net)}">${pctText(pct)}</dd><p title="First month shown to last">First month shown to last</p></div>
-        <div><dt>Trend</dt><dd class="${cls}">${direction}</dd><p title="${esc(detail)}">${detail}</p></div>
+        <div><dt>Trend</dt><dd class="${cls}">${direction}</dd>${detail ? `<p>${detail}</p>` : ""}</div>
       </dl>
-      ${yoyMonth != null ? `<p class="rd-yoy">${monthLabel(all.length ? sr.months[n - 1] : "", true)} compared with a year earlier (${monthLabel(sr.months[n - 13], true)}): <b class="${tone(yoyMonth)}">${pctText(yoyMonth)}</b></p>` : ""}
-      <p class="rd-note">Net growth and change compare the first and last months shown, so a seasonal month (like September near campus) can swing them. The trend compares like months with like, so seasons cancel out.</p>
     </div>`;
 }
 // Stock-style chart of the stop's total boardings: big number for the latest (or scrubbed) month, change
@@ -4843,7 +4836,7 @@ function wireRidership(root, s) {
     // Keep the average tile in step with the range too.
     const avgEl = box.querySelector(".rd-avg"), avgLabel = box.querySelector(".rd-avg-label");
     if (avgEl) avgEl.textContent = fmtN(total.reduce((a, b) => a + b, 0) / m);
-    if (avgLabel) avgLabel.textContent = `boardings a month at this stop, average ${rangeText}`;
+    if (avgLabel) avgLabel.textContent = `boardings a month (avg., ${rangeText})`;
     // Scrub: move across the chart to read any month, then it springs back to the latest.
     const svgEl = graph.querySelector("svg"), big = graph.querySelector(".rd-big"), whenEl = graph.querySelector(".rd-when");
     const cursor = graph.querySelector(".rd-cursor"), dot = graph.querySelector(".rd-dot");
