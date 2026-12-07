@@ -4227,7 +4227,15 @@ function planResultsHtml() {
     : r.prefs?.accessible ? "No trips found using wheelchair-accessible stops within about a 10-minute walk at that time. Try another time, or turn off the accessible-stops option to see all trips."
     : "No bus trips found for that time. Try a later time, or a starting point closer to a GMT route."}</p>`;
   const sort = loadPrefs().sort || "fastest", start = planDepart();
-  const entries = r.options.filter(o => bikeBusValue(o).useful).map((o, i) => {
+  // Bike + bus: trips that don't beat simply biking are left out. Cards keep their trip's own number (its place in
+  // r.options), so clicking one always selects -- and draws -- that very trip. If the trip being shown was just left
+  // out (the biking times arrived after the list was first drawn), show the first remaining trip instead.
+  const useful = (o) => bikeBusValue(o).useful;
+  if (!planState.alt && r.options.length && !(r.options[planState.selected] && useful(r.options[planState.selected]))) {
+    const first = r.options.findIndex(useful);
+    if (first >= 0) { planState.selected = first; queueMicrotask(() => { drawPlan(false); fetchWalks(selectedOption()); }); } // and draw it
+  }
+  const entries = r.options.map((o, i) => [o, i]).filter(([o]) => useful(o)).map(([o, i]) => {
     const chips = o.legs.map((l) => l.kind !== "ride" ? `<span class="pl-walk">${l.kind === "bike" ? ICON.bike : ICON.walk}${Math.max(1, Math.round(l.secs / 60))}</span>`
       : `<span class="chip" style="background:${esc(l.color)};color:${esc(readableOn(l.color, l.text))}">${esc(l.short)}</span>` + (l.stayOn?.then
         ? `<span class="pl-sep pl-same" title="Same bus" aria-label="then the same bus continues as">→</span><span class="chip" style="background:${esc(l.stayOn.then.color)};color:${esc(readableOn(l.stayOn.then.color, l.stayOn.then.text))}">${esc(l.stayOn.then.short)}</span>` : "")).join(`<span class="pl-sep">›</span>`);
