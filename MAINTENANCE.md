@@ -257,7 +257,6 @@ Each section of the code starts with a comment line like `// ---------- stop det
 | Opening view | `public/index.html` | `HOME_BOUNDS` |
 | Basemaps offered | `public/index.html` | `BASEMAPS` |
 | How often live data refreshes | `public/index.html` | `REFRESH_MS` |
-| Click-to-activate shade (embeds) | `public/index.html` | `Click to activate` |
 | Start card for embeds ("Open live map" / "Plan a trip"; the map loads only when asked) | `public/embed-card.html` (wording); the route picture `data/preview.svg` is redrawn by `scripts/build-data.mjs`, and the basemap picture `data/preview-map.jpg` is downloaded once per build by `scripts/preview-basemap.mjs` (change `STYLE` there for a different look) | `Embedded on a web page` at the top of `index.html` decides who sees it |
 | Route draw-in animation on first load | `public/index.html` | `animateBuild` |
 | Walking limits for "service near you" | `public/index.html` | `const WALK` |
