@@ -517,11 +517,6 @@
   .rd-h { margin: 6px 0 4px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
   .rd-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .74rem; }
   .src a { color: var(--gmt); font-weight: 600; }
-  .sv-box { margin-top: 10px; font-size: .8rem; border-top: 1px solid var(--line); padding-top: 8px; }
-  .sv-box summary { cursor: pointer; color: var(--gmt); font-weight: 600; }
-  .sv-body iframe { display: block; width: 100%; aspect-ratio: 4 / 3; border: 0; border-radius: 4px; margin-top: 8px; background: var(--chip-bg); }
-  .sv-note { margin: 6px 0 0; font-size: .74rem; color: var(--muted); line-height: 1.4; }
-  .sv-note a { color: var(--gmt); font-weight: 600; white-space: nowrap; }
   .sp-sub { margin: 0 0 6px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   /* The map stops at the stop panel, so its controls and logo stay visible without shifting. */
   /* Narrower still in small embeds, so the map keeps room between the panels. */
@@ -599,7 +594,6 @@
 <script>
 // ---------- Configure ----------
 const MAPBOX_TOKEN = "__MAPBOX_TOKEN__";        // filled in when the site is published (GitHub secret MAPBOX_TOKEN). Used for the basemap and the trip planner's address search.
-const GOOGLE_KEY = "__GOOGLE_KEY__";            // optional, for the embedded Street View (GitHub secret GOOGLE_MAPS_KEY); without it, a link opens Google Street View
 const RELAY_URL = "__RELAY_URL__";               // the GMT relay (Cloudflare Worker), filled in at publish time (GitHub secret RELAY_URL)
 const SWIFTLY_KEY = "__SWIFTLY_KEY__";          // filled in automatically when the site is published (GitHub secret SWIFTLY_KEY)
 const REFRESH_MS = 15000;                       // how often live buses and arrival times update
@@ -660,7 +654,6 @@ const PREFS_KEY = "gmt-plan-prefs";
 const loadPrefs = () => { try { return { sort: "fastest", accessible: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { sort: "fastest", accessible: false }; } };
 const planState = { dayOffset: 0 /* 0 = today, 1 = tomorrow ... */, from: null, to: null, when: "now", time: "", result: null, selected: 0, live: {} }; // trip planner
 let ridershipData = null, riderOpen = false, riderRange = "12M"; // ridership section starts collapsed for each stop
-let svOpen = false, svCam = null; // Street View section open?  camera marker on the map
 let picking = false; // false: the legend shows its defaults; true: the rider has picked specific routes
 let freqData;
 const isPhone = () => innerWidth <= 640;
@@ -2161,11 +2154,6 @@ function addOverlay() {
   add({ id: "plan-ends-label", type: "symbol", source: "plan", filter: ["==", ["get", "kind"], "end"],
     layout: { "text-field": ["get", "name"], "text-size": 12.5, "text-anchor": "left", "text-offset": [1.6, -1.6], "text-max-width": 12, "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.85)" : "#fff", "text-halo-width": 2 } }, "top");
-  // Street View camera marker: where the street photo is taken from, pointing at the stop.
-  if (!map.hasImage("sv-cone")) map.addImage("sv-cone", coneImage(), { pixelRatio: 2 });
-  if (!map.getSource("sv")) map.addSource("sv", { type: "geojson", data: svData() });
-  add({ id: "sv-cam", type: "symbol", source: "sv",
-    layout: { "icon-image": "sv-cone", "icon-rotate": ["get", "heading"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } }, "top");
   // Keep detour lines under the stop circles (classic basemaps stack layers in the order they're added).
   if (!basemap.standard) for (const l of ["detour-closed-mask", "detour-closed-line", "detour-casing", "detour-line", "detour-arrows"]) if (map.getLayer(l)) map.moveLayer(l, "stops");
   if (BUS_GL()?.ok) BUS_GL().attach(); // our 3D bus layer (the basemap change removed it)
@@ -3092,7 +3080,7 @@ function showStop(id, fly) {
   const s = stopsById[id]; if (!s) return;
   if (openStopId !== id) rememberStopNavigation();
   const wasOpen = !!openStopId;
-  openStopId = id; hideTip(); showAllTimes = false; svOpen = false; setCamera(null); riderOpen = false;
+  openStopId = id; hideTip(); showAllTimes = false; riderOpen = false;
   openPopup?.remove();
   highlight([]); // clear the previous selection while today's service is checked
   // Only highlight routes with trips serving this stop on the Vermont service date.
@@ -3183,20 +3171,35 @@ async function continuation(t, rid) {
 }
 const continuesText = (c) => (c.sameRoute ? `continues to ${c.to}` : `continues as Route ${c.short} to ${c.to}`);
 // After the departures are drawn: note on each one whose bus continues past the end of its trip.
+// Works on the panel's next version before it's shown, so rows don't grow (and the list jump) after it appears.
+const contCache = new Map(); // trip -> what the bus does after it (or null); the schedule doesn't change during a visit
 async function noteContinuations(body) {
-  for (const row of body.querySelectorAll(".dep-row[data-trip]")) {
-    const sched = await GMTLive.data(`sched/${encodeURIComponent(row.dataset.route)}.json`).catch(() => []);
-    const c = await continuation(sched.find((x) => x.t === row.dataset.trip), row.dataset.route);
-    if (c && row.isConnected && !row.querySelector(".dep-cont")) row.children[1]?.insertAdjacentHTML("beforeend", `<small class="dep-cont">then ${esc(continuesText(c))}</small>`);
-  }
+  await Promise.all([...body.querySelectorAll(".dep-row[data-trip]")].map(async (row) => {
+    const key = row.dataset.route + "|" + row.dataset.trip;
+    if (!contCache.has(key)) {
+      const sched = await GMTLive.data(`sched/${encodeURIComponent(row.dataset.route)}.json`).catch(() => []);
+      contCache.set(key, await continuation(sched.find((x) => x.t === row.dataset.trip), row.dataset.route).catch(() => null));
+    }
+    const c = contCache.get(key);
+    if (c && !row.querySelector(".dep-cont")) row.children[1]?.insertAdjacentHTML("beforeend", `<small class="dep-cont">then ${esc(continuesText(c))}</small>`);
+  }));
 }
-async function toggleTripEtas(row, keepOpen) {
-  const trip = row.dataset.trip, rid = row.dataset.route, t0 = +row.dataset.time, live = row.dataset.islive === "1"; // (not data-live: that's the route list's live-count slot)
+async function toggleTripEtas(row) {
   const next = row.nextElementSibling;
-  if (next?.classList.contains("trip-etas-row")) { next.remove(); row.setAttribute("aria-expanded", "false"); if (!keepOpen) { openTripEtas = null; return; } }
+  if (next?.classList.contains("trip-etas-row")) { next.remove(); row.setAttribute("aria-expanded", "false"); openTripEtas = null; return; }
+  const html = await tripEtasHtml(row); if (!html || !row.isConnected) return;
+  if (row.nextElementSibling?.classList.contains("trip-etas-row")) return; // (a double tap)
+  row.insertAdjacentHTML("afterend", html);
+  row.setAttribute("aria-expanded", "true"); openTripEtas = row.dataset.trip;
+  if (isPhone() && stopPanel.dataset.snap !== "open") snapSheet(stopPanel, "open"); // phones: room for the list
+  setTimeout(() => scrollWithin(row, "start"), 250); // scroll the panel only, never the page around an embed
+}
+// The list of that trip's times at each stop from here to the end of the line (HTML), or null.
+async function tripEtasHtml(row) {
+  const trip = row.dataset.trip, rid = row.dataset.route, t0 = +row.dataset.time, live = row.dataset.islive === "1"; // (not data-live: that's the route list's live-count slot)
   const sched = await GMTLive.data(`sched/${encodeURIComponent(rid)}.json`).catch(() => []);
-  const t = sched.find((x) => x.t === trip); if (!t) return;
-  const i = t.st.findIndex((x) => x[0] === openStopId); if (i < 0) return;
+  const t = sched.find((x) => x.t === trip); if (!t) return null;
+  const i = t.st.findIndex((x) => x[0] === openStopId); if (i < 0) return null;
   // Which service day the trip is on (today's or yesterday's late-night trip): whichever puts this stop nearest its time.
   const today = GMTLive.localClock().ymd, days = [today, GMTLive.shiftYmd(today, -1).ymd].map((d) => GMTLive.serviceDayStart(d));
   const base = days.reduce((b, d) => (Math.abs(d + t.st[i][1] - t0) < Math.abs(b + t.st[i][1] - t0) ? d : b));
@@ -3204,12 +3207,7 @@ async function toggleTripEtas(row, keepOpen) {
   const cont = await continuation(t, rid);
   const endNote = cont ? `the bus ${esc(continuesText(cont))}` : "end of the line";
   const rows = t.st.slice(i).map(([sid, sec], k, arr) => `<li class="${k === 0 ? "here" : k === arr.length - 1 ? "end" : ""}"><span class="te-time">${clock(base + sec + delay)}</span><span>${esc(stopsById[sid]?.name || "Stop")}${k === arr.length - 1 ? ` <em>∙ ${endNote}</em>` : ""}</span></li>`).join("");
-  row.insertAdjacentHTML("afterend", `<li class="trip-etas-row"><p class="te-note">${live ? "Live times" : "Scheduled times"} for this trip:</p><ol class="trip-etas" style="--rc:${esc(routes[rid]?.color || "#0b6b3a")}">${rows}</ol></li>`);
-  row.setAttribute("aria-expanded", "true"); openTripEtas = trip;
-  if (!keepOpen) {
-    if (isPhone() && stopPanel.dataset.snap !== "open") snapSheet(stopPanel, "open"); // phones: room for the list
-    setTimeout(() => scrollWithin(row, "start"), 250); // scroll the panel only, never the page around an embed
-  }
+  return `<li class="trip-etas-row"><p class="te-note">${live ? "Live times" : "Scheduled times"} for this trip:</p><ol class="trip-etas" style="--rc:${esc(routes[rid]?.color || "#0b6b3a")}">${rows}</ol></li>`;
 }
 // Listened for on the stop panel itself: the panel stops clicks from reaching the page (see stopPanel listeners).
 stopPanel.addEventListener("click", (e) => { // service alerts inside a stop's panel: show the affected routes
@@ -3264,7 +3262,7 @@ function closeStop() {
   if (stopView) exitStopView();
   document.body.classList.remove("stop-up"); // the stop tray is going: show the alerts button again
   if (!openStopId) return;
-  openStopId = null; showAllTimes = false; svOpen = false; setCamera(null);
+  openStopId = null; showAllTimes = false;
   stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = "";
   document.getElementById("wrap").classList.remove("stop-open");
   map.resize();
@@ -3273,6 +3271,30 @@ function closeStop() {
   restoreAfterStop(); // back to the route list's filters from before the stop was opened
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && openStopId && !e.target.closest?.("#q")) closeStop(); });
+// Phones: is a finger on the stop panel, and when did it last scroll? Live updates wait for a still moment.
+let refreshSeq = 0, spTouching = false, spScrolledAt = 0;
+stopPanel.addEventListener("touchstart", () => (spTouching = true), { passive: true });
+for (const ev of ["touchend", "touchcancel"]) stopPanel.addEventListener(ev, (e) => { if (!e.touches.length) { spTouching = false; spScrolledAt = performance.now(); } }, { passive: true });
+stopPanel.addEventListener("scroll", () => (spScrolledAt = performance.now()), { capture: true, passive: true });
+// Which control has keyboard focus, so a live update can put focus back on the same one (screen readers stay put).
+function focusKeyIn(root) {
+  const el = document.activeElement; if (!el || !root.contains(el)) return null;
+  if (el.matches(".dep-row[data-trip]")) return { sel: ".dep-row[data-trip]", trip: el.dataset.trip };
+  if (el.id) return { sel: "#" + CSS.escape(el.id) };
+  if (el.matches("summary")) return { sel: "details > summary", text: el.textContent.trim() };
+  return null;
+}
+function refocus(root, k) {
+  const el = [...root.querySelectorAll(k.sel)].find((x) => (k.trip ? x.dataset.trip === k.trip : k.text ? x.textContent.trim() === k.text : true));
+  el?.focus({ preventScroll: true });
+}
+// Phones: opening a section (About, Ridership) in a half-height panel raises the panel so the section can be read.
+stopPanel.addEventListener("click", (e) => {
+  const sm = e.target.closest?.("summary"); if (!sm || !isPhone()) return;
+  setTimeout(() => { const d = sm.parentElement; if (!d.open) return;
+    if (stopPanel.dataset.snap !== "open") snapSheet(stopPanel, "open");
+    setTimeout(() => scrollWithin(sm, "start"), 250); }, 0);
+});
 async function refreshPopup(announce) {
   const id = openStopId; if (!id) return;
   if (id.startsWith("temp:")) { // a detour's temporary stop
@@ -3291,26 +3313,35 @@ async function refreshPopup(announce) {
   catch (e) { noteError("departures", e); }
   if (showAllTimes) try { allTimes = open((await limit(GMTLive.arrivals({ stop: id, all: true, only }))).arrivals[id] || []); } catch (e) { noteError("all times", e); }
   if (id !== openStopId) return;
-  const body = stopPanel.querySelector(".sp-body"); if (!body) return;
-  const scrollTop = body.scrollTop, keepSv = body.querySelector("#sv-box[data-wired]"), keepRd = body.querySelector("#rider-box[data-wired]");
-  // Don't redraw mid-swipe (try again shortly), and keep open sections (e.g. Ridership) and the scroll position.
-  if (stopPanel.classList.contains("dragging")) { setTimeout(() => refreshPopup(), 600); return; }
-  const openSecs = [...body.querySelectorAll("details[open] > summary")].map((x) => x.textContent.trim()), keepY = body.scrollTop;
-  try { body.innerHTML = stopHtml(stopsById[id], arrivals, allTimes, feedLive);
-    body.querySelectorAll("details > summary").forEach((x) => { if (openSecs.includes(x.textContent.trim())) x.parentElement.open = true; });
-    body.scrollTop = keepY;
-    noteContinuations(body);
-    if (openTripEtas) { const r = [...body.querySelectorAll(".dep-row[data-trip]")].find((x) => x.dataset.trip === openTripEtas); if (r) toggleTripEtas(r, true); else openTripEtas = null; } }
-  catch (e) { // show something useful rather than leaving "Loading arrivals..." up
+  // Build the panel's next version off screen, complete (the open trip's times, "then continues to..." notes), so
+  // nothing grows or shifts after it appears.
+  const seq = ++refreshSeq, next = document.createElement("div");
+  try {
+    next.innerHTML = stopHtml(stopsById[id], arrivals, allTimes, feedLive);
+    await noteContinuations(next);
+    const r = openTripEtas && [...next.querySelectorAll(".dep-row[data-trip]")].find((x) => x.dataset.trip === openTripEtas);
+    const etas = r ? await tripEtasHtml(r) : null;
+    if (etas) { r.insertAdjacentHTML("afterend", etas); r.setAttribute("aria-expanded", "true"); } else openTripEtas = null;
+  } catch (e) { // show something useful rather than leaving "Loading arrivals..." up
     noteError("stop panel", e);
-    try { body.innerHTML = stopHtml(stopsById[id], "error", null, false); }
-    catch { body.innerHTML = `<p class="none">Departures for this stop couldn’t be shown right now. Please try again in a minute.</p>`; }
+    try { next.innerHTML = stopHtml(stopsById[id], "error", null, false); }
+    catch { next.innerHTML = `<p class="none">Departures for this stop couldn’t be shown right now. Please try again in a minute.</p>`; }
   }
-  if (keepSv) body.querySelector("#sv-box")?.replaceWith(keepSv); // keep the loaded Street View as is
-  if (keepRd) body.querySelector("#rider-box")?.replaceWith(keepRd); // and the ridership chart
+  // Never swap it in under a finger: wait while the rider is touching, swiping or scrolling the panel.
+  while (stopPanel.classList.contains("dragging") || spTouching || performance.now() - spScrolledAt < 700) {
+    await new Promise((res) => setTimeout(res, 250));
+    if (seq !== refreshSeq || id !== openStopId) return; // a newer update (or another stop) takes over
+  }
+  if (seq !== refreshSeq || id !== openStopId) return;
+  const body = stopPanel.querySelector(".sp-body"); if (!body) return;
+  // Keep what the rider had: open sections (e.g. Ridership), the loaded chart, the scroll position and keyboard focus.
+  next.querySelectorAll("details > summary").forEach((x) => { const was = [...body.querySelectorAll("details > summary")].find((y) => y.textContent.trim() === x.textContent.trim()); if (was) x.parentElement.open = was.parentElement.open; });
+  const keepRd = body.querySelector("#rider-box[data-wired]"), scrollTop = body.scrollTop, focusKey = focusKeyIn(body);
+  body.replaceChildren(...next.childNodes);
+  if (keepRd) body.querySelector("#rider-box")?.replaceWith(keepRd);
   body.scrollTop = scrollTop;
-  body.querySelector("#see-all")?.addEventListener("click", () => { showAllTimes = !showAllTimes; refreshPopup(); });
-  wireStreetView(body, stopsById[id]);
+  if (focusKey) refocus(body, focusKey);
+  body.querySelector("#see-all")?.addEventListener("click", () => { showAllTimes = !showAllTimes; if (isPhone()) snapSheet(stopPanel, "open"); refreshPopup(); });
   wireRidership(body, stopsById[id]);
   if (announce && Array.isArray(arrivals)) {
     const s = stopsById[id];
@@ -3359,7 +3390,6 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
 
   const rs = (routeParam ? [routeParam] : (todayStopRoutesCache.get(s.stop_id) || s.routes)).map((id) => routes[id]).filter(Boolean);
   const rider = ridershipHtml(s);
-  const sv = s.sv ? `<details class="sv-box" id="sv-box" ${svOpen ? "open" : ""}><summary>Street View</summary><div class="sv-body"></div></details>` : "";
   const about = `<details><summary>About ${rs.length === 1 ? "this route" : `these ${rs.length} routes`}</summary><div class="about">${rs.map((r) =>
     `<button type="button" class="sp-route-focus" data-stop-route="${esc(r.route_id)}" title="Find a live bus on Route ${esc(r.short_name)}">${chip(r)} Find live bus</button><p><strong>${esc(r.long_name)}</strong>${r.description ? `. ${esc(r.description)}` : ""}<span class="f">${esc(freqText(r))}</span></p>`).join("")}</div></details>`;
   const seeAll = arrivals === "error" ? "" : `<button type="button" id="see-all" class="see-all" aria-expanded="${showAllTimes}">${showAllTimes ? "Hide all times" : "See all times today"}</button>${showAllTimes ? allTimesHtml(allTimes) : ""}`;
@@ -3385,7 +3415,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
     a.stops.includes(s.stop_id) ||                                                      // issued for this stop
     (closedBy.length && a.routes.some((r) => closedBy.includes(r)) && (a.effect === "DETOUR" || detourAlertIds().has(a.id))) // the detour that closes it
   )) : "";
-  return `<div class="pop">${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${sv}${about}
+  return `<div class="pop">${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
     ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Nearby means within about a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
 }
 
@@ -4682,35 +4712,6 @@ function wireRidership(root, s) {
   draw();
 }
 
-// ---------- Street View (collapsed until opened; nothing loads before that) ----------
-function svData() {
-  return { type: "FeatureCollection", features: svCam ? [{ type: "Feature", properties: { heading: svCam[2] }, geometry: { type: "Point", coordinates: [svCam[0], svCam[1]] } }] : [] };
-}
-function setCamera(cam) { svCam = cam; map.getSource("sv")?.setData(svData()); }
-function wireStreetView(root, s) {
-  const box = root.querySelector("#sv-box"); if (!box || !s.sv || box.dataset.wired) return;
-  box.dataset.wired = "1";
-  const [lon, lat, heading] = s.sv;
-  const fill = () => {
-    const bodyEl = box.querySelector(".sv-body");
-    if (bodyEl.dataset.loaded) return;
-    bodyEl.dataset.loaded = "1";
-    const link = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}&heading=${heading}&pitch=0&fov=80`;
-    const hasKey = !GOOGLE_KEY.startsWith("__");
-    bodyEl.innerHTML = (hasKey
-      ? `<iframe title="Google Street View of ${esc(s.name)}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen
-          src="https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(GOOGLE_KEY)}&location=${lat},${lon}&heading=${heading}&pitch=0&fov=80"></iframe>`
-      : "") +
-      `<p class="sv-note">Looking from the street toward the stop. The camera on the map shows where the photo is taken. Street View imagery may be a few years old.
-        <a href="${link}" target="_blank" rel="noopener">Open in Google Maps ↗</a></p>`;
-  };
-  box.addEventListener("toggle", () => {
-    svOpen = box.open;
-    if (box.open) { fill(); setCamera(s.sv); } else setCamera(null);
-  });
-  if (box.open) { fill(); setCamera(s.sv); }
-}
-// Camera marker: a small wedge pointing the way the Street View photo looks, with a dot at the camera.
 // A map pin: a teardrop in the given color with a white circle and a word (START / FINISH), drawn at 2x.
 function pinImage(word, color) {
   const W = 76, H = 96, c = document.createElement("canvas"); c.width = W; c.height = H;
@@ -4728,14 +4729,6 @@ function pinImage(word, color) {
   while (g.measureText(word).width > (R - 10) * 2 && size > 8) { size--; g.font = `800 ${size}px Overpass, Arial, sans-serif`; }
   g.fillText(word, cx, cy + 1);
   return g.getImageData(0, 0, W, H);
-}
-function coneImage() {
-  const S = 72, c = document.createElement("canvas"); c.width = c.height = S;
-  const g = c.getContext("2d"), cx = S / 2, cy = S / 2;
-  g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, 30, -Math.PI / 2 - 0.55, -Math.PI / 2 + 0.55); g.closePath();
-  g.fillStyle = "rgba(11,92,173,.28)"; g.fill(); g.strokeStyle = "rgba(11,92,173,.8)"; g.lineWidth = 2; g.stroke();
-  g.beginPath(); g.arc(cx, cy, 7, 0, 7); g.fillStyle = "#0b5cad"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#fff"; g.stroke();
-  return { width: S, height: S, data: g.getImageData(0, 0, S, S).data };
 }
 
 // ---------- search: routes and stops ----------
