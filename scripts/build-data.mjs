@@ -802,12 +802,17 @@ const routeList = [...tripsByRoute.keys()].map((id) => routeMeta(routeById[id]))
   (a.sort - b.sort) || a.short_name.localeCompare(b.short_name, undefined, { numeric: true }));
 
 write("routes.geojson", { type: "FeatureCollection", features: lineFeatures });
-// A light picture of the routes for the phone preview card (public/phone-preview.html), redrawn with every build.
+// The start card shown in embeds (public/embed-card.html): a picture of the routes, centered on the Downtown Transit
+// Center, redrawn with every build. It lines up exactly with data/preview-map.jpg, the basemap picture that the
+// publish step downloads from Mapbox for the same center and zoom (scripts/preview-basemap.mjs, using preview.json).
 {
-  const [[w0, s0], [e0, n0]] = [[-73.265, 44.40], [-73.08, 44.56]], k = Math.cos((44.48 * Math.PI) / 180); // Burlington and its neighbors
-  const W = 600, H = Math.round((W * (n0 - s0)) / ((e0 - w0) * k));
-  const xy = ([lon, lat]) => [((lon - w0) / (e0 - w0)) * W, ((n0 - lat) / (n0 - s0)) * H];
-  const inside = ([lon, lat]) => lon > w0 - 0.03 && lon < e0 + 0.03 && lat > s0 - 0.03 && lat < n0 + 0.03;
+  const dtc = stops.filter((st) => /downtown transit center/i.test(st.stop_name || "") && +st.stop_lat);
+  const center = dtc.length ? [dtc.reduce((a, st) => a + +st.stop_lon, 0) / dtc.length, dtc.reduce((a, st) => a + +st.stop_lat, 0) / dtc.length] : [-73.2129, 44.4772];
+  const ZOOM = 12, SIZE = 1280; // about 17 km across: Burlington, Winooski, South Burlington and toward Essex and Williston
+  const world = 512 * 2 ** ZOOM; // Web Mercator pixels, as Mapbox draws (512-pixel tiles)
+  const merc = ([lon, lat]) => { const s = Math.sin((lat * Math.PI) / 180); return [((lon + 180) / 360) * world, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world]; };
+  const c0 = merc(center), xy = (c) => { const p = merc(c); return [SIZE / 2 + p[0] - c0[0], SIZE / 2 + p[1] - c0[1]]; };
+  const inside = (c) => { const [x, y] = xy(c); return x > -60 && x < SIZE + 60 && y > -60 && y < SIZE + 60; };
   const toPath = (coords) => { // a point every ~4 px, in whole pixels; a new piece wherever the route leaves the picture
     let d = "", last = null, gap = true;
     coords.forEach((c, i) => {
@@ -821,10 +826,12 @@ write("routes.geojson", { type: "FeatureCollection", features: lineFeatures });
   const lines = lineFeatures.filter((f) => ["local", "express", "sunday"].includes(f.properties.group) && f.geometry?.type === "LineString")
     .map((f) => [f.properties.color || "#00703c", toPath(f.geometry.coordinates)])
     .filter(([c, d], i, all) => d.includes("L") && all.findIndex((x) => x[1] === d) === i); // (route variants often share a path)
-  fs.writeFileSync(path.join(OUT, "preview.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">`
-    + `<rect width="${W}" height="${H}" fill="#eef1ec"/><g fill="none" stroke-linecap="round" stroke-linejoin="round">`
-    + lines.map(([, d]) => `<path d="${d}" stroke="#fff" stroke-width="6.5"/>`).join("")
-    + lines.map(([c, d]) => `<path d="${d}" stroke="${c}" stroke-width="3.4"/>`).join("") + `</g></svg>`);
+  fs.writeFileSync(path.join(OUT, "preview.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SIZE} ${SIZE}" preserveAspectRatio="xMidYMid slice">`
+    + `<style>path{vector-effect:non-scaling-stroke}</style>` // lines stay the same width however big the picture is shown
+    + `<g fill="none" stroke-linecap="round" stroke-linejoin="round">`
+    + lines.map(([, d]) => `<path d="${d}" stroke="#fff" stroke-width="5.5"/>`).join("")
+    + lines.map(([c, d]) => `<path d="${d}" stroke="${c}" stroke-width="3"/>`).join("") + `</g></svg>`);
+  write("preview.json", { center: center.map((v) => +v.toFixed(5)), zoom: ZOOM, size: SIZE });
 }
 write("frequency.geojson", { type: "FeatureCollection", features: freqFeatures });
 write("stops.geojson", { type: "FeatureCollection", features: stopFeatures });

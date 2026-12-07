@@ -6,16 +6,16 @@
 <title>GMT system map</title>
 <meta name="description" content="Live map of Green Mountain Transit routes, stops, buses and arrival times.">
 <script>
-// Phones on a web page (e.g. the ridegmt.com homepage): a full map in a small box on a page that scrolls is hard to use
-// with a finger, so phones get a light preview card (phone-preview.html) whose buttons open the map on its own page.
-// This runs before anything else loads, so Mapbox (and its per-map-load charge) never starts for those visits.
-// Route maps (?route=), the full-page map (?full=1) and computers aren't affected. Add ?live=1 to skip the card.
+// Embedded on a web page (e.g. the ridegmt.com homepage): show a light card first (embed-card.html) with "Open live map"
+// and "Plan a trip". Most homepage visitors came for something else, so the map, its live data and Mapbox's per-map
+// charge only start for visitors who ask for them. This runs before anything else loads.
+// Route maps (?route=) and the full-page map (?full=1) aren't affected. ?live=1 (what the card opens) skips it.
 (function () {
   var q = new URLSearchParams(location.search), embedded;
   try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
-  if (embedded && window.innerWidth <= 640 && !q.has("full") && !q.has("route") && !q.has("live")) {
+  if (embedded && !q.has("full") && !q.has("route") && !q.has("live")) {
     if (window.stop) window.stop(); // stop loading the rest of this page (so the map never starts), then open the card
-    location.replace("phone-preview.html" + location.search);
+    location.replace("embed-card.html" + location.search);
   }
 })();
 </script>
@@ -211,8 +211,34 @@
   .pl-walk { display: inline-flex; align-items: center; gap: 1px; font-size: .74rem; color: var(--muted); } .pl-walk svg { width: 15px; height: 15px; }
   .pl-sep { color: var(--faint); font-size: .8rem; }
   .pl-meta { font-size: .76rem; color: var(--muted); }
+  .pl-first { font-size: .82rem; color: var(--ink); } .pl-first.live strong { color: var(--live); }
+  .pl-first .dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--live); }
+  .pl-first .pl-sched { color: var(--muted); }
   .pl-live { margin: 0; } .pl-live:empty { display: none; }
-  .pl-steps { list-style: none; margin: 0; padding: 4px 12px 12px; display: grid; gap: 10px; font-size: .82rem; }
+  .pl-steps { list-style: none; margin: 0; padding: 8px 12px 12px; font-size: .82rem; }
+  /* Trip steps as a timeline (like Google Maps): time | line with dots | what to do */
+  .pl-steps li.tl { display: grid; grid-template-columns: 62px 18px 1fr; gap: 0 8px; align-items: stretch; line-height: 1.35; }
+  .tl-time { padding-top: 1px; text-align: right; font-size: .78rem; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tl-time .tl-live { color: var(--live); }
+  .tl-body { padding-bottom: 12px; min-width: 0; }
+  .tl-place .tl-body strong, .tl-stop .tl-body strong { font-size: .86rem; }
+  .tl-end .tl-body { padding-bottom: 2px; }
+  .tl-rail { position: relative; }
+  .tl-rail::before, .tl-rail::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); }
+  .tl-rail.a-walk::before { top: 0; height: 9px; border-left: 3px dotted #9aa7a0; }
+  .tl-rail.a-ride::before { top: 0; height: 9px; width: 6px; background: var(--ca, var(--gmt)); }
+  .tl-rail.b-walk::after { top: 9px; bottom: 0; border-left: 3px dotted #9aa7a0; }
+  .tl-rail.b-ride::after { top: 9px; bottom: 0; width: 6px; background: var(--cb, var(--gmt)); }
+  .tl-rail.s-walk::after { top: 0; bottom: 0; border-left: 3px dotted #9aa7a0; }
+  .tl-rail.s-ride::after { top: 0; bottom: 0; width: 6px; background: var(--cb, var(--gmt)); }
+  .tl-dot { position: absolute; left: 50%; top: 9px; transform: translate(-50%, -50%); width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 3px solid var(--ink); box-sizing: border-box; z-index: 1; }
+  .tl-stop .tl-dot { border-color: var(--cb, var(--ca, var(--ink))); }
+  .tl-stop .a-ride .tl-dot { border-color: var(--ca); }
+  .tl-end .tl-dot { background: var(--ink); }
+  .tl-seg .tl-body { padding: 4px 0 12px; color: var(--muted); }
+  .tl-move { display: inline-flex; align-items: center; gap: 6px; } .tl-move svg { width: 16px; height: 16px; flex: none; }
+  .tl-route { display: flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
+  .tl-ridebox .st-livestat { margin: 0 0 2px; }
   .pl-steps li { display: grid; grid-template-columns: 38px 1fr; gap: 8px; align-items: start; line-height: 1.4; }
   .st-ico { display: grid; place-items: center; color: var(--muted); } .st-ico svg { width: 18px; height: 18px; }
   .st-sub { display: block; color: var(--muted); font-size: .76rem; }
@@ -749,6 +775,7 @@ const activation = (() => {
   };
   const deactivate = () => { if (isFullscreen?.()) return; state.active = false; el.classList.remove("gone"); el.removeAttribute("tabindex"); };
   el.addEventListener("click", activate);
+  if (new URLSearchParams(location.search).has("live")) setTimeout(activate); // opened from the card: the rider already asked for the map
   document.documentElement.addEventListener("mouseleave", () => { clearTimeout(timer); if (state.active) timer = setTimeout(deactivate, 3000); });
   document.documentElement.addEventListener("mouseenter", () => clearTimeout(timer));
   document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement) activate(); });
@@ -892,7 +919,7 @@ async function restoreViewState(raw = new URLSearchParams(location.search).get("
     // 4. The exact camera, last (after anything above that moved the map).
     await settle();
     if (st.p) map.setMaxPitch(Math.max(map.getMaxPitch(), st.p));
-    map.jumpTo({ center: st.c, zoom: st.z, bearing: st.b || 0, pitch: st.p || 0 });
+    if (Array.isArray(st.c) && isFinite(st.z)) map.jumpTo({ center: st.c, zoom: st.z, bearing: st.b || 0, pitch: st.p || 0 }); // (a link with no camera keeps the opening view)
     // 5. An open stop, or a "service near" point.
     if (st.o && stopsById[st.o]) showStop(st.o, false);
     else if (st.n?.length === 2) showNearby(st.n, "Service near this location", null);
@@ -4136,16 +4163,20 @@ async function checkLive() {
   if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); if (sc) sc.scrollTop = y; }
   if (!planState.alt) drawPlan(false);
 }
-function liveLine(o) {
-  const rides = o.legs.filter((l) => l.kind === "ride"), ride = rides[0], r = planState.result;
-  if (!ride) return "";
-  if (ride.live) {
-    const allLive = rides.every((l) => l.live);
-    // Live times are used, but the planner doesn't label buses as late, early or on time.
-    return `<span class="dot"></span>Live: Route ${esc(ride.short)} leaves ${when(ride.dep) === "Due" ? "now" : "in " + when(ride.dep)}${rides.length > 1 ? (allLive ? " ∙ transfer timed live" : " ∙ later buses on the timetable") : ""}`;
-  }
-  if (planState.dayOffset) return "";
-  return `Scheduled times${r?.live?.feed === false ? " (live predictions unavailable)" : ""}`;
+// The card's key line, as in Google Maps: when and where the first bus leaves (green when it's a live time).
+function firstBusLine(o) {
+  const ride = o.legs.find((l) => l.kind === "ride"); if (!ride) return "";
+  const live = ride.live && !planState.dayOffset;
+  return `<span class="pl-first ${live ? "live" : ""}">${live ? `<span class="dot" aria-hidden="true"></span>` : ""}<strong>${clock(ride.dep)}</strong> from ${esc(ride.fromName)}${
+    live ? `<span class="sr-only"> (live time)</span>` : planState.dayOffset ? "" : ` <span class="pl-sched">· scheduled</span>`}</span>`;
+}
+// The fare for one person, one way ($2 a ride, up to the daily cap; Shopping Specials are free).
+function tripFareText(o) {
+  const c = tripCosts; if (!c) return "";
+  const paid = (l) => l.kind === "ride" && routes[l.route]?.group !== "shopping";
+  const rides = o.legs.filter(paid).length + o.legs.filter((l) => paid(l) && l.stayOn?.then && routes[l.stayOn.then.route]?.group !== "shopping").length;
+  const fare = Math.min(rides * c.bus_fare, c.bus_fare_daily_cap || Infinity);
+  return fare ? money2(fare) : "Free";
 }
 const dur = (secs) => { const m = Math.round(secs / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60 ? (m % 60) + " min" : ""}`.trim(); };
 // Bike + bus must be a genuinely useful alternative to simply cycling there.
@@ -4216,11 +4247,11 @@ function planResultsHtml() {
         <span class="pl-times"><strong>${clock(o.depart)} – ${dayTag(o.arrive, o.depart)}${clock(o.arrive)}</strong><span>${dur(Math.floor(o.arrive / 60) * 60 - Math.floor(o.depart / 60) * 60)}</span></span>
         ${vtDate(o.arrive) !== vtDate(o.depart) ? `<span class="pl-nextday">Continues the next morning: no later connection runs that day.</span>` : ""}
         <span class="pl-chips">${chips}</span>
-        <span class="pl-meta">${[o.rides === 1 ? "No transfers" : `${o.rides - 1} transfer${o.rides > 2 ? "s" : ""}`,
-          o.bikeSecs ? `${Math.max(1, Math.round(o.bikeSecs / 60))} min biking` : "",
-          o.walkSecs ? `${Math.max(1, Math.round(o.walkSecs / 60))} min walking` : o.bikeSecs ? "" : "No walking"].filter(Boolean).join(" ∙ ")}</span>
+        ${firstBusLine(o)}
+        <span class="pl-meta">${[tripFareText(o), o.rides === 1 ? "No transfers" : `${o.rides - 1} transfer${o.rides > 2 ? "s" : ""}`,
+          o.bikeSecs ? `${Math.max(1, Math.round(o.bikeSecs / 60))} min bike` : "",
+          o.walkSecs ? `${Math.max(1, Math.round(o.walkSecs / 60))} min walk` : o.bikeSecs ? "" : "No walking"].filter(Boolean).join(" · ")}</span>
         ${r.prefs?.accessible ? accessNote(o) : ""}
-        <span class="pl-live src-line ${o.legs.find((l) => l.kind === "ride")?.live ? "live" : ""}">${liveLine(o)}</span>
         @@BADGE@@</button>${open ? `${bikeBusIntro(o)}<ol class="pl-steps">${stepsHtml(o)}</ol>${bikeClimbHtml(o)}${costHtml(o)}` : ""}</li>`;
     return { bus: true, arrive: o.arrive, depart: o.depart, walk: o.walkSecs || 0, rides: o.rides, html };
   });
@@ -4323,19 +4354,33 @@ function costHtml(o) {
 // The Vermont date of a time, and "Mon " in front of a time that falls on a later day than `ref`.
 const vtDate = (e) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).formatToParts(new Date(e * 1000)).map((x) => x.value).join("");
 const dayTag = (e, ref) => (vtDate(e) !== vtDate(ref) ? new Date(e * 1000).toLocaleDateString("en-US", { weekday: "short", timeZone: "America/New_York" }) + " " : "");
+// A trip's steps as a timeline, like Google Maps and Transit: times on the left, a line down the middle (dotted for
+// walking, the route's color for riding, with a dot at each place), and what to do on the right.
 function stepsHtml(o) {
   const last = o.legs.length - 1;
   const dist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1609).toFixed(1) + " mi");
-  return o.legs.map((l, i) => {
+  const fare = `Pay again at the farebox as the route changes (with Ride Ready, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).`;
+  const t = (e, live) => (isFinite(e) ? `<span class="${live ? "tl-live" : ""}">${dayTag(e, o.depart)}${clock(e)}</span>` : "");
+  // rail: the line above the dot ("a-") and below it ("b-"), or a whole segment ("s-"); colors in --ca / --cb.
+  const row = (cls, time, rail, body, ca = "", cb = "") =>
+    `<li class="tl ${cls}" style="${ca ? `--ca:${esc(ca)};` : ""}${cb ? `--cb:${esc(cb)};` : ""}"><span class="tl-time">${time}</span>`
+    + `<span class="tl-rail ${rail}" aria-hidden="true">${/a-|b-/.test(rail) ? `<span class="tl-dot"></span>` : ""}</span><div class="tl-body">${body}</div></li>`;
+  const out = [];
+  const first = o.legs[0];
+  out.push(row("tl-place tl-start", t(o.depart), `a-none ${first?.kind === "ride" ? "b-ride" : "b-walk"}`,
+    `<strong>${esc(planState.from?.label || "Start")}</strong>`, "", first?.kind === "ride" ? first.color : ""));
+  o.legs.forEach((l, i) => {
     if (l.kind === "walk" && (l.station || l.timed) && i !== last && i !== 0) {
       // Changing buses at the Downtown Transit Center (or another timed-transfer point): no walking directions needed.
-      return `<li class="st-walk"><span class="st-ico">${ICON.walk}</span><span>Change to ${esc(l.toName)}${l.station ? " (same station)" : ""}</span></li>`;
+      out.push(row("tl-seg", "", "s-walk", `<span class="tl-move">${ICON.walk}Change to ${esc(l.toName)}${l.station ? " (same station)" : ""}</span>`));
+      return;
     }
     if (l.kind === "walk" || l.kind === "bike") {
       const info = walkInfo.get(walkKey(l)), bike = l.kind === "bike";
-      const where = i === last ? planState.to.label : l.toName;
       const up = bike && info?.climb != null ? Math.round((info.climb * 3.281) / 10) * 10 : null;
-      return `<li class="st-walk"><span class="st-ico">${bike ? ICON.bike : ICON.walk}</span><span>${bike ? "Bike" : "Walk"} ${dur(info?.secs ?? l.secs)}${info ? ` (${dist(info.meters)}${up != null ? `, ${up ? `${up} ft uphill` : "no climbing"}` : ""})` : ""} to ${esc(where)}${bike ? `<span class="st-sub">Bike-friendly route: bike paths, bike lanes and quieter streets where available${i === 0 ? ". GMT buses have front bike racks." : ""}</span>` : ""}</span></li>`;
+      out.push(row("tl-seg", "", "s-walk", `<span class="tl-move">${bike ? ICON.bike : ICON.walk}${bike ? "Bike" : "Walk"} ${dur(info?.secs ?? l.secs)}${info ? ` · ${dist(info.meters)}${up != null ? ` · ${up ? `${up} ft uphill` : "no climbing"}` : ""}` : ""}</span>`
+        + (bike ? `<span class="st-sub">Bike paths, bike lanes and quieter streets where available${i === 0 ? ". GMT buses have front bike racks." : ""}</span>` : "")));
+      return;
     }
     // Transfer margin: from getting off the previous bus (plus any walk) to this bus leaving -- live when both are.
     const prev = o.legs.slice(0, i).reverse().find((x) => x.kind === "ride");
@@ -4346,20 +4391,34 @@ function stepsHtml(o) {
       // A timed transfer (GMT's GTFS): the departing bus is scheduled to wait, so a short margin isn't "tight".
       const timed = o.legs.slice(o.legs.indexOf(prev) + 1, i).some((x) => x.timed) || (prev.toStop === l.fromStop && timedStops.has(String(l.fromStop)));
       transfer = timed
-        ? `<span class="st-transfer">Timed transfer: Route ${esc(l.short)} is scheduled to wait for Route ${esc(prev.short)}${spare > 0 ? ` (${spare} min)` : ""}${liveBoth ? " (live)" : ""}</span>`
-        : `<span class="st-transfer ${spare < 3 ? "tight" : ""}">${spare < 3 ? "Tight connection: " : ""}${Math.max(0, spare)} min to make this transfer${liveBoth ? " (live)" : ""}</span>`;
+        ? `<span class="st-transfer">Timed transfer: Route ${esc(l.short)} waits for Route ${esc(prev.short)}${liveBoth ? " (live)" : ""}</span>`
+        : `<span class="st-transfer ${spare < 3 ? "tight" : ""}">${spare < 3 ? "Tight connection: " : ""}${Math.max(0, spare)} min to transfer${liveBoth ? " (live)" : ""}</span>`;
     }
-    if (l.scheduledInterline) transfer = `<span class="st-stay">Stay on board at ${esc(l.fromName)}: the bus becomes Route ${esc(l.short)}. ${`Pay again at the farebox as the route changes (with Ride Ready, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).`}</span>`;
-    return `<li class="st-ride" style="--rc:${esc(l.color)}"><span class="st-ico">${chip({ short_name: l.short, color: l.color, text_color: l.text })}</span>
-        <span>${transfer}<strong>${dayTag(l.dep, o.depart)}${clock(l.dep)}</strong> board Route ${esc(l.short)}${(l.stayOn?.firstHeadsign || l.headsign) ? ` toward ${esc(l.stayOn?.firstHeadsign || l.headsign)}` : ""} at ${esc(l.fromName)}
-        ${l.stayOn?.then ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the bus becomes <strong>Route ${esc(l.stayOn.then.short)}</strong> toward ${esc(l.headsign)}. ${`Pay again at the farebox as the route changes (with Ride Ready, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).`}</span>`
-          : l.stayOn ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the same bus turns around there and continues toward ${esc(l.headsign)}. No transfer needed.</span>` : ""}
-        ${l.stopList?.length > 1 ? `<details class="st-stops"><summary>Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"}, get off at ${esc(l.toName)} at ${dayTag(l.arr, o.depart)}${clock(l.arr)}</summary>
-          <ol>${l.stopList.map(([name, t, note], k) => `<li class="${k === 0 ? "on" : k === l.stopList.length - 1 ? "off" : ""}"><span class="st-time">${isFinite(t) ? clock(t) : ""}</span><span>${esc(name)}${
-            note === "then" ? `<em> ∙ the bus becomes Route ${esc(l.stayOn?.then?.short || "")}: stay on</em>` : note === "turn" ? "<em> ∙ the bus turns around: stay on</em>" : k === 0 ? "<em> ∙ get on</em>" : k === l.stopList.length - 1 ? "<em> ∙ get off</em>" : ""}</span></li>`).join("")}</ol></details>`
-        : `<span class="st-sub">Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"}, get off at ${esc(l.toName)} at ${dayTag(l.arr, o.depart)}${clock(l.arr)}</span>`}
-        ${planState.dayOffset ? "" : `<span class="st-livestat ${l.live ? "live" : ""}">${l.live ? `<span class="dot"></span>Live time` : "Scheduled"}</span>`}</span></li>`;
-  }).join("");
+    if (l.scheduledInterline) transfer = `<span class="st-stay">Stay on board: the bus becomes Route ${esc(l.short)}. ${fare}</span>`;
+    const before = o.legs[i - 1], after = o.legs[i + 1];
+    const toward = l.stayOn?.firstHeadsign || l.headsign, mins = Math.max(1, Math.round((l.arr - l.dep) / 60));
+    // Get on
+    out.push(row("tl-stop", t(l.dep, l.live && !planState.dayOffset), `${before?.kind === "ride" ? "a-ride" : "a-walk"} b-ride`,
+      `${transfer}<strong>${esc(l.fromName)}</strong>`, before?.kind === "ride" ? before.color : "", l.color));
+    // Ride
+    const stops = l.stopList?.length > 1 ? `<details class="st-stops"><summary>Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"} · ${dur(mins * 60)}</summary>
+          <ol>${l.stopList.map(([name, tm, note], k) => `<li class="${k === 0 ? "on" : k === l.stopList.length - 1 ? "off" : ""}"><span class="st-time">${isFinite(tm) ? clock(tm) : ""}</span><span>${esc(name)}${
+            note === "then" ? `<em> · the bus becomes Route ${esc(l.stayOn?.then?.short || "")}: stay on</em>` : note === "turn" ? "<em> · the bus turns around: stay on</em>" : ""}</span></li>`).join("")}</ol></details>`
+      : `<span class="st-sub">Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"} · ${dur(mins * 60)}</span>`;
+    out.push(row("tl-seg tl-ridebox", "", "s-ride",
+      `<span class="tl-route">${chip({ short_name: l.short, color: l.color, text_color: l.text })}<span>${toward ? `Toward ${esc(toward)}` : `Route ${esc(l.short)}`}</span></span>`
+      + (planState.dayOffset ? "" : `<span class="st-livestat ${l.live ? "live" : ""}">${l.live ? `<span class="dot"></span>Live time` : "Scheduled"}</span>`)
+      + (l.stayOn?.then ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the bus becomes Route ${esc(l.stayOn.then.short)} toward ${esc(l.headsign)}. ${fare}</span>`
+        : l.stayOn ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the bus turns around and continues toward ${esc(l.headsign)}.</span>` : "")
+      + stops, "", l.color));
+    // Get off
+    out.push(row("tl-stop", t(l.arr, l.live && !planState.dayOffset), `a-ride ${after?.kind === "ride" ? "b-ride" : "b-walk"}`,
+      `<strong>${esc(l.toName)}</strong>`, l.color, after?.kind === "ride" ? after.color : ""));
+  });
+  const lastLeg = o.legs[last];
+  out.push(row("tl-place tl-end", t(o.arrive), `${lastLeg?.kind === "ride" ? "a-ride" : "a-walk"} b-none`,
+    `<strong>${esc(planState.to?.label || "Destination")}</strong>`, lastLeg?.kind === "ride" ? lastLeg.color : ""));
+  return out.join("");
 }
 function wirePlanResults() {
   document.querySelectorAll(".pl-nextday").forEach((b) => (b.onclick = () => { // see the next day's trips, from its first one
