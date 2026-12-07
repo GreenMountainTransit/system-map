@@ -1939,8 +1939,7 @@ function ensureBusLayer() {
             "icon-image": ["concat", "bus-", ["get", "route_id"]],
             "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
             "icon-allow-overlap": true, "icon-ignore-placement": true,
-            "text-field": ["step", ["zoom"],
-              ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon", ""],
+            "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) from zoom 12
               12, ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon",
                 ["case", ["==", ["get", "dest"], ""], "", ["concat", "to ", ["get", "dest"]]]]],
             "text-size": 11, "text-anchor": "top", "text-offset": [0, 1.25],
@@ -2097,8 +2096,7 @@ function addOverlay() {
     layout: { "icon-image": ["concat", "bus-", ["get", "route_id"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
       "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 1, onTop],
       // Where the bus is headed, under its badge once zoomed in a little (hidden if it would overlap another label).
-      "text-field": ["step", ["zoom"],
-              ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon", ""],
+      "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) from zoom 12
               12, ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon",
                 ["case", ["==", ["get", "dest"], ""], "", ["concat", "to ", ["get", "dest"]]]]],
       "text-size": 11, "text-anchor": "top", "text-offset": [0, 1.25], "text-optional": true, "text-max-width": 14 },
@@ -2277,7 +2275,7 @@ function reachSliderHtml() {
       ${reachState.dayOffset ? "" : `<button type="button" id="rc-now" class="rc-btn" aria-pressed="${now}">Leave now</button>`}</div>
     <input type="range" id="rc-range" min="0" max="1439" step="1" value="${val}" aria-valuetext="${t12(minToHHMM(val))}">
     <div class="rc-scale" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>
-    <p class="rc-keys">${isPhone() ? "Drag to change the time." : "Drag, or select the slider and use ← → (1 min), Shift + ← → (15 min)."}</p>
+    <p class="rc-keys">${isPhone() ? "Drag to change the time." : "Arrow keys: 1 min. Shift + arrows: 15 min."}</p>
   </div>`;
 }
 function readReachTime() {
@@ -2303,7 +2301,7 @@ function reachHtml() {
     </div>
     <ul class="rc-legend" aria-label="Travel time">${[30, 45, 60].map((m) => `<li><span class="sw" style="background:${REACH_COLORS[m]}"></span>${m === 30 ? "Up to" : m === 45 ? "30 to" : "45 to"} ${m} min</li>`).join("")}</ul>
     <p class="rc-summary" id="rc-summary" role="status">${reachState.summary || (reachState.from ? "" : "Choose a starting point to see the areas.")}</p>
-    <p class="rc-note">Times assume you leave in time for a bus within 30 minutes of the time above, and include waiting at transfers and walking at about 2.8 mph (or biking at about 9.5 mph, plus a minute to load your bike) along streets. Areas are approximate. ${reachState.dayOffset || reachState.when !== "now" ? "Uses the timetable." : "Uses live bus times where available."}</p>
+    <p class="rc-note">Approximate. Includes walking${reachState.mode === "bike" ? " or biking" : ""} and waiting for buses${reachState.dayOffset || reachState.when !== "now" ? "; timetable times" : "; live bus times where available"}.</p>
   </div>`;
 }
 function wireReachSlider() {
@@ -2386,11 +2384,7 @@ async function computeReach() {
     i = e + 1; } }
   features.push({ type: "Feature", properties: { kind: "origin" }, geometry: { type: "Point", coordinates: reachState.from.c } });
   reachGeo = { type: "FeatureCollection", features }; src?.setData(reachGeo);
-  const sqmi = (m2) => (m2 / 2589988).toFixed(m2 < 2589988 * 10 ? 1 : 0), byBus = (m) => r.stops.filter((s) => s[2] <= m * 60).length;
-  const cum = (m) => [30, 45, 60].filter((x) => x <= m).reduce((a, x) => a + area[x], 0);
-  say(r.stops.length
-    ? `Within an hour: about ${sqmi(cum(60))} sq mi and ${byBus(60)} bus stops. Within 30 minutes: ${sqmi(cum(30))} sq mi and ${byBus(30)} stops.`
-    : `No buses can be reached within the hour from here at that time; the area shows how far you can ${r.bike ? "bike" : "walk"}.`);
+  say(r.stops.length ? "" : `No buses can be reached within the hour from here at that time; the area shows how far you can ${r.bike ? "bike" : "walk"}.`);
   // Fit the map to the hour's area -- only for a new starting point or mode, not while the time changes (so moving the
   // time slider doesn't keep re-zooming the map).
   const fitKey = `${reachState.from.c.join(",")}|${reachState.mode}`;
