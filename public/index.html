@@ -10,6 +10,7 @@
 <script src="live.js"></script>
 <script src="planner.js"></script>
 <script src="bus3d.js"></script>
+<script src="bus3d-layer.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- Overpass: an open-source take on Highway Gothic, the typeface of U.S. road signs, for a wayfinding feel. -->
@@ -981,6 +982,7 @@ function applyLighting() { // 3D only; 2D always uses daylight
   if (basemap.standard) try { map.setConfigProperty("basemap", "lightPreset", preset); } catch {}
   const glow = preset === "night" ? 0.4 : preset === "day" ? 0 : 0.15; // keep buses visible in the dark
   for (const l of ["bus3d-model", "fleet3d"]) if (map.getLayer(l)) try { map.setPaintProperty(l, "model-emissive-strength", glow); } catch {}
+  BUS_GL()?.setLight(preset); // our 3D bus layer
   if (map.getLayer("headlights")) map.setLayoutProperty("headlights", "visibility", preset === "night" || preset === "dusk" ? "visible" : "none");
   const nb = document.querySelector(".night-btn");
   if (nb) {
@@ -1029,6 +1031,7 @@ function setThreeD(on) {
   document.querySelector(".three-btn")?.setAttribute("aria-pressed", String(on));
   if (on) {
     map.setMaxPitch(80); map.dragRotate.enable(); map.keyboard.enableRotation();
+    BUS_GL()?.init(map).then((ok) => { if (ok) applyLighting(); }); // loads three.js the first time 3D is turned on
     startFleet();
     if (!basemap.standard) { // 3D buildings come with the Detailed basemap
       basemap = BASEMAPS.find((b) => b.standard);
@@ -1059,6 +1062,11 @@ let followState = null;  // { id, route, fix: {c, heading, speed, at}, shown: {c
 // Load the detailed 3D bus model for this bus (its sign shows its route and destination).
 // The basemap itself has finished loading (unlike isStyleLoaded, this doesn't wait on our own moving data).
 const basemapReady = () => !!(map.style && map.style._loaded);
+// 3D buses are drawn by our own three.js layer (bus3d-layer.js), which never blinks out while zooming. If it can't
+// load, the page falls back to Mapbox's model layers below. useGL() waits for it to finish loading the first time.
+const BUS_GL = () => globalThis.GMTBusLayer;
+const useGL = async () => !!(BUS_GL() && (await BUS_GL().whenReady()));
+const busScale = () => BUS_LEN / GMTBus3D.LENGTH_M;
 async function loadBusModel(p) {
   if (!map.addModel || !globalThis.GMTBus3D) return false;
   // Right after turning on 3D the Detailed basemap may still be loading; adding the model now would lose it.
@@ -1070,6 +1078,12 @@ async function loadBusModel(p) {
     const url = await GMTBus3D.build({ color: r.color || "#00703c", short: r.short_name || "", headsign: niceDest(p.headsign) || r.long_name || "", night: look.night, door: look.door });
     if (!followState || followState.id !== p.id) { URL.revokeObjectURL(url); return false; }
     const id = "gmt-bus-" + Date.now();
+    if (await useGL()) {
+      await BUS_GL().model(id, url);
+      if (!followState || followState.id !== p.id) { BUS_GL().forget(id); URL.revokeObjectURL(url); return false; }
+      followState.model = { id, url, gl: true }; followState.lookKey = lookKey(look); followState.variants = { [lookKey(look)]: followState.model };
+      return true; // followFrame places it from here on
+    }
     map.addModel(id, url);
     followState.model = { id, url }; followState.lookKey = lookKey(look); followState.variants = { [lookKey(look)]: { id, url } };
     addBusModelLayer();
@@ -1086,10 +1100,13 @@ async function swapFollowLook(look, lk) {
       const r = routes[st.busInfo.route_id] || {};
       const url = await GMTBus3D.build({ color: r.color || "#00703c", short: r.short_name || "", headsign: niceDest(st.busInfo.headsign) || r.long_name || "", night: look.night, door: look.door });
       if (followState !== st) { URL.revokeObjectURL(url); return; }
-      v = { id: "gmt-bus-" + Date.now(), url }; map.addModel(v.id, v.url); (st.variants ||= {})[lk] = v;
+      v = { id: "gmt-bus-" + Date.now(), url, gl: !!st.model?.gl };
+      if (v.gl) await BUS_GL().model(v.id, v.url); else map.addModel(v.id, v.url);
+      if (followState !== st) { if (v.gl) BUS_GL().forget(v.id); URL.revokeObjectURL(url); return; }
+      (st.variants ||= {})[lk] = v;
     }
     st.model = v; st.lookKey = lk;
-    if (map.getLayer("bus3d-model")) map.setLayoutProperty("bus3d-model", "model-id", v.id);
+    if (!v.gl && map.getLayer("bus3d-model")) map.setLayoutProperty("bus3d-model", "model-id", v.id); // (our layer swaps on the next frame)
   } catch {} finally { st.lookBusy = false; }
 }
 function addBusModelLayer() {
@@ -1111,7 +1128,7 @@ function setBasemapLabels(on) {
   for (const k of ["showPlaceLabels", "showPointOfInterestLabels", "showRoadLabels"]) try { map.setConfigProperty("basemap", k, on); } catch {}
 }
 function startFollow(p) {
-  stopFollow(); if (stopView) { stopView = null; map.getSource("stop-sign")?.setData({ type: "FeatureCollection", features: [] }); }
+  stopFollow(); if (stopView) { stopView = null; map.getSource("stop-sign")?.setData({ type: "FeatureCollection", features: [] }); BUS_GL()?.remove("sign"); }
   three.follow = p.id; three.misses = 0;
   const now = performance.now();
   followState = { id: p.id, route: p.route_id, hist: [], line: null, shown: null };
@@ -1148,7 +1165,10 @@ function startFollow(p) {
 function stopFollow() {
   if (followState) {
     clearInterval(followState.timer); cancelAnimationFrame(followState.raf);
-    if (followState.model) { if (map.getLayer("bus3d-model")) map.removeLayer("bus3d-model"); try { map.removeModel?.(followState.model.id); } catch {} URL.revokeObjectURL(followState.model.url); }
+    if (followState.model?.gl) { // our layer: remove the bus and free every look it wore
+      BUS_GL().remove("follow");
+      for (const v of new Set([followState.model, ...Object.values(followState.variants || {})])) { BUS_GL().forget(v.id); URL.revokeObjectURL(v.url); }
+    } else if (followState.model) { if (map.getLayer("bus3d-model")) map.removeLayer("bus3d-model"); try { map.removeModel?.(followState.model.id); } catch {} URL.revokeObjectURL(followState.model.url); }
     map.dragPan.enable(); if (three.on) map.dragRotate.enable();
     map.getCanvasContainer().style.touchAction = ""; // touch back to normal
     map.scrollZoom.enable(); map.doubleClickZoom.enable(); map.touchZoomRotate.enable();
@@ -1269,8 +1289,12 @@ function followFrame() {
     st.shown.c = pos.c;
     const dh = ((pos.heading - st.shown.heading + 540) % 360) - 180;
     st.shown.heading = (st.shown.heading + dh * 0.12 + 360) % 360; // turn smoothly through corners
-    if (st.model && !map.getLayer("bus3d-model") && basemapReady()) addBusModelLayer(); // lost in a basemap reload
-    if (st.model && map.getLayer("bus3d-model")) {
+    if (st.model?.gl) { // our own layer: drawn every frame at exactly this spot -- never blinks while zooming
+      if (!st.boxCleared) { map.getSource("bus3d")?.setData({ type: "FeatureCollection", features: [] }); st.boxCleared = true; }
+      if (basemapReady()) BUS_GL().attach(); // (after a basemap change)
+      BUS_GL().place("follow", st.model.id, st.shown.c, st.shown.heading, { scale: busScale(), shadow: true });
+    } else if (st.model && !map.getLayer("bus3d-model") && basemapReady()) addBusModelLayer(); // lost in a basemap reload
+    if (st.model?.gl) { /* placed above */ } else if (st.model && map.getLayer("bus3d-model")) {
       if (!st.boxCleared) { map.getSource("bus3d")?.setData({ type: "FeatureCollection", features: [] }); st.boxCleared = true; } // remove any box
       // Keep the model's point fixed and slide the model with model-translation (meters [east, south, up]).
       // Replacing the point's data every frame makes Mapbox reload it constantly and the bus can vanish.
@@ -1375,6 +1399,7 @@ async function ensureFleetModel(p, look = {}) {
   try {
     const r = routes[p.route_id] || {};
     entry.url = await GMTBus3D.build({ color: r.color || "#00703c", short: r.short_name || "", headsign: niceDest(p.headsign) || r.long_name || "", night: !!look.night, door: !!look.door });
+    if (await useGL()) { await BUS_GL().model(entry.id, entry.url); entry.gl = true; entry.ready = true; return; }
     while (!basemapReady()) await new Promise((res) => setTimeout(res, 150));
     map.addModel(entry.id, entry.url); entry.ready = true;
     // Keep the layer stable; model-id is feature driven and does not need a rebuild.
@@ -1384,6 +1409,8 @@ async function ensureFleetModel(p, look = {}) {
 }
 function addFleetLayer() {
   if (!fleet.on) return;
+  if (BUS_GL()?.status === "loading") return; // wait for three.js (fleetFrame calls back here)
+  if (BUS_GL()?.ok) { BUS_GL().attach(); fadeBadges(); return; } // our own layer draws them
   for (const e of fleet.models.values()) if (e.ready && !map.hasModel?.(e.id)) map.addModel(e.id, e.url); // after a basemap reload
   if (!map.getSource("fleet3d")) map.addSource("fleet3d", { type: "geojson", maxzoom: 14, data: { type: "FeatureCollection", features: [] } });
   fleet.sig = ""; // send data again to a new layer
@@ -1393,7 +1420,10 @@ function addFleetLayer() {
       paint: { "model-scale": [scale, scale, scale], "model-rotation": ["get", "r"], "model-type": "common-3d" },
       ...((map.getStyle().imports || []).length ? { slot: "top" } : {}) });
   }
-  // Flat badges fade out as the 3D buses take over (they stay clickable).
+  fadeBadges();
+}
+// Flat badges fade out as the 3D buses take over (they stay clickable).
+function fadeBadges() {
   if (map.getLayer("buses")) for (const k of ["icon-opacity", "text-opacity"]) map.setPaintProperty("buses", k, ["interpolate", ["linear"], ["zoom"], 14, 1, 15, 0]);
 }
 function startFleet() {
@@ -1402,6 +1432,7 @@ function startFleet() {
 }
 function stopFleet() {
   fleet.on = false; cancelAnimationFrame(fleet.raf);
+  BUS_GL()?.removeWhere((id) => id.startsWith("f:")); fleet.glOn = false;
   if (map.getLayer("fleet3d")) map.removeLayer("fleet3d");
   if (map.getSource("fleet3d")) map.removeSource("fleet3d");
   if (map.getLayer("buses")) for (const k of ["icon-opacity", "text-opacity"]) map.setPaintProperty("buses", k, 1);
@@ -1409,12 +1440,17 @@ function stopFleet() {
 function fleetFrame(now) {
   if (!fleet.on) return;
   fleet.raf = requestAnimationFrame(fleetFrame);
-  // About six updates a second: replacing the layer's data much faster keeps Mapbox from finishing drawing it.
-  if (now - fleet.last < 160) return;
+  const glStatus = BUS_GL()?.status;
+  if (glStatus === "loading") return; // three.js is still arriving (only the first time 3D is turned on)
+  const gl = glStatus === "ok";
+  // Our own layer glides the buses every frame. The Mapbox fallback gets about six updates a second: replacing its
+  // data much faster keeps Mapbox from finishing drawing it.
+  if (!gl && now - fleet.last < 160) return;
   const dt = Math.min(0.5, (now - (fleet.last || now)) / 1000); fleet.last = now;
-  if (!map.getLayer("fleet3d")) { if (basemapReady()) addFleetLayer(); return; }
+  if (gl) { if ((!fleet.glOn || !map.getLayer(BUS_GL().LAYER)) && basemapReady()) { fleet.glOn = true; addFleetLayer(); } }
+  else if (!map.getLayer("fleet3d")) { if (basemapReady()) addFleetLayer(); return; }
   // Models may be evicted on a basemap/style reload. Restore without replacing the layer.
-  for (const m of fleet.models.values()) {
+  if (!gl) for (const m of fleet.models.values()) {
     if (m.ready && m.url && !map.hasModel?.(m.id)) {
       try { map.addModel(m.id, m.url); } catch (e) { console.warn("GMT 3D model recovery", e); }
     }
@@ -1435,11 +1471,13 @@ function fleetFrame(now) {
     sh.c = [sh.c[0] + (tgt[0] - sh.c[0]) * k, sh.c[1] + (tgt[1] - sh.c[1]) * k];
     const dh = ((h - sh.h + 540) % 360) - 180; sh.h = (sh.h + dh * k + 360) % 360;
     fleet.shown.set(p.id, sh);
-    feats.push({ type: "Feature", properties: { model: m.id, r: [0, 0, (sh.h + 270) % 360] }, geometry: { type: "Point", coordinates: sh.c } });
+    if (gl) BUS_GL().place("f:" + p.id, m.id, sh.c, sh.h, { scale: busScale(), shadow: true });
+    else feats.push({ type: "Feature", properties: { model: m.id, r: [0, 0, (sh.h + 270) % 360] }, geometry: { type: "Point", coordinates: sh.c } });
     headlights.set(p.id, [sh.c, sh.h, look.door]);
   }
   for (const id of fleet.shown.keys()) if (!seen.has(id)) { fleet.shown.delete(id); headlights.delete(id); }
   drawHeadlights();
+  if (gl) { BUS_GL().removeWhere((id) => id.startsWith("f:") && !seen.has(id.slice(2))); return; }
   const sig = feats.map((f) => f.properties.model + f.geometry.coordinates.map((x) => x.toFixed(6)).join() + Math.round(f.properties.r[2])).join("|");
   if (sig !== fleet.sig) { fleet.sig = sig; map.getSource("fleet3d")?.setData({ type: "FeatureCollection", features: feats }); } // only when something moved
 }
@@ -1481,6 +1519,11 @@ async function enterStopView(s) {
   // The sign, facing the camera.
   try {
     if (!signModel) { signModel = await GMTBus3D.buildStopSign(); }
+    if (await useGL()) {
+      await BUS_GL().model("gmt-stop-sign", signModel);
+      if (stopView?.stop === s.stop_id) BUS_GL().place("sign", "gmt-stop-sign", s.coords, upB + 90, { scale: 3 }); // (+90: the sign's face is on its side)
+      throw 0; // done: skip the Mapbox layer below
+    }
     if (!map.hasModel?.("gmt-stop-sign")) map.addModel("gmt-stop-sign", signModel);
     addStopSignLayer();
     map.getSource("stop-sign")?.setData({ type: "Feature", properties: { r: [0, 0, upB % 360] }, geometry: { type: "Point", coordinates: s.coords } });
@@ -1509,7 +1552,7 @@ function exitStopView(pullBack) {
   if (!stopView) return;
   const sv = stopView; stopView = null;
   if (pullBack && three.on) map.easeTo({ pitch: 60, zoom: 16, center: stopsById[sv.stop]?.coords, duration: reduceMotion ? 0 : 900 });
-  map.getSource("stop-sign")?.setData({ type: "FeatureCollection", features: [] });
+  map.getSource("stop-sign")?.setData({ type: "FeatureCollection", features: [] }); BUS_GL()?.remove("sign");
   const bar = document.getElementById("follow-bar"); if (bar && !followState) bar.hidden = true;
 }
 
@@ -2125,9 +2168,10 @@ function addOverlay() {
     layout: { "icon-image": "sv-cone", "icon-rotate": ["get", "heading"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } }, "top");
   // Keep detour lines under the stop circles (classic basemaps stack layers in the order they're added).
   if (!basemap.standard) for (const l of ["detour-closed-mask", "detour-closed-line", "detour-casing", "detour-line", "detour-arrows"]) if (map.getLayer(l)) map.moveLayer(l, "stops");
-  if (followState?.model) addBusModelLayer();
+  if (BUS_GL()?.ok) BUS_GL().attach(); // our 3D bus layer (the basemap change removed it)
+  if (followState?.model && !followState.model.gl) addBusModelLayer();
   if (fleet.on) addFleetLayer();
-  if (stopView && signModel) { if (!map.hasModel?.("gmt-stop-sign")) map.addModel("gmt-stop-sign", signModel); addStopSignLayer(); }
+  if (stopView && signModel && !BUS_GL()?.ok) { if (!map.hasModel?.("gmt-stop-sign")) map.addModel("gmt-stop-sign", signModel); addStopSignLayer(); }
   if (followState) setBasemapLabels(false);
   applyView();
 }
