@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GMT system map</title>
 <meta name="description" content="Live map of Green Mountain Transit routes, stops, buses and arrival times.">
+<script>
+// Phones on a web page (e.g. the ridegmt.com homepage): a full map in a small box on a page that scrolls is hard to use
+// with a finger, so phones get a light preview card (phone-preview.html) whose buttons open the map on its own page.
+// This runs before anything else loads, so Mapbox (and its per-map-load charge) never starts for those visits.
+// Route maps (?route=), the full-page map (?full=1) and computers aren't affected. Add ?live=1 to skip the card.
+(function () {
+  var q = new URLSearchParams(location.search), embedded;
+  try { embedded = window.self !== window.top; } catch (e) { embedded = true; }
+  if (embedded && window.innerWidth <= 640 && !q.has("full") && !q.has("route") && !q.has("live")) {
+    if (window.stop) window.stop(); // stop loading the rest of this page (so the map never starts), then open the card
+    location.replace("phone-preview.html" + location.search);
+  }
+})();
+</script>
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css" rel="stylesheet">
 <script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
 <script src="live.js"></script>
@@ -857,6 +871,7 @@ async function restoreViewState(raw = new URLSearchParams(location.search).get("
     // 2. Tab, legend selection and frequency settings.
     if (!routeParam) {
       if (st.v && st.v !== view) setView(st.v);
+      if (st.v === "plan" && isPhone()) setSheet(true); // "Plan a trip" from the phone preview card: show the planner
       if (Array.isArray(st.h)) { hidden = new Set(st.h.filter((id) => routes[id])); picking = hidden.size > 0; }
       if (st.fp) freqPeriod = st.fp;
       if (Array.isArray(st.ft)) freqTiers = new Set(st.ft);

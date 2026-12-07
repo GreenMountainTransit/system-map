@@ -802,6 +802,30 @@ const routeList = [...tripsByRoute.keys()].map((id) => routeMeta(routeById[id]))
   (a.sort - b.sort) || a.short_name.localeCompare(b.short_name, undefined, { numeric: true }));
 
 write("routes.geojson", { type: "FeatureCollection", features: lineFeatures });
+// A light picture of the routes for the phone preview card (public/phone-preview.html), redrawn with every build.
+{
+  const [[w0, s0], [e0, n0]] = [[-73.265, 44.40], [-73.08, 44.56]], k = Math.cos((44.48 * Math.PI) / 180); // Burlington and its neighbors
+  const W = 600, H = Math.round((W * (n0 - s0)) / ((e0 - w0) * k));
+  const xy = ([lon, lat]) => [((lon - w0) / (e0 - w0)) * W, ((n0 - lat) / (n0 - s0)) * H];
+  const inside = ([lon, lat]) => lon > w0 - 0.03 && lon < e0 + 0.03 && lat > s0 - 0.03 && lat < n0 + 0.03;
+  const toPath = (coords) => { // a point every ~4 px, in whole pixels; a new piece wherever the route leaves the picture
+    let d = "", last = null, gap = true;
+    coords.forEach((c, i) => {
+      if (!inside(c)) { gap = true; return; }
+      const p = xy(c);
+      if (!gap && last && i < coords.length - 1 && Math.hypot(p[0] - last[0], p[1] - last[1]) < 4) return;
+      d += (gap ? "M" : "L") + Math.round(p[0]) + " " + Math.round(p[1]); last = p; gap = false;
+    });
+    return d;
+  };
+  const lines = lineFeatures.filter((f) => ["local", "express", "sunday"].includes(f.properties.group) && f.geometry?.type === "LineString")
+    .map((f) => [f.properties.color || "#00703c", toPath(f.geometry.coordinates)])
+    .filter(([c, d], i, all) => d.includes("L") && all.findIndex((x) => x[1] === d) === i); // (route variants often share a path)
+  fs.writeFileSync(path.join(OUT, "preview.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">`
+    + `<rect width="${W}" height="${H}" fill="#eef1ec"/><g fill="none" stroke-linecap="round" stroke-linejoin="round">`
+    + lines.map(([, d]) => `<path d="${d}" stroke="#fff" stroke-width="6.5"/>`).join("")
+    + lines.map(([c, d]) => `<path d="${d}" stroke="${c}" stroke-width="3.4"/>`).join("") + `</g></svg>`);
+}
 write("frequency.geojson", { type: "FeatureCollection", features: freqFeatures });
 write("stops.geojson", { type: "FeatureCollection", features: stopFeatures });
 if (overriddenStops) console.log(`Amenity overrides applied to ${overriddenStops} stop${overriddenStops === 1 ? "" : "s"} (route-info.json)`);

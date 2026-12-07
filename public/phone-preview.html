@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GMT live bus map</title>
+<!--
+  What phones see when the system map is embedded on a web page (e.g. the ridegmt.com homepage).
+  A full map in a small box on a page that scrolls is hard to use with a finger (swipes move the map instead of the
+  page), so phones get this light card instead, and the buttons open the full map on its own page. It doesn't load
+  Mapbox or live data, so it's quick and costs nothing until someone opens the map.
+  index.html sends phones here (see "Phones on a web page" at the top of it). The route picture, data/preview.svg,
+  is redrawn by every data build. To change the wording, edit the text below.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #1c2a22; --muted: #56655c; --gmt: #00703c; --gmt-dark: #005a30; --focus: #0b5cad; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: "Overpass", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); background: #eef1ec; overflow: hidden; }
+  .card { position: relative; height: 100%; min-height: 300px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .routes { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 28% 40%; } /* downtown Burlington */
+  .fade { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(238,241,236,0) 30%, rgba(238,241,236,.82) 58%, #fff 82%); }
+  .body { position: relative; padding: 0 18px 18px; }
+  .logo { height: 30px; width: auto; display: block; margin-bottom: 10px; }
+  h1 { margin: 0 0 4px; font-size: 1.45rem; font-weight: 800; line-height: 1.15; }
+  h1 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #0a7d3b; margin: 0 0 3px 8px; box-shadow: 0 0 0 0 rgba(10,125,59,.5); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(10,125,59,0); } 100% { box-shadow: 0 0 0 0 rgba(10,125,59,0); } }
+  @media (prefers-reduced-motion: reduce) { h1 .dot { animation: none; } }
+  p { margin: 0 0 14px; font-size: .95rem; line-height: 1.4; color: var(--muted); }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 8px;
+    font: 700 1.05rem/1 inherit; text-decoration: none; border: 2px solid var(--gmt); }
+  .primary { background: var(--gmt); color: #fff; }
+  .primary:active { background: var(--gmt-dark); }
+  .secondary { margin-top: 10px; background: #fff; color: var(--gmt); }
+  .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .btn svg { flex: none; }
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="routes" src="data/preview.svg" alt="" onerror="this.remove()">
+  <div class="fade"></div>
+  <div class="body">
+    <img class="logo" src="gmt-logo.png" alt="Green Mountain Transit">
+    <h1>Live bus map<span class="dot" aria-hidden="true"></span></h1>
+    <p>See where buses are right now, check the next departures from any stop, and plan a trip.</p>
+    <a class="btn primary" id="open-map" href="./?full=1" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>
+      Open live map</a>
+    <a class="btn secondary" id="open-plan" href="./?full=1" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>
+      Plan a trip</a>
+  </div>
+</main>
+<script>
+  // "Plan a trip" opens the full map on the Trip planner tab (the map reads this from ?s=, as it does when expanding).
+  var plan = document.getElementById("open-plan");
+  try { plan.href = "./?full=1&s=" + encodeURIComponent(btoa(JSON.stringify({ v: "plan" }))); } catch (e) {}
+  // Tell the ridegmt.com embed that the map page loaded, so it doesn't switch to the backup map.
+  if (window.parent !== window) window.parent.postMessage({ type: "gmt-map-ready" }, "*");
+</script>
+</body>
+</html>
