@@ -180,7 +180,8 @@
   .pl-two-weeks p { margin: 0; } .pl-two-weeks strong { color: var(--live); }
   .pl-tw-sub { margin-top: 2px !important; font-size: .72rem; color: var(--muted); } .pl-tw-sub strong { color: var(--ink); }
   .pl-frequent { margin-top: 5px !important; padding-top: 5px; border-top: 1px dashed var(--line); } .pl-frequent a { color: var(--gmt); font-weight: 600; }
-  .pl-cost-sub { margin-top: 2px !important; font-size: .74rem; color: var(--muted); }
+  .pl-cost-sub { margin-top: 3px !important; font-size: .76rem; color: var(--muted); } .pl-cost-sub strong { color: var(--ink); } .pl-cost-sub b { color: var(--live); }
+  .pl-why-box p + p { margin-top: 6px; }
   .pl-why { margin-left: 6px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #9aa7a0; background: #fff; color: var(--muted); font: 700 .7rem/1 inherit; cursor: pointer; vertical-align: 1px; padding: 0; }
   .pl-why[aria-expanded=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
   .pl-why-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: .76rem; line-height: 1.45; color: var(--ink); }
@@ -4197,7 +4198,7 @@ function planResultsHtml() {
         ? `<span class="pl-sep pl-same" title="Same bus" aria-label="then the same bus continues as">→</span><span class="chip" style="background:${esc(l.stayOn.then.color)};color:${esc(readableOn(l.stayOn.then.color, l.stayOn.then.text))}">${esc(l.stayOn.then.short)}</span>` : "")).join(`<span class="pl-sep">›</span>`);
     const open = !planState.alt && i === planState.selected;
     const html = `<li class="pl-opt ${open ? "open" : ""}"><button type="button" class="pl-card" data-opt="${i}" aria-expanded="${open}">
-        <span class="pl-times"><strong>${clock(o.depart)} – ${dayTag(o.arrive, o.depart)}${clock(o.arrive)}</strong><span>${dur(o.arrive - o.depart)}</span></span>
+        <span class="pl-times"><strong>${clock(o.depart)} – ${dayTag(o.arrive, o.depart)}${clock(o.arrive)}</strong><span>${dur(Math.floor(o.arrive / 60) * 60 - Math.floor(o.depart / 60) * 60)}</span></span>
         ${vtDate(o.arrive) !== vtDate(o.depart) ? `<span class="pl-nextday">Continues the next morning: no later connection runs that day.</span>` : ""}
         <span class="pl-chips">${chips}</span>
         <span class="pl-meta">${[o.rides === 1 ? "No transfers" : `${o.rides - 1} transfer${o.rides > 2 ? "s" : ""}`,
@@ -4248,7 +4249,7 @@ function planResultsHtml() {
   const swipeNote = isPhone() ? `<p class="pl-daynote">Swipe the panel down to see the trip on the map; swipe up to come back.</p>` : "";
   const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planDays()[planState.dayOffset])}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}<ul class="pl-opts">${cards}</ul>
-    <p class="src">${relayReady && !planState.dayOffset ? "Trips use live bus predictions for every bus and transfer (the timetable where a bus has no live prediction)" : "Trips use GMT’s timetable"}, with walking up to about 10 minutes and at least 2 minutes to transfer.</p>`;
+    <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
 function accessNote(o) {
@@ -4275,19 +4276,7 @@ async function drivingMiles(a, b) {
 //  - Ride Ready app or card: fares stop at $4 a day (a transfer costs nothing extra once you ride twice in a day) and at
 //    $50 for 30 days, so a month of this trip costs at most $50, however many buses it takes.
 //  - Cash or contactless card: not capped, so every bus is $2, every time.
-function twoWeekHtml(o, paidRides, driveOne, c) {
-  if (!paidRides) return ""; // Shopping Specials are free
-  const days = 20, trips = 2 * days;
-  const perDay = Math.min(2 * paidRides * c.bus_fare, c.bus_fare_daily_cap || Infinity);
-  const capped = Math.min(perDay * days, c.bus_fare_monthly_cap || Infinity), uncapped = trips * paidRides * c.bus_fare;
-  const drive = trips * driveOne, save = drive - capped;
-  const money = (x) => `$${Math.round(x).toLocaleString("en-US")}`;
-  const why = `fares stop at ${money(c.bus_fare_daily_cap)} a day${paidRides > 1 ? ", transfers included," : ""} and ${money(c.bus_fare_monthly_cap)} for 30 days`;
-  return `<div class="pl-two-weeks">
-      <p>${save >= 5 ? `Twice a day for a month (20 days), you’d save about <strong>${money(save)}</strong> compared with driving.` : `Twice a day for a month (20 days):`}</p>
-      <p class="pl-tw-sub">Driving ${money(drive)} vs. <strong>${money(capped)}</strong> with the Ride Ready app or smartcard (${why}). Paying cash or by credit card: ${money(uncapped)}.</p>
-    </div>`;
-}
+// What this trip costs by bus and by car, kept to two short lines; the "?" explains the numbers and the fare caps.
 function costHtml(o) {
   const c = tripCosts; if (!c || !planState.from || !planState.to) return "";
   const key = `${planState.from.c.map((x) => x.toFixed(4))}|${planState.to.c.map((x) => x.toFixed(4))}`, miles = driveCache.get(key);
@@ -4298,19 +4287,21 @@ function costHtml(o) {
   // (with Ride Ready the daily cap still applies, which the comparison below accounts for).
   const paidRides = o.legs.filter((l) => l.kind === "ride" && routes[l.route]?.group !== "shopping").length
     + o.legs.filter((l) => l.kind === "ride" && l.stayOn?.then && routes[l.stayOn.then.route]?.group !== "shopping").length;
-  const drive = miles * perMile, fare = Math.min(paidRides * c.bus_fare, c.bus_fare_daily_cap || Infinity), save = drive - fare;
-  const money = (x) => `$${x.toFixed(2)}`;
+  const drive = miles * perMile, fare = Math.min(paidRides * c.bus_fare, c.bus_fare_daily_cap || Infinity);
+  const money = (x) => `$${x.toFixed(2)}`, whole = (x) => `$${Math.round(x).toLocaleString("en-US")}`;
+  // A month of commuting: a round trip on 20 weekdays, with Ride Ready's daily and monthly fare caps.
+  const days = 20, perDay = Math.min(2 * paidRides * c.bus_fare, c.bus_fare_daily_cap || Infinity);
+  const monthBus = Math.min(perDay * days, c.bus_fare_monthly_cap || Infinity), monthDrive = 2 * days * drive, monthSave = monthDrive - monthBus;
+  const month = paidRides ? `<p class="pl-cost-sub">Round trip every weekday for a month: <strong>${whole(monthBus)}</strong> by bus with Ride Ready vs. ${whole(monthDrive)} driving${monthSave >= 5 ? ` · <b>save about ${whole(monthSave)}</b>` : ""}</p>` : "";
   return `<div class="pl-cost">
-      <p>${save >= 0.25 ? `<strong>Save about ${money(save)}</strong> compared with driving` : `Driving costs about <strong>${money(drive)}</strong>; the bus fare is ${money(fare)}`}
-        <button type="button" class="pl-why" aria-expanded="false" aria-controls="pl-why-${o.depart}" title="What's this?">?</button></p>
-      <p class="pl-cost-sub">Driving ${miles.toFixed(1)} mi ≈ ${money(drive)} ∙ bus fare ${fare ? money(fare) : "free"}${paidRides > 1 ? ` (${paidRides} rides)` : ""}</p>
-      ${twoWeekHtml(o, paidRides, miles * perMile, c)}
-      ${fare && c.bus_fare_monthly_cap ? `<p class="pl-cost-sub pl-frequent">Frequent riders pay about $${(c.bus_fare_monthly_cap / (2 * Math.round(c.bus_fare_monthly_cap / c.bus_fare))).toFixed(0)} a ride: with the Ride Ready by GMT app or card, fares stop at ${money(c.bus_fare_daily_cap)} a day and ${money(c.bus_fare_monthly_cap)} a month (${Math.round(c.bus_fare_monthly_cap / c.bus_fare)} rides). Discounted fare ${money(c.bus_fare_discounted || 1)}.
-        ${c.fare_url ? `<a href="${esc(c.fare_url)}" target="_blank" rel="noopener">Fare details ↗</a>` : ""}</p>` : ""}
+      <p>Bus fare <strong>${fare ? money(fare) : "free"}</strong>${paidRides > 1 ? ` (${paidRides} rides)` : ""} · driving about ${money(drive)}
+        <button type="button" class="pl-why" aria-expanded="false" aria-controls="pl-why-${o.depart}" title="How is this worked out?" aria-label="How these costs are worked out">?</button></p>
+      ${month}
       <div class="pl-why-box" id="pl-why-${o.depart}" hidden>
-        <p>An estimate of this one-way trip by car: fuel at ${money(c.gas_price)} a gallon and ${c.mpg} mpg (Vermont’s average), plus typical upkeep and wear,
-          about ${(perMile * 100).toFixed(0)}¢ a mile over the ${miles.toFixed(1)}-mile drive, compared with the bus fare. Insurance, parking and your time aren’t included.
+        <p>Driving: this ${miles.toFixed(1)}-mile trip at about ${(perMile * 100).toFixed(0)}¢ a mile, for fuel (${money(c.gas_price)} a gallon, ${c.mpg} mpg, Vermont’s average) plus typical upkeep and wear. Insurance, parking and your time aren’t included.
           ${c.learn_more_url ? `<a href="${esc(c.learn_more_url)}" target="_blank" rel="noopener">How driving costs add up ↗</a>` : ""}</p>
+        ${paidRides ? `<p>Bus: ${money(c.bus_fare)} a ride (reduced fare ${money(c.bus_fare_discounted || 1)}). With the Ride Ready by GMT app or smartcard, fares stop at ${money(c.bus_fare_daily_cap)} a day and ${whole(c.bus_fare_monthly_cap)} a month; paying cash, that month of round trips would be ${whole(2 * days * paidRides * c.bus_fare)}.
+          ${c.fare_url ? `<a href="${esc(c.fare_url)}" target="_blank" rel="noopener">Fares ↗</a>` : ""}</p>` : ""}
       </div>
     </div>`;
 }
@@ -4343,10 +4334,10 @@ function stepsHtml(o) {
         ? `<span class="st-transfer">Timed transfer: Route ${esc(l.short)} is scheduled to wait for Route ${esc(prev.short)}${spare > 0 ? ` (${spare} min)` : ""}${liveBoth ? " (live)" : ""}</span>`
         : `<span class="st-transfer ${spare < 3 ? "tight" : ""}">${spare < 3 ? "Tight connection: " : ""}${Math.max(0, spare)} min to make this transfer${liveBoth ? " (live)" : ""}</span>`;
     }
-    if (l.scheduledInterline) transfer = `<span class="st-stay">Stay on board at ${esc(l.fromName)}: the same bus continues as Route ${esc(l.short)}. ${`Tap the Ride Ready app or smartcard (or pay your fare) at the farebox as the route changes. With the Ride Ready app or smartcard, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day, so a round trip never costs more than that.`}</span>`;
+    if (l.scheduledInterline) transfer = `<span class="st-stay">Stay on board at ${esc(l.fromName)}: the bus becomes Route ${esc(l.short)}. ${`Pay again at the farebox as the route changes (with Ride Ready, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).`}</span>`;
     return `<li class="st-ride" style="--rc:${esc(l.color)}"><span class="st-ico">${chip({ short_name: l.short, color: l.color, text_color: l.text })}</span>
         <span>${transfer}<strong>${dayTag(l.dep, o.depart)}${clock(l.dep)}</strong> board Route ${esc(l.short)}${(l.stayOn?.firstHeadsign || l.headsign) ? ` toward ${esc(l.stayOn?.firstHeadsign || l.headsign)}` : ""} at ${esc(l.fromName)}
-        ${l.stayOn?.then ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the same bus continues as <strong>Route ${esc(l.stayOn.then.short)}</strong> toward ${esc(l.headsign)}. ${`Tap the Ride Ready app or smartcard (or pay your fare) at the farebox as the route changes. With the Ride Ready app or smartcard, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day, so a round trip never costs more than that.`}</span>`
+        ${l.stayOn?.then ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the bus becomes <strong>Route ${esc(l.stayOn.then.short)}</strong> toward ${esc(l.headsign)}. ${`Pay again at the farebox as the route changes (with Ride Ready, fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).`}</span>`
           : l.stayOn ? `<span class="st-stay">Stay on board at ${esc(l.stayOn.name)}: the same bus turns around there and continues toward ${esc(l.headsign)}. No transfer needed.</span>` : ""}
         ${l.stopList?.length > 1 ? `<details class="st-stops"><summary>Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"}, get off at ${esc(l.toName)} at ${dayTag(l.arr, o.depart)}${clock(l.arr)}</summary>
           <ol>${l.stopList.map(([name, t, note], k) => `<li class="${k === 0 ? "on" : k === l.stopList.length - 1 ? "off" : ""}"><span class="st-time">${isFinite(t) ? clock(t) : ""}</span><span>${esc(name)}${
