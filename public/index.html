@@ -4597,7 +4597,11 @@ async function pageTrips(dir) {
   let day = off, at = null, note = null;
   if (dir === "later") {
     at = firstStart + 60; // a minute too late for the first trip shown
-    const next = await plan({ depart: at, dayOffset: off });
+    let next = await plan({ depart: at, dayOffset: off });
+    for (let tries = 0; !hasBus(next) && !next?.next && tries < 6; tries++) { // a gap in service: keep looking, half an hour at a time
+      at += 1800; next = await plan({ depart: at, dayOffset: off });
+    }
+    if (hasBus(next)) at = Math.max(at, Math.min(...next.options.filter((o) => o.legs.some((l) => l.kind === "ride")).map((o) => tripTimes(o).start)) - 60);
     if (!hasBus(next)) { // that was the last one: on to the next day with buses, from its first trip
       if (next?.next) { day = next.next.dayOffset; at = next.next.depart - 60; note = `No more trips ${off ? "on " + weekdayOf(off) : "today"}. Showing ${dayWord(day)}’s trips.`; }
       else at = null;
