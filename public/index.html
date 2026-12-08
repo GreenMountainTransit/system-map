@@ -187,13 +187,15 @@
     background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: .74rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
   .pl-cshare:hover { background: var(--hover); } .pl-cshare svg { width: 13px; height: 13px; }
   /* Earlier / Later trips */
-  .pl-pager { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 10px 0 8px; }
+  .pl-pager { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 10px 0 8px; }
+  .pl-pager button { flex: none; }
   .pl-pager button { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 4px 10px 4px 6px;
     font: inherit; font-size: .76rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
   .pl-pager button[data-page=later] { padding: 4px 6px 4px 10px; }
   .pl-pager button:hover { background: var(--hover); }
   .pl-pager svg { width: 15px; height: 15px; } .pl-pager [data-page=earlier] svg { transform: rotate(90deg); } .pl-pager [data-page=later] svg { transform: rotate(-90deg); }
-  .pl-pager-at { font-size: .76rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
+  .pl-pager-at { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .74rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
+  @media (min-width: 641px) and (max-width: 1100px) { .pl-pager button { padding: 3px 8px 3px 4px; font-size: .72rem; } .pl-pager button[data-page=later] { padding: 3px 4px 3px 8px; } .pl-pager svg { width: 13px; height: 13px; } }
   /* Paging is a deck of cards: the list flies off to the side with a slight tilt, and the next one rises from underneath. */
   .pl-opts { transform-origin: 50% 120%; transition: transform .26s cubic-bezier(.3,.6,.3,1), opacity .26s ease; }
   .pl-opts.pg-out-later { transform: translateX(-115%) rotate(-7deg); opacity: 0; } .pl-opts.pg-out-earlier { transform: translateX(115%) rotate(7deg); opacity: 0; }
@@ -2822,15 +2824,16 @@ map.on("click", (e) => {
     return;
   }
   if (Date.now() - followDragged < 400) return; // the end of a look-around drag isn't a click
-  if (view === "plan" && !routeParam) { // clicking the map sets From, then To
+  if (view === "plan" && !routeParam) { // clicking the map fills in whichever is missing (From, then To); with both set, starts over
     const c = [e.lngLat.lng, e.lngLat.lat], near = nearestStop(c, 400);
     const place = { c, label: near ? `Near ${near.name}` : "Point on map" };
-    const first = !planState.from || (planState.from && planState.to);
-    if (first) { planState.from = place; planState.to = null; planState.result = null; }
+    const startOver = planState.from && planState.to, first = !planState.from || startOver;
+    if (startOver) { planState.from = place; planState.to = null; planState.result = null; }
+    else if (!planState.from) planState.from = place; // e.g. after "Directions to here": the destination stays
     else planState.to = place;
     // Show the pin right away (before any trip is found), and zoom in a little toward it -- not far.
     map.getSource("plan")?.setData(planGeo());
-    if (first) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, 15), duration: reduceMotion ? 0 : 500 });
+    if (first && !planState.to) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, 15), duration: reduceMotion ? 0 : 500 });
     updatePlanHint();
     buildSystemPanel();
     planTrip(); // (with both points set, planTrip lowers the phone tray to halfway and zooms to the trip)
