@@ -495,7 +495,8 @@
   .tl-speed button { border: 0; border-left: 1px solid #c9d3cc; background: #fff; font: inherit; font-size: .76rem; font-weight: 600; color: var(--muted); padding: 5px 9px; cursor: pointer; }
   .tl-speed button:first-child { border-left: 0; } .tl-speed button[aria-checked=true] { background: var(--ink); color: #fff; }
   .tl-chart { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 46px; border-bottom: 1px solid var(--line); }
-  .tl-chart span { flex: 1; background: #b9cbbf; border-radius: 1px 1px 0 0; }
+  .tl-chart span { flex: 1; background: #cfdbd3; border-radius: 1px 1px 0 0; } .tl-chart span.past { background: #6fa585; }
+  .tl-chart-label { margin: 0 0 4px; font-size: .72rem; color: var(--muted); }
   .tl-chart i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--gmt); }
   #tl-clock { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(255,255,255,.94); border-radius: 4px; padding: 6px 14px;
     box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); text-align: center; pointer-events: none; }
@@ -929,6 +930,16 @@ function saveViewState() {
     pl: planState.from || planState.to ? { f: place(planState.from), t: place(planState.to), w: planState.when, tm: planState.time, d: planState.dayOffset || 0, s: planState.selected || 0, e: planState.expanded ? 1 : 0, a: planState.alt || null } : null };
   return btoa(unescape(encodeURIComponent(JSON.stringify(st))));
 }
+// Copy text to the clipboard. Inside the ridegmt.com embed the browser may not allow the newer clipboard method, so
+// the older one (a hidden text box) is the fallback. Never a pop-up.
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+  document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch {}
+  ta.remove(); return ok;
+}
 // A link to this trip for someone else: the planner with the same start, destination, day and time. A "My location"
 // start goes along as the sender's spot, renamed so it doesn't read as the other person's own location.
 function shareTripUrl(opt) {
@@ -1007,6 +1018,16 @@ function ctrlHint(text, selector = ".expand-ctrl:not([hidden]) .expand-btn", kee
   setTimeout(() => { hint.classList.add("out"); btn.classList.remove("pulse"); }, 6000);
   setTimeout(() => hint.remove(), 6600);
 }
+// Any hints beside the map buttons fade away as soon as the rider does something (touches the map or the panel,
+// or a tray or stop opens), so they never sit on top of anything. The ? button itself brings them back.
+function dismissHints() {
+  const hs = document.querySelectorAll(".fs-hint:not(.out)"); if (!hs.length) return;
+  hs.forEach((h) => { h.classList.add("out"); setTimeout(() => h.remove(), 600); });
+  document.querySelectorAll(".pulse").forEach((b) => b.classList.remove("pulse"));
+  document.querySelector(".help-btn")?.setAttribute("aria-pressed", "false");
+}
+addEventListener("pointerdown", (e) => { if (!e.target.closest?.(".help-btn")) dismissHints(); }, true);
+addEventListener("keydown", (e) => { if (e.key !== "Tab" && e.key !== "Shift") dismissHints(); }, true);
 // Show it once the map has loaded. Only the first time.
 {
   let hinted = false;
@@ -1895,7 +1916,7 @@ async function showNearby(here, title, onlyRoutes, place) {
             <span class="near-stop">${walkText(m)}</span>
             <span class="near-next">${services.join("")}</span>
           </button></div>`;
-      }).join("") + `<p class="src">Soonest departures first, then the closest stops · Next three arrivals in each direction. Tap a stop for details.</p>`;
+      }).join("") + `<p class="src">Next three buses each way. ${tapOrClick()} a stop for details.</p>`;
       area.querySelectorAll(".near-opt").forEach(btn => btn.onclick = () => showStop(btn.dataset.stop, true));
     } finally { fetching = false; }
   };
@@ -2427,6 +2448,8 @@ function tlRender() {
   if (el("tl-count")) el("tl-count").textContent = `${n} bus${n === 1 ? "" : "es"} on the road`;
   if (el("tl-range") && document.activeElement !== el("tl-range")) { el("tl-range").value = Math.round(tl.t / 60); el("tl-range").setAttribute("aria-valuetext", clk); }
   const head = el("tl-head"); if (head) head.style.left = `${((tl.t - D.start) / (D.end - D.start)) * 100}%`;
+  const bars = document.querySelectorAll(".tl-chart span"), upTo = Math.floor((tl.t - D.start) / 600); // the part of the day already played
+  bars.forEach((b, i) => b.classList.toggle("past", i <= upTo));
 }
 function tlTick(now) {
   if (view !== "timelapse") return;
@@ -2468,17 +2491,18 @@ function stopTimelapse() {
 function timelapseHtml() {
   const D = tl.data[tl.kind], max = D ? Math.max(1, ...D.bins) : 1;
   return `<div class="scroll rc tl">
-    <p class="rc-intro">Every bus trip in GMT’s timetable for one day, from the first trip to the last. It shows the published schedule, not where buses actually were.</p>
+    <p class="rc-intro">One day of GMT’s published timetable, from the first bus to the last.</p>
     <div class="periods" role="radiogroup" aria-label="Day">${Object.entries(TL_KINDS).map(([k, v]) =>
       `<button type="button" role="radio" data-tl-kind="${k}" aria-checked="${tl.kind === k}">${v.label}</button>`).join("")}</div>
     ${D ? `<div class="tl-now"><strong id="tl-time">${tlClock(tl.t)}</strong><span id="tl-count"></span></div>
     <div class="tl-ctrls"><button type="button" id="tl-play" class="tl-play" aria-pressed="${tl.playing}">${tl.playing ? "Pause" : "Play"}</button>
       <div class="tl-speed" role="radiogroup" aria-label="Speed">${TL_SPEEDS.map(([l, v]) => `<button type="button" role="radio" data-tl-speed="${v}" aria-checked="${tl.speed === v}">${l}</button>`).join("")}</div></div>
+    <p class="tl-chart-label">Buses on the road through the day</p>
     <div class="tl-chart" aria-hidden="true">${D.bins.map((n) => `<span style="height:${Math.max(2, Math.round((n / max) * 100))}%"></span>`).join("")}<i id="tl-head"></i></div>
     <div class="rc-slider"><label for="tl-range" class="sr-only">Time of day</label>
       <input type="range" id="tl-range" min="${Math.floor(D.start / 60)}" max="${Math.ceil(D.end / 60)}" step="1" value="${Math.round(tl.t / 60)}">
       <div class="rc-scale"><span>${tlClock(D.start)}</span><span>${tlClock((D.start + D.end) / 2)}</span><span>${tlClock(D.end)}</span></div></div>
-    <p class="rc-note">Timetable for ${esc(D.date)}. Busiest: ${max} buses at once. Space bar plays and pauses.</p>`
+    <p class="rc-note">${esc(D.date)} · first bus ${tlClock(D.trips[0]?.times[0] ?? D.start)}, last bus ${tlClock(Math.max(...D.trips.map((x) => x.times[0])))}</p>`
     : `<p class="none">Loading the timetable…</p>`}
   </div>`;
 }
@@ -2538,7 +2562,7 @@ const nowHHMM = () => new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_
 function reachHtml() {
   const t12 = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
   return `<div class="scroll rc">
-    <p class="rc-intro">See everywhere you can reach by bus from one place, including walking (or biking) to and from the bus. ${isPhone() ? "Tap" : "Click"} the map to choose where you start.</p>
+    <p class="rc-intro">${isPhone() ? "Tap" : "Click"} the map to pick a start and see how far the bus can take you.</p>
     <p class="rc-from"><span><strong>From:</strong> ${reachState.from ? esc(reachState.from.label) : `<em>${isPhone() ? "tap" : "click"} the map</em>`}</span>
       <button type="button" id="rc-locate" class="rc-btn">${ICON.locate || ""}Use my location</button></p>
     <div class="rc-when">
@@ -2550,8 +2574,8 @@ function reachHtml() {
       <button type="button" role="radio" data-mode="bike" aria-checked="${reachState.mode === "bike"}">${ICON.bike}Bike + bus</button>
     </div>
     <ul class="rc-legend" aria-label="Travel time">${[30, 45, 60].map((m) => `<li><span class="sw" style="background:${REACH_COLORS[m]}"></span>${m === 30 ? "Up to" : m === 45 ? "30 to" : "45 to"} ${m} min</li>`).join("")}</ul>
-    <p class="rc-summary" id="rc-summary" role="status">${reachState.summary || (reachState.from ? "" : "Choose a starting point to see the areas.")}</p>
-    <p class="rc-note">Approximate. Includes walking${reachState.mode === "bike" ? " or biking" : ""} and waiting for buses${reachState.dayOffset || reachState.when !== "now" ? "; timetable times" : "; live bus times where available"}.</p>
+    <p class="rc-summary" id="rc-summary" role="status">${reachState.summary || ""}</p>
+    <p class="rc-note">Approximate, including ${reachState.mode === "bike" ? "biking" : "walking"} and waiting for the bus.</p>
   </div>`;
 }
 function wireReachSlider() {
@@ -3058,11 +3082,10 @@ async function refreshBuses() {
       const gpsAge = newest ? Math.max(0, Math.round((Date.now() - newest) / 1000)) : null;
       const feedAge = feed?.ageSeconds;
       if (feed?.state === "delayed" || feed?.state === "unavailable") {
-        setBusStatus(`Live locations delayed · ${n} buses reporting` +
-          (feedAge != null ? ` · feed ${feedAge}s old` : ""), true);
+        setBusStatus(`Live bus locations are delayed${feedAge != null && feedAge >= 60 ? ` · last update ${Math.round(feedAge / 60)} min ago` : ""}`, true);
       } else {
-        setBusStatus(`${n} bus${n === 1 ? "" : "es"} reporting` +
-          (gpsAge != null ? ` · latest GPS ${gpsAge}s ago` : " · no recent GPS"));
+        setBusStatus(n ? `${n} live bus${n === 1 ? "" : "es"}${gpsAge != null && gpsAge < 600 ? ` · updated ${gpsAge < 60 ? gpsAge + "s" : Math.round(gpsAge / 60) + " min"} ago` : ""}`
+          : "No buses running right now");
       }
     }
     document.querySelectorAll("[data-live]").forEach((el) => {
@@ -3107,11 +3130,11 @@ function buildSystemPanel() {
     <div class="scroll freq-legend">
       <div class="periods" role="radiogroup" aria-label="Time of day">${FREQ_PERIODS.map((x) =>
         `<button type="button" role="radio" data-period="${x.id}" aria-checked="${x.id === freqPeriod}">${x.short}</button>`).join("")}</div>
-      <p class="freq-intro">Estimated scheduled corridor frequency, <strong>${per.note}</strong>. Local routes sharing a street are combined; buses may arrive unevenly.</p>
+      <p class="freq-intro">How often buses come, <strong>${per.note}</strong>. Routes sharing a street are combined.</p>
       <ul class="tiers" aria-label="Filter by frequency">${FREQ.map((t) => `<li><button type="button" data-tier="${t.tier}" aria-pressed="${freqTiers.has(t.tier)}">
         <span class="swatch ${t.dashed ? "dashed" : ""}" style="--c:${t.color};--w:${[0, 7, 5, 3.5, 2.5][t.tier]}px"></span><span>${t.label}</span>
         <span class="tick" aria-hidden="true">${ICON.check}</span></button></li>`).join("")}</ul>
-      <p class="freq-note">This is a scheduled corridor average, not a guaranteed interval between buses at a particular stop. The calculation groups trips by when they pass the Downtown Transit Center (or an origin terminal), combines shared routes, and does not show direction-specific waiting or bunching. For an actual trip use stop departures or Trip planner. Local weekday service only; commuter routes, Neighborhood Specials and Shopping Specials excluded.</p>
+      <p class="freq-note">An average from the weekday timetable, not the exact wait at any one stop. Local routes only.</p>
     </div>` : `
     <div class="scroll">
       ${savedStopsHtml()}
@@ -3428,7 +3451,7 @@ function showStop(id, fly) {
   if (openStopId !== id) rememberStopNavigation();
   const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
   const wasOpen = !!openStopId;
-  openStopId = id; hideTip(); showAllTimes = false; riderOpen = false; navCommit();
+  openStopId = id; hideTip(); dismissHints(); showAllTimes = false; riderOpen = false; navCommit();
   openPopup?.remove();
   highlight([]); // clear the previous selection while today's service is checked
   // Only highlight routes with trips serving this stop on the Vermont service date.
@@ -3484,7 +3507,7 @@ stopPanel.addEventListener("click", (e) => { // (the stop panel keeps its clicks
 });
 function savedStopsHtml() {
   const list = savedStops(); if (!list.length || routeParam) return `<section id="saved-stops" hidden></section>`;
-  return `<section id="saved-stops" class="saved" aria-label="Your saved stops"><h2 class="saved-h">${ICON.star}Your stops</h2><ul>${list.map((id) =>
+  return `<section id="saved-stops" class="saved" aria-label="Saved stops"><h2 class="saved-h">${ICON.star}Saved stops</h2><ul>${list.map((id) =>
     `<li><button type="button" class="saved-stop" data-open-stop="${esc(id)}"><span class="saved-name">${esc(stopsById[id].name)}</span>
       <span class="saved-next" data-next-for="${esc(id)}">${savedNext.get(id) || `<span class="saved-none">Loading…</span>`}</span></button></li>`).join("")}</ul></section>`;
 }
@@ -3530,7 +3553,7 @@ async function showTempStop(tempId, rid) {
   if (openStopId !== "temp:" + tempId) return;
   document.getElementById("temp-times").innerHTML = list.length ? `<ol aria-label="Next departures">${list.map((a) => `<li>${chip(routes[t.route])}
       <span>${esc(a.headsign ? "To " + a.headsign : "")}</span><span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Estimated"}</small></span></li>`).join("")}</ol>
-      <p class="src">${list.some((a) => !a.live) ? "Estimated times are based on the detour’s timing from the stop before it." : ""}</p>`
+      <p class="src">${list.some((a) => !a.live) ? "Estimated from the detour’s timing." : ""}</p>`
     : `<p class="none">No upcoming buses predicted for this temporary stop.</p>`;
 }
 async function tempStopTimes(t) {
@@ -3758,7 +3781,7 @@ function allTimesHtml(list) {
     const r = routes[l[0].route_id] || {}, n = nextIdx(l);
     return `<div class="at-group"><p class="at-head">${chip(r)} ${esc(l[0].headsign ? "To " + l[0].headsign : r.long_name)}</p>
       <p class="at-times">${l.map((a, i) => `<span class="${a.past ? "past" : ""}${i === n ? " next" : ""}${a.live && !a.past ? " live" : ""}">${clock(a.time)}</span>`).join("")}</p></div>`;
-  }).join("")}</div><p class="src">Past times are grayed out. Green times are live predictions.</p>`;
+  }).join("")}</div><p class="src">Gray: already left. Green: live.</p>`;
 }
 function stopHtml(s, arrivals, allTimes, feedLive) {
 
@@ -3815,7 +3838,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   )) : "";
   const dirBtn = s.stop_id && !String(s.stop_id).startsWith("temp:") ? `<div class="stop-dir"><button type="button" class="dir-btn" data-dir-stop="${esc(s.stop_id)}">${ICON.directions}Directions to this stop</button></div>` : "";
   return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
-    ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Nearby means within about a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
+    ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Within a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
 }
 
 // ---------- service alerts and detours (need the relay) ----------
@@ -4775,7 +4798,7 @@ function bikeBusIntro(o) {
 // No bus trips left on the chosen day: say so plainly, with when buses run again for this trip and a button to see
 // that day's trips -- never mixing in another day's buses or suggesting an overnight wait.
 function noMoreBusesHtml(r) {
-  if (r.walkFaster && !r.options.length) return `<div class="pl-nomore" role="status"><strong>Walking is faster than any bus for this trip${planState.dayOffset ? " at that time" : " right now"}.</strong> Bus trips that would take longer than walking aren’t shown.</div>`;
+  if (r.walkFaster && !r.options.length) return `<div class="pl-nomore" role="status"><strong>Walking is faster than any bus for this trip${planState.dayOffset ? " at that time" : " right now"}.</strong></div>`;
   if (r.options.length || r.error || r.arriveBy) return "";
   const today = !planState.dayOffset, dayName = planState.dayOffset === 1 ? "Tomorrow" : planState.dayOffset ? weekdayOf(planState.dayOffset, true) : "that day";
   const head = today ? "No more buses today for this trip." : `No buses on ${esc(dayName)} for this trip at that time.`;
@@ -4789,8 +4812,8 @@ function planResultsHtml() {
   const r = planState.result;
   if (!r) return "";
   if (!r.options.length && !r.walkOnly && !altCardsHtml().replace(/@@BADGE@@/g, "")) return noMoreBusesHtml(r) || `<p class="none">${r.error ? "Something went wrong planning this trip. Please try again."
-    : r.prefs?.accessible ? "No trips found using wheelchair-accessible stops within about a 10-minute walk at that time. Try another time, or turn off the accessible-stops option to see all trips."
-    : "No bus trips found for that time. Try a later time, or a starting point closer to a GMT route."}</p>`;
+    : r.prefs?.accessible ? "No trips with wheelchair-accessible stops within a 10-minute walk at that time. Try another time, or turn off accessible stops."
+    : "No bus trips at that time. Try a later time, or a start closer to a GMT route."}</p>`;
   const sort = loadPrefs().sort || "fastest", start = planDepart();
   // Bike + bus: trips that don't beat simply biking are left out. Cards keep their trip's own number (its place in
   // r.options), so clicking one always selects -- and draws -- that very trip. If the trip being shown was just left
@@ -4837,7 +4860,12 @@ function planResultsHtml() {
   // quickest one marked "Fastest". Walking or biking the whole way goes first only when it gets there before any bus.
   // Arrive by: by arrival. Least walking: by walking, then arrival.
   const busFirst = entries.filter((e) => e.bus), bestArr = busFirst.length ? busFirst.reduce((a, b) => (byArrival(a, b) <= 0 ? a : b)) : null;
-  const beatsBus = (e) => !e.bus && !e.extra && (!bestArr || byArrival(e, bestArr) < 0);
+  // Walking or biking is "faster than the bus" only when it takes less time than the quickest bus trip (not merely
+  // when it gets there sooner because the next bus is hours away, e.g. late at night).
+  // (If the next bus is within two hours, by when you'd get there; if it's hours away, by how long each takes.)
+  const quickBus = busFirst.length ? Math.min(...busFirst.map((e) => e.arrive - e.depart)) : Infinity;
+  const soonBus = busFirst.some((e) => e.depart - start <= 7200);
+  const beatsBus = (e) => !e.bus && !e.extra && (soonBus ? !bestArr || byArrival(e, bestArr) < 0 : e.arrive - e.depart < quickBus);
   if (sort === "fastest" && !r.arriveBy) entries.sort((x, y) => (beatsBus(y) - beatsBus(x)) || (x.bus !== y.bus ? (x.bus ? -1 : 1) : (!!x.extra - !!y.extra))
     || (x.bus ? x.depart - y.depart || x.arrive - y.arrive : byArrival(x, y)));
   else if (sort === "fastest") entries.sort((x, y) => (!!x.extra - !!y.extra) || travel(x) - travel(y) || byArrival(x, y) || (x.bus === y.bus ? 0 : x.bus ? -1 : 1));
@@ -4851,7 +4879,7 @@ function planResultsHtml() {
   const cards = visibleEntries.map((e, i) => {
     const tag = sort === "fastest" && !r.arriveBy ? (e === quickest ? "Fastest" : beatsBus(e) ? "Faster than the bus" : "")
       : sort === "fastest" ? (e === entries[0] ? "Fastest" : "")
-      : e.bus ? (e === busEntries[0] ? badge : "") : !e.extra && (!bestBus || byArrival(e, bestBus) < 0) ? "Faster than the bus" : "";
+      : e.bus ? (e === busEntries[0] ? badge : "") : beatsBus(e) ? "Faster than the bus" : "";
     let leave = "";
     if (e.bus && !planState.dayOffset && isFinite(e.depart)) { // bus trips only: biking or walking, you can leave any time
       const mins = Math.round((e.depart - Date.now() / 1000) / 60);
@@ -4877,7 +4905,7 @@ function planResultsHtml() {
   const pageNote = planState.pageNote ? `<p class="pl-pagenote" role="status">${esc(planState.pageNote)}</p>` : ""; // right above the trips, where the eye is
   const dayNote = planState.pageNote ? "" : planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>
-    <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
+    <p class="src">${relayReady && !planState.dayOffset ? "Live times where available" : "Timetable times"}. Walks up to 10 min.</p>`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
 function accessNote(o) {
@@ -4926,9 +4954,9 @@ function costHtml(o) {
         <button type="button" class="pl-why" aria-expanded="false" aria-controls="pl-why-${o.depart}" title="How is this worked out?" aria-label="How these costs are worked out">?</button></p>
       ${month}
       <div class="pl-why-box" id="pl-why-${o.depart}" hidden>
-        <p>Driving: this ${miles.toFixed(1)}-mile trip at about ${(perMile * 100).toFixed(0)}¢ a mile, for fuel (${money(c.gas_price)} a gallon, ${c.mpg} mpg, Vermont’s average) plus typical upkeep and wear. Insurance, parking and your time aren’t included.
+        <p>Driving: ${miles.toFixed(1)} miles at about ${(perMile * 100).toFixed(0)}¢ a mile (gas at ${money(c.gas_price)}, ${c.mpg} mpg, plus upkeep). Not counting insurance or parking.
           ${c.learn_more_url ? `<a href="${esc(c.learn_more_url)}" target="_blank" rel="noopener">How driving costs add up ↗</a>` : ""}</p>
-        ${paidRides ? `<p>Bus: ${money(c.bus_fare)} a ride (reduced fare ${money(c.bus_fare_discounted || 1)}). With the Ride Ready by GMT app or smartcard, fares stop at ${money(c.bus_fare_daily_cap)} a day and ${whole(c.bus_fare_monthly_cap)} a month; paying cash, that month of round trips would be ${whole(2 * days * paidRides * c.bus_fare)}.
+        ${paidRides ? `<p>Bus: ${money(c.bus_fare)} a ride (reduced fare ${money(c.bus_fare_discounted || 1)}). With Ride Ready, fares stop at ${money(c.bus_fare_daily_cap)} a day and ${whole(c.bus_fare_monthly_cap)} a month (cash: ${whole(2 * days * paidRides * c.bus_fare)} a month).
           ${c.fare_url ? `<a href="${esc(c.fare_url)}" target="_blank" rel="noopener">Fares ↗</a>` : ""}</p>` : ""}
       </div>
     </div>`;
@@ -5057,8 +5085,7 @@ function wirePlanResults() {
     const url = shareTripUrl(+b.dataset.share), title = `Bus trip: ${planState.from?.label === "My location" ? "Shared starting point" : planState.from?.label || "Start"} to ${planState.to?.label || "destination"}`;
     if (navigator.share && mobileOS()) { try { await navigator.share({ title, text: `${title}, leaving ${clock(tripTimes(o).start)}`, url }); } catch {} return; }
     const label = b.querySelector("span");
-    try { await navigator.clipboard.writeText(url); label.textContent = "Link copied"; }
-    catch { window.prompt("Copy this link to share the trip:", url); return; }
+    label.textContent = (await copyText(url)) ? "Link copied" : "Couldn’t copy";
     setTimeout(() => { if (label.isConnected) label.textContent = "Share"; }, 2500);
   }));
   document.querySelectorAll("[data-page]").forEach((b) => (b.onclick = () => pageTrips(b.dataset.page)));
@@ -5221,7 +5248,7 @@ function bikeClimbHtml(o) {
   }
   if (got === "pending" || got === "none") return "";
   const ft = (m) => Math.round((m * 3.281) / 10) * 10, saved = got.all - got.combo;
-  return ft(saved) >= 50 ? `<p class="pl-climb">${ICON.mountain}Avoids about ${ft(saved)} ft of climbing compared with biking the whole way (${ft(got.combo)} ft vs. ${ft(got.all)} ft uphill).</p>` : "";
+  return ft(saved) >= 50 ? `<p class="pl-climb">${ICON.mountain}Skips about ${ft(saved)} ft of climbing vs. biking the whole way.</p>` : "";
 }
 function altCard(k) { // "Walk" / "Bike" for the whole trip, or "" if not available
   const a = planState.from && planState.to ? altInfo.get(altKey()) : null, info = a?.[k];
@@ -5684,6 +5711,7 @@ function snapSheet(el, state) {
   el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? Math.round(H * 0.5) + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
   el.classList.toggle("plan-full", full && state === "open");
   const t = el.querySelector("#toggle"); if (t) t.setAttribute("aria-expanded", String(state !== "collapsed"));
+  if (state !== "collapsed") dismissHints();
   if (el.id === "panel") { updatePlanHint(); if (state !== "collapsed" && view === "plan" && planState.result) swipeHint(); }
 }
 // Drag the top of a sheet up or down; it settles at the nearest height. Dragging the stop sheet low closes it.
