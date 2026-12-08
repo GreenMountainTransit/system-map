@@ -518,7 +518,7 @@
   .saved-next { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .8rem; color: var(--muted); }
   .saved-dep { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); } .saved-dep .live { color: var(--live); }
   .saved-dep .chip { font-size: .72rem; } .saved-none { font-style: normal; }
-  .ev { display: inline-flex; vertical-align: -2px; margin-left: 3px; color: #1f8a4c; } .ev svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
+  .ev { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; color: #1f8a4c; white-space: nowrap; } .ev svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
   #tl-clock[hidden] { display: none; } body.tl-on #alert-banner { display: none; }
   .rc-slider { margin: 10px 0; } .rc-slider-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .rc-slider input[type=range] { width: 100%; accent-color: var(--gmt); cursor: pointer; margin: 0; }
@@ -765,7 +765,7 @@ let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 let electricBuses = new Set();
 let transitAppUrl = ""; // GMT's partner app, linked in the panel footer (route-info.json "transit_app_link")
 const busName = (p) => { const n = String(p.label || p.id || "").trim();
-  return `Bus ${esc(n)}${electricBuses.has(n) ? `<span class="ev" title="Electric bus">${ICON.bolt}<span class="sr-only"> (electric)</span></span>` : ""}`; };
+  return `Bus ${esc(n)}${electricBuses.has(n) ? ` ∙ <span class="ev">${ICON.bolt}Electric</span>` : ""}`; };
 const money2 = (x) => `$${Number(x) % 1 ? Number(x).toFixed(2) : Number(x)}`;
 // Stops GMT's GTFS marks as timed transfer points (transfers.txt type 1), for "Timed transfer" wording in trip steps.
 let timedStops = new Set();
@@ -2055,13 +2055,14 @@ function ensureBusLayer() {
       for (const r of Object.values(routes)) {
         const id = `bus-${r.route_id}`;
         if (!map.hasImage(id)) map.addImage(id, busBadge(r), { pixelRatio: 2 });
+        if (!map.hasImage(`bus-ev-${r.route_id}`)) map.addImage(`bus-ev-${r.route_id}`, busBadge(r, true), { pixelRatio: 2 });
       }
       if (!map.getLayer("buses") && Object.keys(routes).length) {
         const sat = basemap.id === "satellite";
         const layer = {
           id: "buses", type: "symbol", source: "buses",
           layout: {
-            "icon-image": ["concat", "bus-", ["get", "route_id"]],
+            "icon-image": ["concat", ["case", ["==", ["get", "ev"], true], "bus-ev-", "bus-"], ["get", "route_id"]],
             "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
             "icon-allow-overlap": true, "icon-ignore-placement": true,
             "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) from zoom 12
@@ -2139,14 +2140,19 @@ function addOverlay() {
   const slot = (s) => (basemap.standard && s === "bottom" ? { slot: s } : {}); // only the lowest layers keep a slot
   const add = (layer, s) => { if (!map.getLayer(layer.id)) map.addLayer({ ...layer, ...slot(s) }); };
   if (!map.hasImage("route-arrow")) map.addImage("route-arrow", chevronImage(), { sdf: true, pixelRatio: 2 });
-  Object.values(routes).forEach((r) => { if (!map.hasImage(`bus-${r.route_id}`)) map.addImage(`bus-${r.route_id}`, busBadge(r), { pixelRatio: 2 }); });
+  Object.values(routes).forEach((r) => {
+    if (!map.hasImage(`bus-${r.route_id}`)) map.addImage(`bus-${r.route_id}`, busBadge(r), { pixelRatio: 2 });
+    if (!map.hasImage(`bus-ev-${r.route_id}`)) map.addImage(`bus-ev-${r.route_id}`, busBadge(r, true), { pixelRatio: 2 });
+  });
   // The badges are drawn with the page font; if it was still loading, redraw them once it arrives.
   if (!addOverlay.fontsHooked) { addOverlay.fontsHooked = true;
     // Replace (not update) each badge: Mapbox only allows updating an image at the same size, and the new font can
     // make a badge a few pixels wider or narrower. A failed update can stall every layer that uses images.
     document.fonts?.load('800 26px "Overpass"').then(() => Object.values(routes).forEach((r) => {
-      const id = `bus-${r.route_id}`;
-      try { if (map.hasImage(id)) { map.removeImage(id); map.addImage(id, busBadge(r), { pixelRatio: 2 }); } } catch {}
+      for (const ev of [false, true]) {
+        const id = `bus-${ev ? "ev-" : ""}${r.route_id}`;
+        try { if (map.hasImage(id)) { map.removeImage(id); map.addImage(id, busBadge(r, ev), { pixelRatio: 2 }); } } catch {}
+      }
     })).catch(() => {}); }
   if (!map.getSource("routes")) map.addSource("routes", { type: "geojson", data: linesData, lineMetrics: true }); // lineMetrics: for the draw-in animation
   if (!map.getSource("stops")) map.addSource("stops", { type: "geojson", data: stopsData });
@@ -2209,7 +2215,7 @@ function addOverlay() {
       "text-size": 12, "text-anchor": "top", "text-offset": [0, 0.9], "text-max-width": 12, "text-optional": true },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 1.6 } }, "top");
   if (!map.getLayer("buses")) add({ id: "buses", type: "symbol", source: "buses",
-    layout: { "icon-image": ["concat", "bus-", ["get", "route_id"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
+    layout: { "icon-image": ["concat", ["case", ["==", ["get", "ev"], true], "bus-ev-", "bus-"], ["get", "route_id"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
       "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 1, onTop],
       // Where the bus is headed, under its badge once zoomed in a little (hidden if it would overlap another label).
       "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) from zoom 12
@@ -3074,7 +3080,8 @@ async function refreshBuses() {
       const atDtc = dtcStops.some(s => meters(f.geometry.coordinates, s.coords) <= 110);
       if (p.service_status === "leaving_soon" && atDtc && msRemaining >= 0 && msRemaining <= 180000)
         p.service_status = "now_boarding";
-      Object.assign(f.properties, { color: r.color, short_name: r.short_name, group: r.group, dest: niceDest(f.properties.headsign) });
+      Object.assign(f.properties, { color: r.color, short_name: r.short_name, group: r.group, dest: niceDest(f.properties.headsign),
+        ev: electricBuses.has(String(f.properties.label || f.properties.id || "").trim()) });
       liveCounts[r.route_id] = (liveCounts[r.route_id] || 0) + 1;
     }
     lastBuses = data;
@@ -5894,12 +5901,13 @@ function chevronImage() {
   return { width: S, height: S, data: g.getImageData(0, 0, S, S).data };
 }
 // Route-colored badge with a bus pictogram and the route number, drawn at 2x for sharp screens.
-function busBadge(r) {
-  const k = 2, h = 24 * k, pad = 5 * k, icon = 14 * k, gap = 4 * k, radius = 7 * k, stroke = 2 * k;
+// ev: an electric bus -- a small lightning bolt after the route number, inside the badge.
+function busBadge(r, ev) {
+  const k = 2, h = 24 * k, pad = 5 * k, icon = 14 * k, gap = 4 * k, radius = 7 * k, stroke = 2 * k, bolt = ev ? 9 * k : 0;
   const font = `800 ${13 * k}px "Overpass", "Helvetica Neue", Arial, sans-serif`;
   const label = String(r.short_name || "");
   const m = document.createElement("canvas").getContext("2d"); m.font = font;
-  const w = Math.ceil(pad + icon + (label ? gap + m.measureText(label).width : 0) + pad);
+  const w = Math.ceil(pad + icon + (label ? gap + m.measureText(label).width : 0) + (bolt ? 3 * k + bolt : 0) + pad);
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   const g = c.getContext("2d");
   const rr = (x, y, ww, hh, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + ww, y, x + ww, y + hh, rad);
@@ -5918,6 +5926,12 @@ function busBadge(r) {
   if (label) {
     g.fillStyle = fg; g.font = font; g.textBaseline = "middle";
     g.fillText(label, pad + icon + gap, h / 2 + 1 * k);
+  }
+  if (bolt) { // lightning bolt, same color as the number
+    const x = w - pad - bolt, y = (h - bolt * 1.35) / 2, s = bolt / 10;
+    g.fillStyle = fg; g.beginPath();
+    [[6.5, 0], [0, 7.5], [4.5, 7.5], [3.3, 13.5], [10, 5.5], [5.5, 5.5], [6.5, 0]].forEach(([px, py], i) => g[i ? "lineTo" : "moveTo"](x + px * s, y + py * s));
+    g.closePath(); g.fill();
   }
   return { width: w, height: h, data: g.getImageData(0, 0, w, h).data };
 }
