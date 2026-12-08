@@ -33,6 +33,7 @@ minutes. Check progress under the **Actions** tab.
 | Route descriptions, route names, route-list lines, route groups | `route-info.json` | Step-by-step instructions are inside the file. Keep the quotes and commas. |
 | Gas price and driving-cost figures (trip planner) | `route-info.json` → `trip_costs` | Update `gas_price` and `gas_price_as_of` every few months. |
 | Fares (trip planner) | `route-info.json` → `trip_costs` | `bus_fare`, `bus_fare_daily_cap`, `bus_fare_monthly_cap`, `bus_fare_discounted`. |
+| Electric buses (lightning bolt next to the bus number) | `route-info.json` → `electric_buses` | Bus numbers in quotes, separated by commas, e.g. `["5222", "5223"]`. |
 | Stop amenities | `amenities.csv` | Columns: `stop_id, shelter, seating, schedule_box, ada_pad`, each `yes`, `no` or blank. |
 | One stop's amenities, without editing the CSV | `route-info.json` → `amenity_overrides` | |
 | Wording on the ridegmt.com start card | `public/embed-card.html` | |
