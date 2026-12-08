@@ -884,7 +884,7 @@ async function restoreViewState(raw = new URLSearchParams(location.search).get("
     // 2. Tab, legend selection and frequency settings.
     if (!routeParam) {
       if (st.v && st.v !== view) setView(st.v);
-      if (st.v === "plan" && isPhone()) setSheet(true); // "Plan a trip" from the phone preview card: show the planner
+      if (st.v === "plan" && isPhone()) snapSheet(document.getElementById("panel"), "half"); // "Plan a trip" from the start card
       if (Array.isArray(st.h)) { hidden = new Set(st.h.filter((id) => routes[id])); picking = hidden.size > 0; }
       if (st.fp) freqPeriod = st.fp;
       if (Array.isArray(st.ft)) freqTiers = new Set(st.ft);
@@ -2928,7 +2928,9 @@ function setView(v) {
   if (v === "frequency" || v === "reach") lastMap = v;
   if (v === view) return;
   view = v;
-  if (isPhone() && sheetState === "open") setTimeout(() => snapSheet(document.getElementById("panel"), "open"), 0); // the planner opens taller
+  // Phones: the Trip planner opens halfway up, so the map stays in view above it.
+  if (isPhone() && v === "plan") setTimeout(() => snapSheet(document.getElementById("panel"), "half"), 0);
+  else if (isPhone() && sheetState === "open") setTimeout(() => snapSheet(document.getElementById("panel"), "open"), 0);
   const u = new URL(location.href); v !== "routes" ? u.searchParams.set("view", v) : u.searchParams.delete("view");
   history.replaceState(null, "", u);
   hideTip(); highlight([]);
@@ -3814,7 +3816,7 @@ async function goDirections(place) {
   planState.to = place; planState.alt = null;
   closeStop();
   setView("plan"); buildSystemPanel();
-  if (isPhone() && sheetState !== "open") setSheet(true);
+  if (isPhone()) snapSheet(document.getElementById("panel"), "half");
   let allowed = false;
   try { allowed = (await navigator.permissions?.query({ name: "geolocation" }))?.state === "granted"; } catch {}
   if (!planState.from && allowed && navigator.geolocation) {
@@ -4127,6 +4129,14 @@ async function planTrip(force) {
     drivingMiles(planState.from.c, planState.to.c).then(() => { const el = document.getElementById("pl-results"); if (el && planState.result) { el.innerHTML = planResultsHtml(); wirePlanResults(); } });
   } catch (err) { planState.result = { options: [], error: true }; }
   planState.selected = 0; planState.expanded = false; planState.live = {}; lastLivePlan = Date.now();
+  // Phones: once a start and finish are both set (typed, tapped on the map or chosen from the list), lower the tray to
+  // halfway and put the keyboard away, so the trip shows on the map above the options. Only for a new pair of points.
+  const pairKey = planState.from && planState.to ? `${planState.from.c}|${planState.to.c}` : null;
+  if (isPhone() && pairKey && pairKey !== planTrip.lastPair) {
+    planTrip.lastPair = pairKey;
+    if (document.activeElement?.matches?.("#panel input")) document.activeElement.blur();
+    snapSheet(document.getElementById("panel"), "half");
+  }
   if (out()) { out().innerHTML = planResultsHtml(); wirePlanResults(); }
   // The trip drawn on the map is the one at the top of the list (the list is sorted by the chosen preference).
   const top = out()?.querySelector(".pl-card[data-opt]");
@@ -5080,16 +5090,16 @@ function panel(html, fill) {
   if (t) t.onclick = () => { if (el._dragged) return; setSheet(!sheetOpen); };
   wireLiveToggle();
   document.getElementById("q")?.addEventListener("focus", () => { if (isPhone()) setSheet(true); });
-  setSheet(sheetOpen);
+  setSheet(sheetOpen, true); // redrawing the list keeps the tray at the height it was (half stays half)
 }
 // On phones the panel is a bottom sheet: collapsed shows the title and search; drag or tap to open it halfway or full.
-function setSheet(open) {
+function setSheet(open, keepHeight) {
   if (open) document.querySelectorAll(".fs-hint").forEach((h) => h.remove()); // don't float the hint over the opened list
   const head = document.querySelector("#panel header"); // keep the Expand button just above the collapsed sheet
   if (head) document.documentElement.style.setProperty("--sheet-collapsed", head.offsetHeight + 8 + "px");
   sheetOpen = open;
   const el = document.getElementById("panel"), t = document.getElementById("toggle");
-  snapSheet(el, isPhone() ? (open ? "open" : "collapsed") : "open");
+  snapSheet(el, isPhone() ? (open ? (keepHeight && sheetState === "half" ? "half" : "open") : "collapsed") : "open");
   if (t) { t.setAttribute("aria-expanded", String(open)); t.querySelector(".sr-only").textContent = open ? "Hide the list" : "Show the list"; }
 }
 function snapSheet(el, state) {
