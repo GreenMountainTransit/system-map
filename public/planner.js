@@ -583,7 +583,9 @@
     // a bus out to the end of the line and back late at night. If none are left, the page shows the walk instead.
     if (!prefs.bike) {
       const walkAll = walkSecs(meters(from, to)), before = result.options.length;
-      result.options = result.options.filter((o) => (arriveBy ? o.arrive - o.depart : o.arrive - depart) < walkAll);
+      // Compared by when you'd get there, if the bus leaves within two hours; for a bus hours away (e.g. the first one
+      // tomorrow morning, asked at midnight), by how long the trip itself takes, so the next morning's buses still show.
+      result.options = result.options.filter((o) => (arriveBy || o.depart - depart > 7200 ? o.arrive - o.depart : o.arrive - depart) < walkAll);
       if (before && !result.options.length) result.walkFaster = true;
     }
     // No bus trips left on this day: find the next day with service for this trip, and its first departure, so the
