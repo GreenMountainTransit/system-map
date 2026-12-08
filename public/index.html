@@ -518,7 +518,8 @@
   .saved-next { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .8rem; color: var(--muted); }
   .saved-dep { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); } .saved-dep .live { color: var(--live); }
   .saved-dep .chip { font-size: .72rem; } .saved-none { font-style: normal; }
-  .ev { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; color: #1f8a4c; white-space: nowrap; } .ev svg { width: 12px; height: 12px; fill: currentColor; stroke: none; }
+  .bus-id { white-space: nowrap; }
+  .ev { font-weight: 700; color: #1f8a4c; } .ev svg { display: inline; width: 11px; height: 11px; margin-right: 2px; vertical-align: -1px; fill: currentColor; stroke: none; }
   #tl-clock[hidden] { display: none; } body.tl-on #alert-banner { display: none; }
   .rc-slider { margin: 10px 0; } .rc-slider-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .rc-slider input[type=range] { width: 100%; accent-color: var(--gmt); cursor: pointer; margin: 0; }
@@ -765,7 +766,7 @@ let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 let electricBuses = new Set();
 let transitAppUrl = ""; // GMT's partner app, linked in the panel footer (route-info.json "transit_app_link")
 const busName = (p) => { const n = String(p.label || p.id || "").trim();
-  return `Bus ${esc(n)}${electricBuses.has(n) ? ` ∙ <span class="ev">${ICON.bolt}Electric</span>` : ""}`; };
+  return `<span class="bus-id">Bus ${esc(n)}${electricBuses.has(n) ? ` ∙ <span class="ev">${ICON.bolt}Electric</span>` : ""}</span>`; }; // kept on one line
 const money2 = (x) => `$${Number(x) % 1 ? Number(x).toFixed(2) : Number(x)}`;
 // Stops GMT's GTFS marks as timed transfer points (transfers.txt type 1), for "Timed transfer" wording in trip steps.
 let timedStops = new Set();
@@ -1261,7 +1262,7 @@ function startFollow(p) {
   let bar = document.getElementById("follow-bar");
   if (!bar) { bar = document.createElement("div"); bar.id = "follow-bar"; document.getElementById("map").appendChild(bar); }
   const r = routes[p.route_id] || {};
-  bar.innerHTML = `${chip(r)}<span>Following ${busName(p).replace("Bus", "bus")}${p.headsign ? ` · ${esc(niceDest(p.headsign))}` : ""}</span>
+  bar.innerHTML = `${chip(r)}<span>Following ${busName(p).replace(">Bus ", ">bus ")}${p.headsign ? ` · ${esc(niceDest(p.headsign))}` : ""}</span>
     <span class="follow-speed" id="follow-speed">${speedText(p.speed)}</span><span class="follow-note">about 15 s behind live</span><button type="button" id="follow-stop">Stop</button>`;
   bar.hidden = false;
   document.getElementById("follow-stop").onclick = stopFollow;
