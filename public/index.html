@@ -435,6 +435,7 @@
   #debug-box { position: absolute; left: 8px; bottom: 8px; z-index: 30; margin: 0; max-width: calc(100% - 16px); white-space: pre-wrap; font: 11px/1.4 ui-monospace, Menlo, monospace;
     background: rgba(0,0,0,.78); color: #b9f6ca; padding: 8px 10px; border-radius: 4px; pointer-events: none; }
   .near-actions { padding: 10px 16px 0; }
+  .stop-dir { margin: 0 0 10px; } .stop-dir .dir-btn { padding: 6px 12px; font-size: .82rem; }
   .dir-btn { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; padding: 8px 14px; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; }
   .dir-btn svg { width: 17px; height: 17px; }
   .near-route { border-top: 1px solid var(--line); padding: 8px 0 4px; } .near-route:first-child { border-top: 0; padding-top: 0; }
@@ -1750,14 +1751,17 @@ async function showNearby(here, title, onlyRoutes, place) {
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
-    <div class="sp-body">${place?.label ? `<div class="near-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions</button></div>` : ""}
+    <div class="sp-body">${place?.label || place?.pinned ? `<div class="near-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions</button></div>` : ""}
       <div class="pop" id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div>`;
   stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open"); map.resize();
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
   map.getSource("near")?.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { name: place?.pinned ? "" : place?.label || "", pinned: place?.pinned ? 1 : 0 }, geometry: { type: "Point", coordinates: here } }] });
-  document.getElementById("near-dir")?.addEventListener("click", () => goDirections({ c: here, label: place.label }));
+  document.getElementById("near-dir")?.addEventListener("click", () => {
+    const ns = place?.label ? null : nearestStop(here, 250); // a pinned point is named by its nearest stop, as in the planner
+    goDirections({ c: here, label: place?.label || (ns ? `Near ${ns.name}` : "Pinned location") });
+  });
   if (near.length) {
     const bounds = new mapboxgl.LngLatBounds(here, here);
     near.slice(0, 3).forEach(({st}) => bounds.extend(st.coords));
@@ -2439,26 +2443,32 @@ function applyFilters() {
     const tripRoutes = selectedOption()?.legs?.filter((l) => l.kind === "ride").map((l) => l.route) || [];
     if (map.getLayer("buses")) map.setFilter("buses", ["in", ["get", "route_id"], ["literal", tripRoutes]]);
   }
-  // While a route is hovered, everything else steps back: other lines, their casings and their buses.
+  // While a route is hovered, everything else steps out of view: other lines, their casings, stops and buses.
+  // (For an open stop's routes, the others only fade back.)
   const isHl = ["in", ["get", "route_id"], ["literal", highlighted]], any = highlighted.length > 0;
-  map.setPaintProperty("route-lines", "line-opacity", any ? ["case", isHl, 1, 0.2] : 1);
+  const dim = hlSoft ? 0.2 : 0, dimBus = hlSoft ? 0.3 : 0;
+  map.setPaintProperty("route-lines", "line-opacity", any ? ["case", isHl, 1, dim] : 1);
   const hlStop = any ? ["any", ...highlighted.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : true; // stops on a highlighted route
-  map.setPaintProperty("stops", "circle-opacity", any ? ["case", hlStop, 1, 0.2] : 1);
-  map.setPaintProperty("stops", "circle-stroke-opacity", any ? ["case", hlStop, 1, 0.2] : 1);
-  map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, 0.15] : (basemap.id === "satellite" ? 0.5 : 1));
+  map.setPaintProperty("stops", "circle-opacity", any ? ["case", hlStop, 1, dim] : 1);
+  map.setPaintProperty("stops", "circle-stroke-opacity", any ? ["case", hlStop, 1, dim] : 1);
+  map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, hlSoft ? 0.15 : 0] : (basemap.id === "satellite" ? 0.5 : 1));
   // In 3D view the flat badges fade out as the 3D buses take over up close; highlighting still dims other routes.
-  const zoomFade = ["interpolate", ["linear"], ["zoom"], 14, any ? ["case", isHl, 1, 0.3] : 1, 15, 0];
-  if (map.getLayer("buses")) map.setPaintProperty("buses", "icon-opacity", fleet.on ? zoomFade : any ? ["case", isHl, 1, 0.3] : 1);
+  const zoomFade = ["interpolate", ["linear"], ["zoom"], 14, any ? ["case", isHl, 1, dimBus] : 1, 15, 0];
+  if (map.getLayer("buses")) map.setPaintProperty("buses", "icon-opacity", fleet.on ? zoomFade : any ? ["case", isHl, 1, dimBus] : 1);
+  if (!fleet.on && map.getLayer("buses")) map.setPaintProperty("buses", "text-opacity", any ? ["case", isHl, 1, dimBus] : 1);
   if (fleet.on && map.getLayer("buses")) map.setPaintProperty("buses", "text-opacity", ["interpolate", ["linear"], ["zoom"], 14, 1, 15, 0]);
   const arrowFade = ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, 0.95, 16.3, 0.95, 17, 0];
   // Zoom must be the outer expression; the highlighted/not choice goes inside each zoom stop.
   const arrowOn = any ? ["case", isHl, 0.95, 0] : 0.95;
   map.setPaintProperty("route-arrows", "icon-opacity", any ? ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, arrowOn, 16.3, arrowOn, 17, 0] : arrowFade);
 }
-function highlight(ids) {
+// Hovering a route (on the map or in the list) shows only that route: the others, their stops and their buses step
+// out of view, so it's easy to see where it goes. An open stop's routes are "soft": the others just fade back.
+let hlSoft = false, hlBase = null; // hlBase: the open stop's routes, to return to after hovering something else
+function highlight(ids, soft = false) {
   const next = (ids || []).filter((id) => routes[id]);
-  if (next.join() === highlighted.join()) return;
-  highlighted = next;
+  if (next.join() === highlighted.join() && soft === hlSoft) return;
+  highlighted = next; hlSoft = soft && next.length > 0;
   document.querySelectorAll(".route-row").forEach((el) => el.classList.toggle("hl", highlighted.includes(el.dataset.route)));
   document.querySelector(".scroll")?.classList.toggle("has-hl", highlighted.length > 0); // fade the other legend rows too
   applyFilters();
@@ -2470,9 +2480,17 @@ map.on("mousemove", (e) => {
   if (!map.getLayer("route-lines")) return;
   const b = 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
   const layers = view === "frequency" && !routeParam ? ["buses", "freq-lines", "freq-low"] : ["buses", "stops", "route-lines"];
-  const f = map.queryRenderedFeatures(box, { layers: layers.filter((id) => map.getLayer(id)) })[0];
+  const feats = map.queryRenderedFeatures(box, { layers: layers.filter((id) => map.getLayer(id)) });
+  let f = feats[0];
+  // While a route is shown on its own, only it (its line, stops and buses) counts under the pointer -- the hidden
+  // routes are still "there" -- so the map doesn't flicker between routes. Off it, the others return after a pause.
+  if (highlighted.length && !hlSoft && view !== "frequency") {
+    const mine = (ft) => ft.layer.id === "stops" ? (stopsById[ft.properties.stop_id]?.routes || []).some((r) => highlighted.includes(r)) : highlighted.includes(ft.properties.route_id);
+    f = feats.find(mine);
+  }
   map.getCanvas().style.cursor = f ? "pointer" : "";
-  if (!f) { hideTip(); if (!openStopId) highlight([]); return; }
+  if (!f) { hideTip(); unhoverSoon(); return; }
+  clearTimeout(unhoverTimer);
   const p = f.properties;
   if (f.layer.id === "stops") {
     const s = stopsById[p.stop_id];
@@ -2498,7 +2516,11 @@ map.on("mousemove", (e) => {
     showTip(e.point, `<h3>${chip(r)} ${esc(r.long_name)}</h3>${r.description ? `<p style="margin:0">${esc(r.description)}</p>` : ""}<p class="t-freq" style="margin:4px 0 0">${esc(freqText(r))}</p>`);
   }
 });
-map.getCanvasContainer().addEventListener("mouseleave", () => { hideTip(); if (!openStopId) highlight([]); });
+map.getCanvasContainer().addEventListener("mouseleave", () => { hideTip(); unhover(); });
+// Back to the open stop's routes (or to all routes) when the pointer leaves the hovered one.
+let unhoverTimer = null;
+function unhover() { clearTimeout(unhoverTimer); if (openPopup?.isOpen?.()) return; if (openStopId && hlBase) highlight(hlBase, true); else if (!openStopId) highlight([]); }
+const unhoverSoon = () => { clearTimeout(unhoverTimer); unhoverTimer = setTimeout(unhover, 220); };
 function routeTipRow(r, withDesc) {
   return `<div class="t-route">${chip(r)}<div><p><strong>${esc(r.long_name)}</strong></p>${withDesc && r.description ? `<p class="t-desc">${esc(r.description)}</p>` : ""}<p class="t-freq">${esc(freqText(r))}</p></div></div>`;
 }
@@ -2590,7 +2612,7 @@ map.on("click", (e) => {
   if (f.layer.id === "buses" && busFocus) { // closing the bus's popup (its ×) also lets the bus go -- unless another bus's popup replaced it
     const mine = openPopup; mine.on("close", () => setTimeout(() => { if (openPopup === mine || !openPopup?.isOpen()) restoreBusFocus(); }, 0));
   }
-  openPopup.on("close", () => { if (!openStopId) highlight([]); });
+  openPopup.on("close", () => setTimeout(unhover, 0)); // back to all routes (or the open stop's)
   openPopup.getElement().querySelector("[data-solo]")?.addEventListener("click", (ev) => { openPopup.remove(); focusRoute(ev.target.dataset.solo); });
 });
 
@@ -2919,15 +2941,16 @@ function buildSystemPanel() {
   const rowOf = (e) => e.target.closest?.(".route-row");
   const canHover = matchMedia("(hover: hover)").matches; // touch screens fire fake mouseovers on tap; skip them
   scroll.addEventListener("mouseover", (e) => { const r = rowOf(e); if (canHover && r && !hidden.has(r.dataset.route)) highlight([r.dataset.route]); });
-  scroll.addEventListener("mouseleave", () => highlight([]));
+  scroll.addEventListener("mouseleave", () => unhover());
   scroll.addEventListener("focusin", (e) => { const r = rowOf(e); if (r && !hidden.has(r.dataset.route)) highlight([r.dataset.route]); });
-  scroll.addEventListener("focusout", () => highlight([]));
+  scroll.addEventListener("focusout", () => unhover());
 }
 let lastMap = "frequency"; // which map the Maps tab opens: "frequency" or "reach" (Travel time)
 function setView(v) {
   if (v === "frequency" || v === "reach") lastMap = v;
   if (v === view) return;
   view = v;
+  if (v === "plan" && !routeParam) autoStart();
   // Phones: the Trip planner opens halfway up, so the map stays in view above it.
   if (isPhone() && v === "plan") setTimeout(() => snapSheet(document.getElementById("panel"), "half"), 0);
   else if (isPhone() && sheetState === "open") setTimeout(() => snapSheet(document.getElementById("panel"), "open"), 0);
@@ -3124,7 +3147,7 @@ function showStop(id, fly) {
     // No service today (e.g. a weekday-only stop on Sunday): show the routes that serve it, rather than an empty map.
     const show = todayRoutes.length ? todayRoutes : (s.routes || []).filter((rid) => routes[rid]);
     focusStopRoutes(s, show);
-    highlight(show.filter((rid) => visibleRoutes().includes(rid)));
+    hlBase = show.filter((rid) => visibleRoutes().includes(rid)); highlight(hlBase, true);
   }).catch((err) => console.warn("Today's stop service could not be checked", err));
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], id]);
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}
@@ -3166,7 +3189,7 @@ async function showTempStop(tempId, rid) {
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
-  highlight([t.route]);
+  hlBase = [t.route]; highlight(hlBase, true);
   map.easeTo({ center: t.c, zoom: Math.max(map.getZoom(), 15), duration: reduceMotion ? 0 : 500 });
   const list = await tempStopTimes(t);
   if (openStopId !== "temp:" + tempId) return;
@@ -3300,11 +3323,16 @@ function closeStop() {
   stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = "";
   document.getElementById("wrap").classList.remove("stop-open");
   map.resize();
-  highlight([]);
+  hlBase = null; highlight([]);
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], ""]);
   restoreAfterStop(); // back to the route list's filters from before the stop was opened
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && openStopId && !e.target.closest?.("#q")) closeStop(); });
+// "Directions" in a stop's panel: plan a trip to this stop (from your location, as in Google Maps).
+stopPanel.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-dir-stop]"); if (!b) return;
+  const st = stopsById[b.dataset.dirStop]; if (st) goDirections({ c: st.coords, label: st.name });
+});
 // Phones: is a finger on the stop panel, and when did it last scroll? Live updates wait for a still moment.
 let refreshSeq = 0, spTouching = false, spScrolledAt = 0;
 stopPanel.addEventListener("touchstart", () => (spTouching = true), { passive: true });
@@ -3449,7 +3477,8 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
     a.stops.includes(s.stop_id) ||                                                      // issued for this stop
     (closedBy.length && a.routes.some((r) => closedBy.includes(r)) && (a.effect === "DETOUR" || detourAlertIds().has(a.id))) // the detour that closes it
   )) : "";
-  return `<div class="pop">${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
+  const dirBtn = s.stop_id && !String(s.stop_id).startsWith("temp:") ? `<div class="stop-dir"><button type="button" class="dir-btn" data-dir-stop="${esc(s.stop_id)}">${ICON.directions}Directions</button></div>` : "";
+  return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
     ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Nearby means within about a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
 }
 
@@ -3804,6 +3833,18 @@ async function searchPlaces(q, limit = 6) {
   }
 }
 
+// Opening the Trip planner: if this browser already lets the map use your location, the start is filled in as
+// "My location" (as in Google Maps), so riders only need to say where they're going. It never asks on its own.
+async function autoStart() {
+  if (planState.from || !navigator.geolocation) return;
+  let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
+  if (st !== "granted") return;
+  navigator.geolocation.getCurrentPosition((p) => {
+    if (planState.from || view !== "plan") return;
+    planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" };
+    buildSystemPanel(); if (planState.to) planTrip();
+  }, () => {}, { timeout: 10000, maximumAge: 60000 });
+}
 // "Directions" to a place: it becomes the destination; the start is your location if this browser already allows
 // location access (as in Google Maps), otherwise the From box is ready for typing. On a route page, this opens the
 // full trip planner.
@@ -3815,15 +3856,20 @@ async function goDirections(place) {
   }
   planState.to = place; planState.alt = null;
   closeStop();
+  map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); // the pinned-location marker gives way to
+  map.getSource("plan")?.setData(planGeo());                                     // the trip's red finish pin
   setView("plan"); buildSystemPanel();
   if (isPhone()) snapSheet(document.getElementById("panel"), "half");
-  let allowed = false;
-  try { allowed = (await navigator.permissions?.query({ name: "geolocation" }))?.state === "granted"; } catch {}
-  if (!planState.from && allowed && navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition((p) => { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); planTrip(); },
-      () => document.getElementById("pl-from")?.focus(), { timeout: 8000 });
-  } else if (!planState.from) document.getElementById("pl-from")?.focus();
-  else planTrip();
+  if (planState.from && planState.from.label !== "My location") { planTrip(); return; } // a start was already chosen
+  // Start from where the rider is. (The browser asks once for permission; if it's refused or unavailable, the From
+  // box is ready to type in, with "Use my location" beside it.)
+  const typeStart = () => { planState.from = null; buildSystemPanel(); if (!isPhone()) document.getElementById("pl-from")?.focus(); };
+  let state = "prompt";
+  try { state = (await navigator.permissions?.query({ name: "geolocation" }))?.state || "prompt"; } catch {}
+  if (!navigator.geolocation || state === "denied") return typeStart();
+  const box = document.getElementById("pl-from"); if (box) box.value = "Finding your location…";
+  navigator.geolocation.getCurrentPosition((p) => { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); planTrip(); },
+    typeStart, { timeout: 10000, maximumAge: 60000 });
 }
 // A link from a route page: ?view=plan&to=lon,lat&toLabel=...
 {
@@ -3839,16 +3885,17 @@ function plannerHtml() {
   return `<div class="scroll planner">
     <div class="pl-fields">
       <div class="pl-field"><span class="pl-dot from" aria-hidden="true"></span><label for="pl-from" class="sr-only">From</label>
-        <span class="pl-inwrap"><input id="pl-from" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-from-list" placeholder="From: place, address or stop" value="${v(planState.from)}" autocomplete="off">
+        <span class="pl-inwrap"><input id="pl-from" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-from-list" placeholder="Starting point: address, place or stop" value="${v(planState.from)}" autocomplete="off">
           <button type="button" class="pl-x" data-clear="from" aria-label="Clear starting point" ${planState.from ? "" : "hidden"}>×</button></span>
         <button type="button" class="pl-me" id="pl-me" title="Use my location" aria-label="Use my location">${ICON.locate}</button>
         <ul id="pl-from-list" class="pl-list" role="listbox" hidden></ul></div>
       <div class="pl-field"><span class="pl-dot to" aria-hidden="true"></span><label for="pl-to" class="sr-only">To</label>
-        <span class="pl-inwrap"><input id="pl-to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-to-list" placeholder="To: place, address or stop" value="${v(planState.to)}" autocomplete="off">
+        <span class="pl-inwrap"><input id="pl-to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-to-list" placeholder="Where to? Address, place or stop" value="${v(planState.to)}" autocomplete="off">
           <button type="button" class="pl-x" data-clear="to" aria-label="Clear destination" ${planState.to ? "" : "hidden"}>×</button></span>
         <button type="button" class="pl-me" id="pl-swap" title="Swap From and To" aria-label="Swap From and To">${ICON.swap}</button>
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
+    ${!planState.from && navigator.geolocation ? `<button type="button" class="pl-mappick" id="pl-usemine">${ICON.locate}Start from my location</button>` : ""}
     <button type="button" class="pl-mappick" id="pl-mappick">${ICON.place}Pick start and finish on the map</button>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
@@ -3869,6 +3916,7 @@ function plannerHtml() {
 }
 function wirePlanner() {
   planCombobox("from"); planCombobox("to");
+  document.getElementById("pl-usemine")?.addEventListener("click", () => document.getElementById("pl-me").click());
   document.getElementById("pl-me").onclick = () => {
     if (!navigator.geolocation) return;
     document.getElementById("pl-from").value = "Finding your location…";
