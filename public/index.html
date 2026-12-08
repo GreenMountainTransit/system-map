@@ -278,6 +278,7 @@
   .mapswitch { display: flex; gap: 0; margin: 10px 0 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .mapswitch button { flex: 1; border: 0; background: #fff; padding: 7px 8px; font: inherit; font-size: .82rem; font-weight: 600; color: var(--muted); cursor: pointer; }
   .mapswitch button + button { border-left: 1px solid var(--line); }
+  .mapswitch button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
   .mapswitch button[aria-pressed="true"] { background: var(--gmt); color: #fff; }
   .mapswitch button:hover:not([aria-pressed="true"]) { color: var(--ink); background: var(--hover); }
   .viewtoggle button { flex: 1; border: 0; background: none; border-radius: 0; padding: 9px 4px 8px; font-size: .84rem; font-weight: 600; cursor: pointer; color: var(--muted);
@@ -485,6 +486,37 @@
   .rc-mode { display: flex; margin: 10px 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .rc-mode button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; background: #fff; padding: 8px; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
   .rc-mode button svg { width: 15px; height: 15px; } .rc-mode button[aria-checked="true"] { background: var(--gmt); color: #fff; }
+  /* Time-lapse */
+  .tl-now { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 8px; } .tl-now strong { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tl-now span { font-size: .82rem; color: var(--muted); }
+  .tl-ctrls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .tl-play { min-width: 76px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font: inherit; font-weight: 700; font-size: .86rem; padding: 7px 14px; cursor: pointer; }
+  .tl-speed { display: flex; border: 1px solid #c9d3cc; border-radius: 4px; overflow: hidden; }
+  .tl-speed button { border: 0; border-left: 1px solid #c9d3cc; background: #fff; font: inherit; font-size: .76rem; font-weight: 600; color: var(--muted); padding: 5px 9px; cursor: pointer; }
+  .tl-speed button:first-child { border-left: 0; } .tl-speed button[aria-checked=true] { background: var(--ink); color: #fff; }
+  .tl-chart { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 46px; border-bottom: 1px solid var(--line); }
+  .tl-chart span { flex: 1; background: #b9cbbf; border-radius: 1px 1px 0 0; }
+  .tl-chart i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--gmt); }
+  #tl-clock { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(255,255,255,.94); border-radius: 4px; padding: 6px 14px;
+    box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); text-align: center; pointer-events: none; }
+  #tl-clock strong { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; } #tl-clock span { font-size: .74rem; color: var(--muted); }
+  /* Saved stops */
+  .sp-save { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 2px 10px 2px 7px;
+    font: inherit; font-size: .74rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .sp-save svg { width: 14px; height: 14px; } .sp-save[aria-pressed=true] { color: #8a5a00; border-color: #e8c46a; background: #fff8e6; }
+  .sp-save[aria-pressed=true] svg { fill: #f2b01e; stroke: #c48a00; }
+  .saved { margin: 10px 16px 12px; } .saved[hidden] { display: none; }
+  .saved-h { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .saved-h svg { width: 13px; height: 13px; fill: #f2b01e; stroke: #c48a00; }
+  .saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .saved-stop { width: 100%; display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 8px 10px; font: inherit; cursor: pointer; }
+  .saved-stop:hover { background: var(--hover); }
+  .saved-name { font-size: .86rem; font-weight: 700; color: var(--ink); }
+  .saved-next { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: .8rem; color: var(--muted); }
+  .saved-dep { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); } .saved-dep .live { color: var(--live); }
+  .saved-dep .chip { font-size: .72rem; } .saved-none { font-style: normal; }
+  .ev { display: inline-flex; vertical-align: -2px; margin-left: 3px; color: #1f8a4c; } .ev svg { width: 13px; height: 13px; fill: currentColor; stroke: none; }
+  #tl-clock[hidden] { display: none; } body.tl-on #alert-banner { display: none; }
   .rc-slider { margin: 10px 0; } .rc-slider-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
   .rc-slider input[type=range] { width: 100%; accent-color: var(--gmt); cursor: pointer; margin: 0; }
   .rc-slider input[type=range]:focus-visible { outline: 3px solid var(--gmt); outline-offset: 3px; }
@@ -723,9 +755,13 @@ function mobileOS() {
     || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS reports itself as a Mac
 }
 function desktopTools() { return innerWidth > 640 && !mobileOS(); }
-let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["reach"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
+let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["reach", "timelapse"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
 const appNav = { ready: false, restoring: false, queued: false }; // Back/Forward through the map's views (see appState)
 let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
+// Electric buses (route-info.json "electric_buses"): a small lightning bolt beside their bus number.
+let electricBuses = new Set();
+const busName = (p) => { const n = String(p.label || p.id || "").trim();
+  return `Bus ${esc(n)}${electricBuses.has(n) ? `<span class="ev" title="Electric bus">${ICON.bolt}<span class="sr-only"> (electric)</span></span>` : ""}`; };
 const money2 = (x) => `$${Number(x) % 1 ? Number(x).toFixed(2) : Number(x)}`;
 // Stops GMT's GTFS marks as timed transfer points (transfers.txt type 1), for "Timed transfer" wording in trip steps.
 let timedStops = new Set();
@@ -1201,7 +1237,7 @@ function startFollow(p) {
   let bar = document.getElementById("follow-bar");
   if (!bar) { bar = document.createElement("div"); bar.id = "follow-bar"; document.getElementById("map").appendChild(bar); }
   const r = routes[p.route_id] || {};
-  bar.innerHTML = `${chip(r)}<span>Following bus ${esc(p.label || p.id)}${p.headsign ? ` · ${esc(niceDest(p.headsign))}` : ""}</span>
+  bar.innerHTML = `${chip(r)}<span>Following ${busName(p).replace("Bus", "bus")}${p.headsign ? ` · ${esc(niceDest(p.headsign))}` : ""}</span>
     <span class="follow-speed" id="follow-speed">${speedText(p.speed)}</span><span class="follow-note">about 15 s behind live</span><button type="button" id="follow-stop">Stop</button>`;
   bar.hidden = false;
   document.getElementById("follow-stop").onclick = stopFollow;
@@ -1932,6 +1968,7 @@ const dataReady = Promise.all(["routes.geojson", "stops.geojson", "routes.json"]
     meta.routes.forEach((r) => (routes[r.route_id] = r));
     ensureBusLayer();
     tripCosts = meta.tripCosts || null;
+    electricBuses = new Set((meta.electricBuses || []).map((x) => String(x).trim()));
     fetch(DIR + "transfers.json").then((r) => (r.ok ? r.json() : {})).then((rules) => {
       timedStops = new Set(Object.entries(rules || {}).filter(([k, v]) => v?.type === 1 && k.split("|")[0] === k.split("|")[1]).map(([k]) => k.split("|")[0]));
     }).catch(() => {});
@@ -2110,6 +2147,14 @@ function addOverlay() {
     paint: { "fill-color": ["match", ["get", "band"], 30, REACH_COLORS[30], 45, REACH_COLORS[45], REACH_COLORS[60]], "fill-opacity": 0.55, "fill-antialias": false } }, "bottom");
   add({ id: "reach-origin", type: "circle", source: "reach", filter: ["==", ["get", "kind"], "origin"], layout: { visibility: "none" },
     paint: { "circle-radius": 8, "circle-color": "#0b6b3a", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } }, "top");
+  // Time-lapse (Maps > Day of service): faint route lines, and a dot for every scheduled bus, glowing in its route color.
+  if (!map.getSource("tl")) map.addSource("tl", { type: "geojson", data: tl.geo || { type: "FeatureCollection", features: [] } });
+  add({ id: "tl-lines", type: "line", source: "routes", layout: { visibility: "none", "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": ["get", "color"], "line-width": width(1, 3), "line-opacity": sat ? 0.6 : 0.4 } }, "middle");
+  add({ id: "tl-glow", type: "circle", source: "tl", layout: { visibility: "none" },
+    paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 14, 14], "circle-blur": 1, "circle-opacity": 0.5 } }, "top");
+  add({ id: "tl-dots", type: "circle", source: "tl", layout: { visibility: "none" },
+    paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } }, "top");
   add({ id: "route-glow", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
     paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35 } }, "middle");
   add({ id: "route-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
@@ -2277,8 +2322,12 @@ function applyView() {
   document.querySelector(".spot-ctrl")?.toggleAttribute("hidden", inPlan);
   const geo = document.querySelector(".mapboxgl-ctrl-geolocate")?.closest(".mapboxgl-ctrl"); if (geo) geo.style.display = inPlan ? "none" : "";
   if (!map.getLayer("route-lines")) return;
-  const freq = view === "frequency" && !routeParam, plan = view === "plan" && !routeParam, reachV = view === "reach" && !routeParam, routesOn = !freq && !plan;
+  const freq = view === "frequency" && !routeParam, plan = view === "plan" && !routeParam, reachV = view === "reach" && !routeParam, tlV = view === "timelapse" && !routeParam;
+  const routesOn = !freq && !plan && !tlV;
   const vis = (on) => (on ? "visible" : "none");
+  ["tl-lines", "tl-glow", "tl-dots"].forEach((l) => map.getLayer(l) && map.setLayoutProperty(l, "visibility", vis(tlV)));
+  document.body.classList.toggle("tl-on", tlV); // (the service alerts button steps aside for the time-lapse clock)
+  if (tlV) startTimelapse(); else stopTimelapse();
   ["freq-casing", "freq-lines", "freq-low"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(freq)));
   ["route-glow", "route-casing", "route-lines", "route-arrows"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(routesOn)));
   ["stops", "stop-selected", "timepoint-labels"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(routesOn && !reachV))); // the frequency and travel time maps are about areas and streets, not stops
@@ -2287,6 +2336,170 @@ function applyView() {
   applyFreq();
   applyFilters();
 }
+
+// ---------- Time-lapse ("A day of GMT service", Maps tab on computers) ----------
+// Every trip in the published timetable for a regular weekday, Saturday or Sunday, played back as moving dots from the
+// first trip to the last. Positions come from the timetable (each bus moves along its route's shape between its stop
+// times), so it shows the planned service, never where buses actually were.
+const tl = { kind: "weekday", playing: false, t: 5 * 3600, speed: 600, raf: 0, last: 0, data: {}, geo: null, start: 0, end: 0, busy: false };
+const TL_KINDS = { weekday: { label: "Weekday", dows: [0, 1, 2, 3, 4] }, saturday: { label: "Saturday", dows: [5] }, sunday: { label: "Sunday", dows: [6] } };
+const TL_SPEEDS = [["Slow", 180], ["Normal", 600], ["Fast", 1800]]; // timetable seconds per real second
+const tlClock = (secs) => { const m = Math.floor(secs / 60) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+// Flat x/y in meters (close enough across GMT's area), for measuring along route shapes.
+const tlXY = ([lon, lat]) => [lon * 111320 * Math.cos(44.47 * Math.PI / 180), lat * 110540];
+const tlShapes = new Map(); // shape_id -> { pts, xy, cum }
+function tlShape(id) {
+  if (tlShapes.has(id)) return tlShapes.get(id);
+  const f = linesData.features.find((x) => x.properties.shape_id === id); if (!f) return null;
+  const pts = f.geometry.type === "MultiLineString" ? f.geometry.coordinates.flat() : f.geometry.coordinates, xy = pts.map(tlXY), cum = [0];
+  for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+  const sh = { pts, xy, cum }; tlShapes.set(id, sh); return sh;
+}
+// How far along the shape each stop is (searching forward, so loops that pass a stop twice stay in order).
+function tlStopDists(sh, stopIds) {
+  let seg = 0; const out = [];
+  for (const id of stopIds) {
+    const st = stopsById[id]; if (!st) { out.push(out.length ? out[out.length - 1] : 0); continue; }
+    const [px, py] = tlXY(st.coords); let best = Infinity, bestD = out.length ? out[out.length - 1] : 0, bestSeg = seg;
+    for (let i = seg; i < sh.xy.length - 1; i++) {
+      const [ax, ay] = sh.xy[i], [bx, by] = sh.xy[i + 1], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+      const u = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0, d = Math.hypot(ax + u * dx - px, ay + u * dy - py);
+      if (d < best) { best = d; bestSeg = i; bestD = sh.cum[i] + u * Math.sqrt(L2); }
+      if (best < 30 && d > 200) break; // found it close by; don't jump ahead to a later pass
+    }
+    seg = bestSeg; out.push(bestD);
+  }
+  return out;
+}
+function tlPointAt(sh, d) {
+  const c = sh.cum; let lo = 0, hi = c.length - 1;
+  if (d <= 0) return sh.pts[0]; if (d >= c[hi]) return sh.pts[hi];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c[mid] <= d) lo = mid; else hi = mid; }
+  const u = (d - c[lo]) / ((c[hi] - c[lo]) || 1), a = sh.pts[lo], b = sh.pts[hi];
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+}
+// The timetable for one kind of day: the date in the next three weeks with the most trips (so a holiday isn't used).
+async function tlLoad(kind) {
+  if (tl.data[kind]) return tl.data[kind];
+  const cal = await GMTLive.data("calendar.json"), today = GMTLive.localClock().ymd;
+  const scheds = await Promise.all(Object.keys(routes).map(async (rid) => [rid, await GMTLive.data(`sched/${encodeURIComponent(rid)}.json`).catch(() => [])]));
+  let best = null;
+  for (let i = 0; i < 21; i++) {
+    const { ymd, dow } = GMTLive.shiftYmd(today, i); if (!TL_KINDS[kind].dows.includes(dow)) continue;
+    const on = GMTLive.servicesOn(cal, ymd, dow), n = scheds.reduce((a, [, list]) => a + list.filter((x) => on.has(x.s)).length, 0);
+    if (!best || n > best.n) best = { ymd, dow, on, n };
+  }
+  const trips = [], patterns = new Map();
+  for (const [rid, list] of scheds) for (const x of list) {
+    if (!best?.on.has(x.s) || !x.p || !x.st?.length) continue;
+    const sh = tlShape(x.p); if (!sh) continue;
+    const key = x.p + "|" + x.st.map((v) => v[0]).join(",");
+    if (!patterns.has(key)) patterns.set(key, tlStopDists(sh, x.st.map((v) => v[0])));
+    trips.push({ rid, color: routes[rid].color, sh, times: x.st.map((v) => v[1]), dists: patterns.get(key) });
+  }
+  trips.sort((a, b) => a.times[0] - b.times[0]);
+  const start = trips.length ? Math.floor(trips[0].times[0] / 600) * 600 - 600 : 5 * 3600, end = trips.length ? Math.max(...trips.map((x) => x.times[x.times.length - 1])) + 600 : 24 * 3600;
+  const bins = []; // buses on the road every 10 minutes, for the little chart
+  for (let t = start; t <= end; t += 600) bins.push(trips.filter((x) => x.times[0] <= t && t <= x.times[x.times.length - 1]).length);
+  const d = new Date(Date.UTC(+best.ymd.slice(0, 4), +best.ymd.slice(4, 6) - 1, +best.ymd.slice(6, 8), 12));
+  return (tl.data[kind] = { trips, start, end, bins, date: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) });
+}
+function tlFrame(t) {
+  const D = tl.data[tl.kind]; if (!D) return 0;
+  const feats = [];
+  for (const x of D.trips) {
+    const n = x.times.length; if (x.times[0] > t) break; if (t > x.times[n - 1]) continue;
+    let i = 0; while (i < n - 2 && x.times[i + 1] <= t) i++;
+    const span = x.times[i + 1] - x.times[i], u = span > 0 ? Math.min(1, Math.max(0, (t - x.times[i]) / span)) : 1;
+    feats.push({ type: "Feature", properties: { color: x.color, route_id: x.rid }, geometry: { type: "Point", coordinates: tlPointAt(x.sh, x.dists[i] + (x.dists[i + 1] - x.dists[i]) * u) } });
+  }
+  tl.geo = { type: "FeatureCollection", features: feats };
+  map.getSource("tl")?.setData(tl.geo);
+  return feats.length;
+}
+function tlRender() {
+  const D = tl.data[tl.kind]; if (!D) return;
+  const n = tlFrame(tl.t), clk = tlClock(tl.t);
+  const badge = document.getElementById("tl-clock");
+  if (badge) badge.innerHTML = `<strong>${clk}</strong><span>${TL_KINDS[tl.kind].label} · ${n} bus${n === 1 ? "" : "es"} on the road</span>`;
+  const el = (id) => document.getElementById(id);
+  if (el("tl-time")) el("tl-time").textContent = clk;
+  if (el("tl-count")) el("tl-count").textContent = `${n} bus${n === 1 ? "" : "es"} on the road`;
+  if (el("tl-range") && document.activeElement !== el("tl-range")) { el("tl-range").value = Math.round(tl.t / 60); el("tl-range").setAttribute("aria-valuetext", clk); }
+  const head = el("tl-head"); if (head) head.style.left = `${((tl.t - D.start) / (D.end - D.start)) * 100}%`;
+}
+function tlTick(now) {
+  if (view !== "timelapse") return;
+  const D = tl.data[tl.kind];
+  if (tl.playing && D) {
+    tl.t += Math.min(0.1, (now - tl.last) / 1000) * tl.speed;
+    if (tl.t >= D.end) { tl.t = D.end; tlPlay(false); }
+  }
+  tl.last = now; tlRender();
+  if (tl.playing) tl.raf = requestAnimationFrame(tlTick);
+}
+function tlPlay(on) {
+  tl.playing = on; cancelAnimationFrame(tl.raf);
+  const b = document.getElementById("tl-play"), D = tl.data[tl.kind];
+  if (b) { b.innerHTML = on ? "Pause" : D && tl.t >= D.end ? "Replay" : "Play"; b.setAttribute("aria-pressed", String(on)); }
+  if (on) { if (D && tl.t >= D.end) tl.t = D.start; tl.last = performance.now(); tl.raf = requestAnimationFrame(tlTick); }
+}
+async function startTimelapse() {
+  let badge = document.getElementById("tl-clock");
+  if (!badge) { badge = document.createElement("div"); badge.id = "tl-clock"; badge.setAttribute("aria-hidden", "true"); document.getElementById("map").appendChild(badge); }
+  badge.hidden = false;
+  if (tl.busy) return;
+  if (!tl.data[tl.kind]) {
+    tl.busy = true; badge.innerHTML = `<span>Loading the timetable…</span>`;
+    try { await tlLoad(tl.kind); } catch (e) { noteError?.("time-lapse", e); badge.innerHTML = `<span>The timetable couldn’t be loaded.</span>`; tl.busy = false; return; }
+    tl.busy = false;
+    if (view !== "timelapse") return;
+    tl.t = Math.max(tl.data[tl.kind].start, Math.min(tl.t, tl.data[tl.kind].end));
+    buildSystemPanel();
+  }
+  tlRender();
+  if (!startTimelapse.started) { startTimelapse.started = true; if (three.on) setThreeD(false); goHome(); if (!reduceMotion) tlPlay(true); }
+}
+function stopTimelapse() {
+  if (tl.playing) tlPlay(false);
+  startTimelapse.started = false;
+  const badge = document.getElementById("tl-clock"); if (badge) badge.hidden = true;
+}
+function timelapseHtml() {
+  const D = tl.data[tl.kind], max = D ? Math.max(1, ...D.bins) : 1;
+  return `<div class="scroll rc tl">
+    <p class="rc-intro">Every bus trip in GMT’s timetable for one day, from the first trip to the last. It shows the published schedule, not where buses actually were.</p>
+    <div class="periods" role="radiogroup" aria-label="Day">${Object.entries(TL_KINDS).map(([k, v]) =>
+      `<button type="button" role="radio" data-tl-kind="${k}" aria-checked="${tl.kind === k}">${v.label}</button>`).join("")}</div>
+    ${D ? `<div class="tl-now"><strong id="tl-time">${tlClock(tl.t)}</strong><span id="tl-count"></span></div>
+    <div class="tl-ctrls"><button type="button" id="tl-play" class="tl-play" aria-pressed="${tl.playing}">${tl.playing ? "Pause" : "Play"}</button>
+      <div class="tl-speed" role="radiogroup" aria-label="Speed">${TL_SPEEDS.map(([l, v]) => `<button type="button" role="radio" data-tl-speed="${v}" aria-checked="${tl.speed === v}">${l}</button>`).join("")}</div></div>
+    <div class="tl-chart" aria-hidden="true">${D.bins.map((n) => `<span style="height:${Math.max(2, Math.round((n / max) * 100))}%"></span>`).join("")}<i id="tl-head"></i></div>
+    <div class="rc-slider"><label for="tl-range" class="sr-only">Time of day</label>
+      <input type="range" id="tl-range" min="${Math.floor(D.start / 60)}" max="${Math.ceil(D.end / 60)}" step="1" value="${Math.round(tl.t / 60)}">
+      <div class="rc-scale"><span>${tlClock(D.start)}</span><span>${tlClock((D.start + D.end) / 2)}</span><span>${tlClock(D.end)}</span></div></div>
+    <p class="rc-note">Timetable for ${esc(D.date)}. Busiest: ${max} buses at once. Space bar plays and pauses.</p>`
+    : `<p class="none">Loading the timetable…</p>`}
+  </div>`;
+}
+function wireTimelapse() {
+  document.querySelectorAll("[data-tl-kind]").forEach((b) => (b.onclick = async () => {
+    if (tl.kind === b.dataset.tlKind) return;
+    const was = tl.playing; tlPlay(false); tl.kind = b.dataset.tlKind;
+    buildSystemPanel(); await startTimelapse(); if (was || !reduceMotion) tlPlay(true);
+  }));
+  document.querySelectorAll("[data-tl-speed]").forEach((b) => (b.onclick = () => {
+    tl.speed = +b.dataset.tlSpeed; document.querySelectorAll("[data-tl-speed]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+  }));
+  const play = document.getElementById("tl-play"); if (play) play.onclick = () => tlPlay(!tl.playing);
+  const range = document.getElementById("tl-range");
+  if (range) range.oninput = () => { tl.t = +range.value * 60; tlRender(); };
+  tlRender();
+}
+addEventListener("keydown", (e) => { // space bar: play / pause (unless typing or on a button, where space already clicks)
+  if (view !== "timelapse" || e.key !== " " || e.target.closest?.("input:not([type=range]), textarea, select, button")) return;
+  e.preventDefault(); tlPlay(!tl.playing);
+});
 
 // ---------- Travel time map ("how far can you go?") ----------
 // From a starting point, day and time: everywhere reachable within 30, 45 and 60 minutes by bus plus walking (or
@@ -2299,8 +2512,8 @@ const reachState = { from: null, dayOffset: 0, when: "now", time: "", mode: "wal
 // to Routes, and crossing that size redraws the tabs (shows or hides Maps).
 let wasPhone = isPhone();
 addEventListener("resize", () => {
-  if ((view === "frequency" || view === "reach") && isPhone()) setView("routes");
-  else if (view === "reach" && !desktopTools()) setView("routes");
+  if ((view === "frequency" || view === "reach" || view === "timelapse") && isPhone()) setView("routes");
+  else if ((view === "reach" || view === "timelapse") && !desktopTools()) setView("routes");
   else if (wasPhone !== isPhone() && !routeParam) buildSystemPanel();
   wasPhone = isPhone();
 });
@@ -2444,7 +2657,7 @@ function applyFilters() {
   const onRoute = ["in", ["get", "route_id"], ["literal", vis]];
   const atStop = vis.length ? ["any", ...vis.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : ["==", ["get", "stop_id"], "__none__"];
   ["route-casing", "route-lines", "route-arrows"].forEach((l) => map.setFilter(l, onRoute));
-  if (map.getLayer("buses")) map.setLayoutProperty("buses", "visibility", liveBusesOn ? "visible" : "none");
+  if (map.getLayer("buses")) map.setLayoutProperty("buses", "visibility", liveBusesOn && view !== "timelapse" ? "visible" : "none"); // the time-lapse shows the timetable only
   map.setFilter("route-glow", ["all", onRoute, ["in", ["get", "route_id"], ["literal", highlighted]]]);
   const stopFilter = atStop;
   map.setFilter("stops", stopFilter);
@@ -2523,7 +2736,7 @@ map.on("mousemove", (e) => {
   } else if (f.layer.id === "buses") {
     const r = routes[p.route_id];
     highlight([p.route_id]);
-    showTip(e.point, `<h3>${chip(r)} ${esc(p.headsign ? niceDest(p.headsign) : r.long_name)}</h3><p class="t-freq" style="margin:0">Bus ${esc(p.label)} ∙ live location</p>`);
+    showTip(e.point, `<h3>${chip(r)} ${esc(p.headsign ? niceDest(p.headsign) : r.long_name)}</h3><p class="t-freq" style="margin:0">${busName(p)} ∙ live location</p>`);
   } else {
     const r = routes[p.route_id];
     highlight([p.route_id]);
@@ -2632,7 +2845,7 @@ map.on("click", (e) => {
     const depLabel = leaving ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(Number(p.departure_time))) : "";
     html = `<div class="pop"><h2>${chip(r)} ${esc(p.headsign ? niceDest(p.headsign) : r.long_name)}</h2>
       ${leaving ? `<p class="sub"><strong>${boarding ? "Now boarding" : "Leaving soon"} · scheduled ${esc(depLabel)}</strong>${boarding ? " · Downtown Transit Center" : " (bus laying over; not yet boarding)"}</p>` : ""}
-      <p class="sub">Bus ${esc(p.label)} ∙ location from ${ago < 60 ? ago + " sec" : Math.round(ago / 60) + " min"} ago</p></div>`;
+      <p class="sub">${busName(p)} ∙ location from ${ago < 60 ? ago + " sec" : Math.round(ago / 60) + " min"} ago</p></div>`;
   } else if (f.layer.id === "route-lines") {
     const r = routes[p.route_id];
     highlight([r.route_id]);
@@ -2674,6 +2887,7 @@ function tick(force) {
   }
   if (routeParam) refreshRouteArrivals();
   if (openStopId) refreshPopup();
+  if (view === "routes" && !routeParam) renderSavedStops();
   if (view === "plan" && planState.result?.options?.length) checkLive(true);
   // Non-vehicle overlays should not generate uncaught promise rejections.
   Promise.resolve().then(() => refreshDetours()).catch((err) => console.warn("GMT detour refresh failed:", err));
@@ -2900,6 +3114,7 @@ function buildSystemPanel() {
       <p class="freq-note">This is a scheduled corridor average, not a guaranteed interval between buses at a particular stop. The calculation groups trips by when they pass the Downtown Transit Center (or an origin terminal), combines shared routes, and does not show direction-specific waiting or bunching. For an actual trip use stop departures or Trip planner. Local weekday service only; commuter routes, Neighborhood Specials and Shopping Specials excluded.</p>
     </div>` : `
     <div class="scroll">
+      ${savedStopsHtml()}
       <div class="legend-bar"><span id="vis-count" aria-live="polite"></span>
         <button type="button" id="show-all">Show all</button><button type="button" id="hide-all">Hide all</button></div>
       <p class="legend-hint">Tap a route to show just that route. Tap others to add them.</p>
@@ -2914,19 +3129,21 @@ function buildSystemPanel() {
       </section>`).join("")}
     </div>`;
   panel(`
-    <header>${toggleBtn("Routes")}<h1>${view === "frequency" ? "Local route weekday frequency" : view === "plan" ? "Plan a trip" : view === "reach" ? "How far can you go?" : "All routes and live buses"}</h1>
+    <header>${toggleBtn("Routes")}<h1>${view === "frequency" ? "Local route weekday frequency" : view === "plan" ? "Plan a trip" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>
       ${statusRow()}
       <div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
         <button type="button" data-view="plan" aria-pressed="${view === "plan"}">Trip planner</button>
-        ${isPhone() ? "" : `<button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach"}">Maps</button>`}
+        ${isPhone() ? "" : `<button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach" || view === "timelapse"}">Maps</button>`}
       </div>
-      ${(view === "frequency" || view === "reach") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
+      ${(view === "frequency" || view === "reach" || view === "timelapse") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
         <button type="button" data-map="frequency" aria-pressed="${view === "frequency"}">Frequency</button>
-        <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button></div>` : ""}
+        <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button>
+        <button type="button" data-map="timelapse" aria-pressed="${view === "timelapse"}">Time-lapse</button></div>` : ""}
       ${view === "routes" ? searchBox(true) : ""}</header>
-    ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : legend}`, view === "routes");
+    ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes");
   if (view === "reach") wireReach();
+  if (view === "timelapse") wireTimelapse();
   // Tabs: Routes, Trip planner, Maps. Maps opens the last map used (Frequency or Travel time; phones: Frequency only).
   document.querySelectorAll(".viewtoggle button").forEach((b) => b.onclick = () =>
     setView(b.dataset.view === "maps" ? (desktopTools() ? lastMap : "frequency") : b.dataset.view));
@@ -2941,7 +3158,7 @@ function buildSystemPanel() {
   });
   refreshBuses();
   if (view === "plan") { wirePlanner(); return; }
-  if (view === "frequency" || view === "reach") return; // no route list in these views
+  if (view === "frequency" || view === "reach" || view === "timelapse") return; // no route list in these views
 
   const syncGroups = () => byGroup.forEach((g) => {
     const cb = document.querySelector(`[data-group-cb="${g.id}"]`), on = g.ids.filter((id) => !hidden.has(id)).length;
@@ -2955,7 +3172,7 @@ function buildSystemPanel() {
     const n = Object.keys(routes).length - hidden.size, el = document.getElementById("vis-count");
     if (el) el.textContent = `Showing ${n} of ${Object.keys(routes).length} routes`;
   };
-  syncRows(); syncGroups(); syncCount();
+  syncRows(); syncGroups(); syncCount(); renderSavedStops();
   buildSystemPanel.sync = () => { syncRows(); syncGroups(); syncCount(); };
   const scroll = document.querySelector(".scroll");
   scroll.addEventListener("change", (e) => {
@@ -3001,7 +3218,7 @@ function buildSystemPanel() {
 }
 let lastMap = "frequency"; // which map the Maps tab opens: "frequency" or "reach" (Travel time)
 function setView(v) {
-  if (v === "frequency" || v === "reach") lastMap = v;
+  if (v === "frequency" || v === "reach" || v === "timelapse") lastMap = v;
   if (v === view) return;
   view = v;
   if (v === "plan" && !routeParam) autoStart();
@@ -3225,7 +3442,7 @@ function showStop(id, fly) {
   }).catch((err) => console.warn("Today's stop service could not be checked", err));
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], id]);
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}
-      <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2></div>
+      <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2>${saveStopBtn(id)}</div>
       <button type="button" class="sp-close" aria-label="Close stop details">×</button></div>
     <div class="sp-body"><div class="pop"><h3 class="sp-sub">Next departures</h3><p class="none">Loading arrivals…</p></div></div>`;
   stopPanel.hidden = false;
@@ -3246,6 +3463,49 @@ function showStop(id, fly) {
   if (three.on && !isPhone()) enterStopView(s); // 3D view: street-level stop view
   else map.easeTo({ center: s.coords, padding, zoom: fly ? Math.max(map.getZoom(), 15) : map.getZoom(), duration: reduceMotion ? 0 : 500 }); // always center the selected stop
   refreshPopup(true);
+}
+// ---------- saved stops ----------
+// Riders can save up to six stops (on this device). They sit at the top of the Routes list with their next departures.
+const SAVED_KEY = "gmt-saved-stops", SAVED_MAX = 6;
+const savedStops = () => { try { return (JSON.parse(localStorage.getItem(SAVED_KEY) || "[]") || []).filter((id) => stopsById[id]); } catch { return []; } };
+const saveStopBtn = (id) => { const on = savedStops().includes(id);
+  return `<button type="button" class="sp-save" data-save-stop="${esc(id)}" aria-pressed="${on}">${ICON.star}<span>${on ? "Saved" : "Save stop"}</span></button>`; };
+stopPanel.addEventListener("click", (e) => { // (the stop panel keeps its clicks to itself, so it listens here)
+  const b = e.target.closest?.("[data-save-stop]"); if (!b) return;
+  const id = b.dataset.saveStop; let list = savedStops();
+  if (list.includes(id)) list = list.filter((x) => x !== id);
+  else { list = [id, ...list].slice(0, SAVED_MAX); }
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {}
+  const on = list.includes(id); b.setAttribute("aria-pressed", String(on)); b.querySelector("span").textContent = on ? "Saved" : "Save stop";
+  document.getElementById("announce").textContent = on ? `${stopsById[id]?.name} saved. It's at the top of the Routes list.` : `${stopsById[id]?.name} removed from your saved stops.`;
+  const box = document.getElementById("saved-stops");
+  if (box) { box.outerHTML = savedStopsHtml(); renderSavedStops(); }
+  else if (view === "routes" && !routeParam && on) { document.querySelector("#panel .scroll")?.insertAdjacentHTML("afterbegin", savedStopsHtml()); renderSavedStops(); }
+});
+function savedStopsHtml() {
+  const list = savedStops(); if (!list.length || routeParam) return `<section id="saved-stops" hidden></section>`;
+  return `<section id="saved-stops" class="saved" aria-label="Your saved stops"><h2 class="saved-h">${ICON.star}Your stops</h2><ul>${list.map((id) =>
+    `<li><button type="button" class="saved-stop" data-open-stop="${esc(id)}"><span class="saved-name">${esc(stopsById[id].name)}</span>
+      <span class="saved-next" data-next-for="${esc(id)}">${savedNext.get(id) || `<span class="saved-none">Loading…</span>`}</span></button></li>`).join("")}</ul></section>`;
+}
+const savedNext = new Map(); // stop -> last shown departures (so a redraw never flashes "Loading…")
+let savedSeq = 0;
+async function renderSavedStops() {
+  const list = savedStops(); if (!list.length || !document.getElementById("saved-stops")) return;
+  document.querySelectorAll("[data-open-stop]").forEach((b) => (b.onclick = () => showStop(b.dataset.openStop, true)));
+  const seq = ++savedSeq;
+  await Promise.all(list.map(async (id) => {
+    let html;
+    try {
+      const a = ((await GMTLive.arrivals({ stop: id, count: 6 })).arrivals[id] || []).filter((x) => !x.past && x.time > Date.now() / 1000 - 30)
+        .filter((x) => !(detourInfo.closedStops[id] || []).includes(x.route_id)).slice(0, 3);
+      html = a.length ? a.map((x) => `<span class="saved-dep">${routes[x.route_id] ? chip(routes[x.route_id]) : ""}<span class="${x.live ? "live" : ""}">${when(x.time)}</span></span>`).join("")
+        : `<span class="saved-none">No more buses today</span>`;
+    } catch { html = savedNext.get(id) || `<span class="saved-none">Times unavailable right now</span>`; }
+    if (seq !== savedSeq) return;
+    savedNext.set(id, html);
+    const el = document.querySelector(`[data-next-for="${CSS.escape(id)}"]`); if (el) el.innerHTML = html;
+  }));
 }
 // A detour's temporary stop: its name, the detoured route, and next times (live from Swiftly when it predicts
 // this stop, otherwise estimated from the detour's timing).
@@ -3958,6 +4218,11 @@ addEventListener("popstate", async (e) => {
 // Opening the Trip planner: if this browser already lets the map use your location, the start is filled in as
 // "My location" (as in Google Maps), so riders only need to say where they're going. It never asks on its own.
 let autoStarting = false; // while true, the map hint waits (so it doesn't flash "choose your start" first)
+// The rider is typing (or has typed) their own start in the From box.
+function typingStart() {
+  const el = document.getElementById("pl-from");
+  return !!el && (document.activeElement === el || (!!el.value.trim() && el.value !== planState.from?.label));
+}
 async function autoStart() {
   if (planState.from || !navigator.geolocation) return;
   autoStarting = true; updatePlanHint();
@@ -3965,7 +4230,7 @@ async function autoStart() {
   let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
   if (st !== "granted") return done();
   navigator.geolocation.getCurrentPosition((p) => {
-    if (!planState.from && view === "plan") { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); if (planState.to) planTrip(); }
+    if (!planState.from && view === "plan" && !typingStart()) { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); if (planState.to) planTrip(); }
     done();
   }, done, { timeout: 10000, maximumAge: 60000 });
 }
@@ -3987,13 +4252,21 @@ async function goDirections(place) {
   if (planState.from && planState.from.label !== "My location") { planTrip(); return; } // a start was already chosen
   // Start from where the rider is. (The browser asks once for permission; if it's refused or unavailable, the From
   // box is ready to type in, with "Use my location" beside it.)
-  const typeStart = () => { planState.from = null; buildSystemPanel(); if (!isPhone()) document.getElementById("pl-from")?.focus(); };
+  // Whatever the rider types meanwhile wins: the answer about their location never clears or replaces it.
+  const box = () => document.getElementById("pl-from");
+  const typeStart = () => {
+    if (typingStart()) return; // already typing a start: leave it alone
+    planState.from = null; if (box()) { box().placeholder = "Choose starting point"; box().value = ""; }
+    if (!isPhone()) box()?.focus();
+  };
   let state = "prompt";
   try { state = (await navigator.permissions?.query({ name: "geolocation" }))?.state || "prompt"; } catch {}
   if (!navigator.geolocation || state === "denied") return typeStart();
-  const box = document.getElementById("pl-from"); if (box) box.value = "Finding your location…";
-  navigator.geolocation.getCurrentPosition((p) => { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); planTrip(); },
-    typeStart, { timeout: 10000, maximumAge: 60000 });
+  if (box() && !box().value) box().placeholder = "Finding your location…";
+  navigator.geolocation.getCurrentPosition((p) => {
+    if (typingStart() || (planState.from && planState.from.label !== "My location") || view !== "plan") { if (box()) box().placeholder = "Choose starting point"; return; }
+    planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); planTrip();
+  }, typeStart, { timeout: 10000, maximumAge: 60000 });
 }
 // A link from a route page: ?view=plan&to=lon,lat&toLabel=...
 {
@@ -5554,6 +5827,8 @@ const ICON = {
   pinch: svg('<path d="M9 11V6.5a1.5 1.5 0 0 1 3 0V11M12 10V5a1.5 1.5 0 0 1 3 0v6M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4 15.5a1.5 1.5 0 0 1 2.3-1.9L9 16"/>'),
   mouse: svg('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  star: svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'),
+  bolt: svg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
   share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
   mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>'),
   mountain: svg('<path d="M2.5 19.5l6-10 3.5 5.5 2.5-3.5 7 8z"/>'),
