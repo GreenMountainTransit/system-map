@@ -194,11 +194,13 @@
   .pl-pager button:hover { background: var(--hover); }
   .pl-pager svg { width: 15px; height: 15px; } .pl-pager [data-page=earlier] svg { transform: rotate(90deg); } .pl-pager [data-page=later] svg { transform: rotate(-90deg); }
   .pl-pager-at { font-size: .76rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
-  .pl-opts { transition: transform .18s ease, opacity .18s ease; }
-  .pl-opts.pg-out-later { transform: translateX(-40%); opacity: 0; } .pl-opts.pg-out-earlier { transform: translateX(40%); opacity: 0; }
-  .pl-opts.pg-in-later { animation: pgInLater .26s ease-out; } .pl-opts.pg-in-earlier { animation: pgInEarlier .26s ease-out; }
-  @keyframes pgInLater { from { transform: translateX(40%); opacity: 0; } to { transform: none; opacity: 1; } }
-  @keyframes pgInEarlier { from { transform: translateX(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+  /* Paging is a deck of cards: the list flies off to the side with a slight tilt, and the next one rises from underneath. */
+  .pl-opts { transform-origin: 50% 120%; transition: transform .26s cubic-bezier(.3,.6,.3,1), opacity .26s ease; }
+  .pl-opts.pg-out-later { transform: translateX(-115%) rotate(-7deg); opacity: 0; } .pl-opts.pg-out-earlier { transform: translateX(115%) rotate(7deg); opacity: 0; }
+  .pl-opts.pg-held { transition: none; }
+  .pl-opts.pg-in { animation: pgDeckIn .32s cubic-bezier(.2,.7,.3,1); }
+  @keyframes pgDeckIn { from { transform: translateY(14px) scale(.93); opacity: .25; } 70% { opacity: 1; } to { transform: none; opacity: 1; } }
+  .pl-pagenote { margin: 0 0 8px; padding: 7px 10px; border-radius: 4px; background: #eef5f0; color: var(--live); font-size: .8rem; font-weight: 700; }
   .pl-opts.pg-bump-later { animation: pgBumpL .35s ease; } .pl-opts.pg-bump-earlier { animation: pgBumpE .35s ease; }
   @keyframes pgBumpL { 30% { transform: translateX(-14px); } 60% { transform: translateX(5px); } }
   @keyframes pgBumpE { 30% { transform: translateX(14px); } 60% { transform: translateX(-5px); } }
@@ -4273,41 +4275,74 @@ function hhmmOf(t, off, up) {
   const x = (t - GMTPlanner.dayAt(off).midnight) / 60, m = Math.max(0, Math.min(24 * 60 - 1, up ? Math.ceil(x) : Math.floor(x)));
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 }
-// Earlier / Later trips, like turning a page: later starts the search just after the first trip shown leaves; earlier
-// looks for the trips that leave before it (trips that have already left today aren't offered).
+// Earlier / Later trips, like flipping through a deck of cards: later starts the search a minute after the first trip
+// shown leaves; earlier finds the trip that leaves just before it. Past the last trip of a day, later moves on to the
+// next day with buses (and earlier, from a later day's first trip, goes back to the day before).
 let pageBusy = false;
+const wait = (ms) => new Promise((res) => setTimeout(res, ms));
+const dayWord = (o) => (o === 0 ? "today" : o === 1 ? "tomorrow" : weekdayOf(o));
 async function pageTrips(dir) {
   const r = planState.result, off = planState.dayOffset || 0;
   const busOpts = (r?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride"));
-  if (pageBusy || !busOpts.length || !planState.from || !planState.to) return;
+  if (pageBusy || !busOpts.length || !planState.from || !planState.to) return false;
+  pageBusy = true; planState.paging = dir; // any redraw meanwhile keeps the list off to the side
+  const ul = document.querySelector("#pl-results .pl-opts");
+  ul?.classList.remove("pg-bump-earlier", "pg-bump-later"); ul?.classList.add(`pg-out-${dir}`); // the top card flies off
+  const shown = wait(240);
   const firstRide = (o) => o.legs.find((l) => l.kind === "ride").dep; // when its first bus leaves
-  const first = Math.min(...busOpts.map(firstRide)), now = Date.now() / 1000;
-  let at;
-  if (dir === "later") at = Math.min(...busOpts.map((o) => tripTimes(o).start)) + 60; // a minute too late for the first trip shown
-  else {
-    pageBusy = true;
-    try { // the trips that get there just before the first one shown, then the earliest of those that leaves on an earlier bus
-      const prefs = loadPrefs(), arrives = busOpts.map((o) => o.arrive).filter(isFinite);
-      const prev = await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, arriveBy: Math.min(...arrives) - 60, prefs, dayOffset: off,
-        elev: prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null });
-      const earlier = (prev?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride") && firstRide(o) < first).map((o) => tripTimes(o).start - 60);
-      at = earlier.length ? Math.max(...earlier) : null; // the nearest earlier departure, so no trip is skipped
-    } catch { at = null; }
-    pageBusy = false;
-    if (at != null && !off && at < now - 60) at = first > now + 120 ? now : null; // trips that have already left can't be caught
-    if (at == null) { bumpPager("earlier", off ? "No earlier trips that day" : "These are the next trips"); return; }
+  const first = Math.min(...busOpts.map(firstRide)), firstStart = Math.min(...busOpts.map((o) => tripTimes(o).start)), now = Date.now() / 1000;
+  const prefs = loadPrefs(), plan = async (q) => {
+    try { return await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, prefs, elev: prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null, ...q }); }
+    catch { return null; }
+  };
+  const hasBus = (x) => (x?.options || []).some((o) => o.legs.some((l) => l.kind === "ride"));
+  let day = off, at = null, note = null;
+  if (dir === "later") {
+    at = firstStart + 60; // a minute too late for the first trip shown
+    const next = await plan({ depart: at, dayOffset: off });
+    if (!hasBus(next)) { // that was the last one: on to the next day with buses, from its first trip
+      if (next?.next) { day = next.next.dayOffset; at = next.next.depart - 60; note = `No more trips ${off ? "on " + weekdayOf(off) : "today"}. Showing ${dayWord(day)}’s trips.`; }
+      else at = null;
+    }
+  } else {
+    const arrives = busOpts.map((o) => o.arrive).filter(isFinite);
+    const prev = await plan({ arriveBy: Math.min(...arrives) - 60, dayOffset: off });
+    const earlier = (prev?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride") && firstRide(o) < first && tripTimes(o).start < firstStart - 30).map((o) => tripTimes(o).start - 60);
+    at = earlier.length ? Math.max(...earlier) : null; // the nearest earlier departure, so no trip is skipped
+    if (at == null && off > 0) { // the first trip of a later day: back to the day before, from its last trips
+      day = off - 1;
+      let starts = [];
+      for (const h of [24.5, 22, 19.5, 17]) { // the planner looks a few hours back from an arrival time, so step back until buses turn up
+        const last = await plan({ arriveBy: GMTPlanner.dayAt(day).midnight + h * 3600, dayOffset: day });
+        starts = (last?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride")).map((o) => tripTimes(o).start - 60);
+        if (starts.length) break;
+      }
+      at = starts.length ? Math.max(...starts) : null;
+      if (at != null) note = `Showing ${dayWord(day)}’s last trips.`;
+    }
+    if (at != null && day === 0 && at < now - 60) at = (day !== off || first > now + 120) ? now : null; // trips that have left can't be caught
+    if (at != null && day === 0 && day !== off && at === now) note = null;
   }
-  planState.when = "at"; planState.time = hhmmOf(at, off, dir === "later");
+  await shown;
+  if (at == null) {
+    pageBusy = false; planState.paging = null;
+    bumpPager(dir, dir === "later" ? "No later trips found" : off ? "No earlier trips" : "These are the next trips");
+    return false;
+  }
+  planState.dayOffset = day; planState.when = day || at > now + 60 ? "at" : "now"; planState.time = hhmmOf(at, day, dir === "later");
   planState.selected = 0; planState.expanded = false; planState.alt = null;
+  planState.paging = dir; planState.pageNote = note; swipeHint.done = true;
   const sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
-  buildSystemPanel(); const sc2 = document.querySelector("#panel .scroll"); if (sc2) sc2.scrollTop = y;
-  planState.paging = dir; swipeHint.done = true;
-  await planTrip(); navCommit?.();
+  buildSystemPanel(); const sc2 = document.querySelector("#panel .scroll"); if (sc2) sc2.scrollTop = y; // the list stays off to the side meanwhile
+  planState.pageInAt = performance.now(); // the next card rises from underneath (see planResultsHtml)
+  try { await planTrip(); } finally { pageBusy = false; planState.paging = null; }
+  navCommit?.();
+  return true;
 }
 // Nothing more that way: a small shake and a short note where the times are.
 function bumpPager(dir, note) {
   const ul = document.querySelector("#pl-results .pl-opts"), at = document.querySelector(".pl-pager-at");
-  ul?.classList.remove("pg-bump-earlier", "pg-bump-later"); void ul?.offsetWidth; ul?.classList.add(`pg-bump-${dir}`);
+  ul?.classList.remove("pg-out-earlier", "pg-out-later", "pg-bump-earlier", "pg-bump-later"); void ul?.offsetWidth; ul?.classList.add(`pg-bump-${dir}`);
   if (at) { const was = at.textContent; at.textContent = note; setTimeout(() => { if (at.isConnected) at.textContent = was; }, 2200); }
 }
 // Phones: swipe the list of trips sideways -- left for later trips, right for earlier ones. The list follows the finger.
@@ -4322,12 +4357,14 @@ function wireTripSwipe() {
     if (s.side == null) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; s.side = Math.abs(dx) > Math.abs(dy) * 1.3; }
     if (!s.side) { s = null; return; } // an up-down scroll: leave it alone
     e.preventDefault(); s.dx = dx;
-    ul.style.transition = "none"; ul.style.transform = `translateX(${dx * 0.6}px)`; ul.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 500));
+    ul.style.transition = "none"; ul.style.transform = `translateX(${dx}px) rotate(${dx / 45}deg)`; ul.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 900));
   }, { passive: false });
   const end = () => {
     if (!s) return; const dx = s.dx, side = s.side; s = null;
+    const go = side && Math.abs(dx) >= 60 && !pageBusy;
+    if (go) ul.classList.add(dx < 0 ? "pg-out-later" : "pg-out-earlier"); // carries on from where the finger let go
     ul.style.transition = ""; ul.style.transform = ""; ul.style.opacity = "";
-    if (!side || Math.abs(dx) < 60) return;
+    if (!go) return;
     const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; // the swipe isn't a tap on a card
     ul.addEventListener("click", block, true); setTimeout(() => ul.removeEventListener("click", block, true), 400);
     pageTrips(dx < 0 ? "later" : "earlier");
@@ -4348,7 +4385,8 @@ async function planTrip(force) {
   const out = () => document.getElementById("pl-results");
   drawPlan();
   if (!planState.from || !planState.to) { if (force && out()) out().innerHTML = `<p class="none">Choose where you’re starting and where you’re going.</p>`; return; }
-  const paging = planState.paging; planState.paging = null;
+  const paging = planState.paging; // a page turn: the list stays off to the side until the new trips are in
+  if (!paging) planState.pageNote = null;
   if (paging) out()?.querySelector(".pl-opts")?.classList.add(`pg-out-${paging}`);
   else if (out()) out().innerHTML = `<p class="none">Finding trips…</p>`;
   try {
@@ -4368,7 +4406,7 @@ async function planTrip(force) {
     if (document.activeElement?.matches?.("#panel input")) document.activeElement.blur();
     snapSheet(document.getElementById("panel"), "half");
   }
-  if (paging) planState.pageIn = paging;
+  planState.paging = null;
   if (out()) { out().innerHTML = planResultsHtml(); wirePlanResults(); }
   if (!paging && isPhone() && sheetState !== "collapsed" && out()?.querySelector(".pl-pager")) setTimeout(() => showInTray(".pl-sort"), 350); // phones: the trips, not the form (once the tray settles)
   if (!paging) queueMicrotask(swipeHint);
@@ -4521,19 +4559,25 @@ function planResultsHtml() {
   // when the rider is biking) gets there sooner than every bus trip, it's marked "Faster than the bus".
   const byArrival = (x, y) => (r.arriveBy ? y.depart - x.depart : x.arrive - y.arrive);
   const byPref = { fastest: byArrival, walk: (x, y) => x.walk - y.walk || byArrival(x, y) }[sort] || byArrival;
-  // Fastest: every option by arrival time, so the quickest (bus, walk or bike) is first. Other preferences: bus trips first.
   const travel = (e) => e.arrive - e.depart;
-  // Fastest: by travel time -- except the Bike comparison card (shown when "Bike to and from the bus" is off), which
-  // always goes after the bus trips.
-  if (sort === "fastest") entries.sort((x, y) => (!!x.extra - !!y.extra) || travel(x) - travel(y) || byArrival(x, y) || (x.bus === y.bus ? 0 : x.bus ? -1 : 1));
+  // Fastest: bus trips in the order they leave (like a timetable, so Earlier / Later read naturally), with the
+  // quickest one marked "Fastest". Walking or biking the whole way goes first only when it gets there before any bus.
+  // Arrive by: by arrival. Least walking: by walking, then arrival.
+  const busFirst = entries.filter((e) => e.bus), bestArr = busFirst.length ? busFirst.reduce((a, b) => (byArrival(a, b) <= 0 ? a : b)) : null;
+  const beatsBus = (e) => !e.bus && !e.extra && (!bestArr || byArrival(e, bestArr) < 0);
+  if (sort === "fastest" && !r.arriveBy) entries.sort((x, y) => (beatsBus(y) - beatsBus(x)) || (x.bus !== y.bus ? (x.bus ? -1 : 1) : (!!x.extra - !!y.extra))
+    || (x.bus ? x.depart - y.depart || x.arrive - y.arrive : byArrival(x, y)));
+  else if (sort === "fastest") entries.sort((x, y) => (!!x.extra - !!y.extra) || travel(x) - travel(y) || byArrival(x, y) || (x.bus === y.bus ? 0 : x.bus ? -1 : 1));
   else entries.sort((x, y) => (x.bus !== y.bus ? (x.bus ? -1 : 1) : (!!x.extra - !!y.extra) || (x.bus ? byPref(x, y) : byArrival(x, y))));
-  const busEntries = entries.filter((e) => e.bus), bestBus = busEntries.length ? busEntries.reduce((a, b) => (byArrival(a, b) <= 0 ? a : b)) : null;
+  const busEntries = entries.filter((e) => e.bus), bestBus = bestArr;
+  const quickest = busEntries.length ? busEntries.reduce((a, b) => (travel(b) < travel(a) || (travel(b) === travel(a) && byArrival(b, a) < 0) ? b : a)) : null;
   const badge = { fastest: "Fastest", walk: "Least walking" }[sort] || "Fastest";
   // One recommended BUS itinerary per selected optimization. Other bus
   // candidates remain in the planner's result only for internal comparisons.
   const visibleEntries = entries; // every bus trip (up to four), then walking and biking
   const cards = visibleEntries.map((e, i) => {
-    const tag = sort === "fastest" ? (e === entries[0] ? "Fastest" : "")
+    const tag = sort === "fastest" && !r.arriveBy ? (e === quickest ? "Fastest" : beatsBus(e) ? "Faster than the bus" : "")
+      : sort === "fastest" ? (e === entries[0] ? "Fastest" : "")
       : e.bus ? (e === busEntries[0] ? badge : "") : !e.extra && (!bestBus || byArrival(e, bestBus) < 0) ? "Faster than the bus" : "";
     let leave = "";
     if (e.bus && !planState.dayOffset && isFinite(e.depart)) { // bus trips only: biking or walking, you can leave any time
@@ -4550,11 +4594,16 @@ function planResultsHtml() {
   const firstDep = busEntries.length ? Math.min(...busEntries.map((e) => e.depart)) : null;
   const pager = busEntries.length && !r.arriveBy ? `<div class="pl-pager">
       <button type="button" data-page="earlier" aria-label="Earlier trips">${ICON.chevron}<span>Earlier</span></button>
-      <span class="pl-pager-at">From ${clock(firstDep)}</span>
+      <span class="pl-pager-at">${planState.dayOffset ? esc(weekdayOf(planState.dayOffset).slice(0, 3)) + " " : "From "}${clock(firstDep)}</span>
       <button type="button" data-page="later" aria-label="Later trips"><span>Later</span>${ICON.chevron}</button></div>` : "";
-  const pageIn = planState.pageIn ? ` pg-in-${planState.pageIn}` : ""; planState.pageIn = null;
-  const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
-  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}<ul class="pl-opts${pageIn}">${cards}</ul>
+  // Mid page turn the list is drawn off to the side; just after, the new list rises into place. A redraw during that
+  // (walking times arriving) picks the animation up where it was, so it never jumps.
+  const since = performance.now() - (planState.pageInAt || -1e9);
+  if (planState.paging) planState.pageInAt = performance.now();
+  const pageIn = planState.paging ? ` pg-held pg-out-${planState.paging}"` : since < 320 && !reduceMotion ? ` pg-in" style="animation-delay:-${Math.round(since)}ms"` : `"`;
+  const pageNote = planState.pageNote ? `<p class="pl-pagenote" role="status">${esc(planState.pageNote)}</p>` : ""; // right above the trips, where the eye is
+  const dayNote = planState.pageNote ? "" : planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
+  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>
     <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
