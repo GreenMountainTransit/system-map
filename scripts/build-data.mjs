@@ -627,7 +627,7 @@ const freqFeatures = [];
   }
 }
 
-// ---------- amenities (amenities.csv, made by scripts/prepare-amenities.mjs) ----------
+// ---------- amenities (amenities.csv: stop_id, shelter, seating, schedule_box, ada_pad -- yes / no / blank) ----------
 const AMENITY_COLUMNS = { shelter: "Shelter", seating: "Seating", schedule_box: "Schedule box",
   bike_rack: "Bike rack", trash_can: "Trash can", lighting: "Lighting", real_time_sign: "Arrival sign" };
 const amenities = new Map();

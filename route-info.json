@@ -1,5 +1,5 @@
 {
-  "_help": "STAFF CONTENT: Change routes descriptions and groups here (no code). Commit; GitHub Actions automatically rebuilds and publishes. Frequency overrides are manual exceptions, not the preferred source. See STAFF_EDITING_GUIDE.md.",
+  "_help": "STAFF CONTENT: Change routes descriptions and groups here (no code). Commit; GitHub Actions automatically rebuilds and publishes. Frequency overrides are manual exceptions, not the preferred source. See README.md.",
   "_how_to_edit_route_descriptions": [
     "Each route's description (shown in the route list and on the route's page) is under \"routes\" below, by route number.",
     "To change one: edit only the text between the quotes after the route number. Keep the quotes and the comma at the end of the line.",

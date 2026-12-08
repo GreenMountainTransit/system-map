@@ -58,11 +58,8 @@
   .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .switch { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
   .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .switch .track { position: relative; width: 32px; height: 18px; border-radius: 4px; background: #c3ccc6; transition: background .15s; }
-  .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .15s; }
-  .switch input:checked + .track { background: var(--gmt); }
-  .switch input:checked + .track::after { transform: translateX(14px); }
-  .switch input:focus-visible + .track { outline: 2px solid var(--focus); outline-offset: 2px; }
+  
+  
   .back { display: inline-flex; align-items: center; gap: 4px; font-size: .82rem; color: var(--gmt); font-weight: 600; text-decoration: none; margin-bottom: 8px; }
   .search { margin-top: 10px; position: relative; }
   .search input { width: 100%; box-sizing: border-box; font: inherit; font-size: .88rem; padding: 8px 10px 8px 32px;
@@ -115,16 +112,12 @@
   .pl-inwrap { position: relative; flex: 1; min-width: 0; display: flex; } .pl-inwrap input { flex: 1; min-width: 0; padding-right: 30px !important; }
   .pl-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: #e7ebe9; color: var(--ink);
     font-size: 1rem; line-height: 1; cursor: pointer; padding: 0; } .pl-x:hover { background: #d7ddda; } .pl-x[hidden] { display: none; }
-  .pl-time[aria-invalid=true] { border-color: #c2410c; }
-  .pl-time-msg { flex-basis: 100%; margin: 0; font-size: .74rem; color: #9a3412; }
-  .pl-time-msg[hidden] { display: none; }
+  
   @media (max-width: 640px) {
     #wrap #panel.plan-full { max-height: none; border-radius: 0; padding-top: env(safe-area-inset-top, 0px); } /* beats the 92% cap on phone panels */
     .pl-list { max-height: 45vh; overscroll-behavior: contain; }
   }
-  .pl-fastest { border-color: var(--live) !important; }
   .t-last { margin: 4px 0 0; font-size: .74rem; font-weight: 600; color: var(--ink); }
-  .st-stay { display: block; margin: 2px 0; font-size: .74rem; font-weight: 700; color: var(--live); }
   .pl-same { font-weight: 700; color: var(--muted); }
   .svc-box { margin: 8px 0; font-size: .84rem; } .svc-box > summary { cursor: pointer; list-style: none; color: var(--ink); }
   .svc-box > summary::-webkit-details-marker { display: none; } .svc-box > summary::after { content: " ▸"; color: var(--muted); } .svc-box[open] > summary::after { content: " ▾"; }
@@ -142,14 +135,9 @@
   .pl-nomore { margin: 10px 0; padding: 10px 12px; border-radius: 4px; background: #fff7e6; border: 1px solid #f0d49a; font-size: .84rem; line-height: 1.45; color: var(--ink); }
   .pl-nomore .pl-nextday { display: block; margin-top: 8px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font: inherit; font-weight: 700; padding: 7px 12px; cursor: pointer; }
   .pl-nomore .pl-nextday:hover, .pl-nomore .pl-nextday:focus-visible { background: #054d2b; color: #fff; }
-  .st-stops { margin-top: 2px; font-size: .78rem; color: var(--muted); }
-  .st-stops summary { cursor: pointer; list-style: none; } .st-stops summary::-webkit-details-marker { display: none; }
-  .st-stops summary::before { content: "▸ "; } .st-stops[open] summary::before { content: "▾ "; }
-  .st-stops summary:hover { color: var(--ink); text-decoration: underline; }
-  .st-stops ol { list-style: none; margin: 6px 0 2px; padding: 0 0 0 4px; border-left: 3px solid var(--rc, var(--gmt)); }
-  .pl-steps .st-stops li { display: grid; grid-template-columns: 66px 1fr; gap: 6px; padding: 2px 0 2px 8px; color: var(--ink); line-height: 1.35; } /* not the step icon column */
-  .st-stops li.on, .st-stops li.off { font-weight: 700; } .st-stops em { font-style: normal; color: var(--muted); font-weight: 400; }
-  .st-stops .st-time { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
+   
+  
+    
   .st-transfer { display: block; margin-bottom: 3px; font-size: .74rem; font-weight: 700; color: var(--live); } .st-transfer.tight { color: #b45309; }
   .st-livestat { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; font-size: .72rem; font-weight: 600; color: var(--muted); }
   .st-livestat.live { color: var(--live); } .st-livestat .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
@@ -160,7 +148,6 @@
   .report p { margin: 0 0 4px; } .report-link { display: inline-flex; align-items: center; gap: 5px; color: var(--gmt); font-weight: 700; }
   .report-link svg { width: 14px; height: 14px; } .report-addr { display: block; margin-top: 2px; color: var(--muted); }
   .pl-climb { display: flex; gap: 6px; align-items: flex-start; margin: 0 12px 8px; font-size: .78rem; color: var(--live); font-weight: 600; } .pl-climb svg { width: 16px; height: 16px; flex: none; }
-  .pl-sortnote { margin: 10px 0 0; font-size: .76rem; font-weight: 600; color: var(--ink); }
   .pl-fast-tag { font-size: .74rem; font-weight: 700; color: var(--live); }
   .pl-alt-ico { display: inline-flex; vertical-align: -3px; margin-right: 5px; color: var(--gmt); } .pl-alt-ico svg { width: 16px; height: 16px; }
   .pl-nextday { font-size: .74rem; font-weight: 600; color: #9a3412; }
@@ -176,7 +163,6 @@
   .pl-cal-grid button.on { background: var(--gmt); color: #fff; } .pl-cal-grid span.off { color: #b6bdb8; }
   .pl-cal-note { margin: 6px 0 0; font-size: .72rem; color: var(--muted); }
   .pl-daynote { margin: 10px 0 0; font-size: .76rem; color: var(--muted); }
-  .pl-go { margin-left: auto; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font-weight: 600; font-size: .88rem; padding: 8px 16px; cursor: pointer; }
   .pl-prefs { margin-top: 10px; display: grid; gap: 8px; }
   .pl-sort { display: flex; border: 1px solid #c9d3cc; border-radius: 4px; overflow: hidden; }
   /* Wording wraps onto two lines inside each button when the panel is narrow (e.g. a small embed), never overflowing. */
@@ -190,14 +176,9 @@
   .pl-accnote svg { width: 14px; height: 14px; flex: none; }
   .pl-cost { margin: 0 12px 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: #f7f9f8; font-size: .82rem; }
   .pl-cost p { margin: 0; } .pl-cost strong { color: var(--live); }
-  .pl-mappick { display: inline-flex; align-items: center; gap: 6px; text-align: left; margin: 2px 0 8px; border: 0; background: none; padding: 4px 0; font: inherit; font-size: .8rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
-  .pl-mappick svg { width: 15px; height: 15px; } .pl-mappick:hover { text-decoration: underline; }
-  .pl-results-sort { margin-top: 10px; }
   #pl-results .pl-sort { margin-top: 10px; }
-  .pl-two-weeks { margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: .8rem; }
-  .pl-two-weeks p { margin: 0; } .pl-two-weeks strong { color: var(--live); }
-  .pl-tw-sub { margin-top: 2px !important; font-size: .72rem; color: var(--muted); } .pl-tw-sub strong { color: var(--ink); }
-  .pl-frequent { margin-top: 5px !important; padding-top: 5px; border-top: 1px dashed var(--line); } .pl-frequent a { color: var(--gmt); font-weight: 600; }
+   
+   
   .pl-cost-sub { margin-top: 3px !important; font-size: .76rem; color: var(--muted); } .pl-cost-sub strong { color: var(--ink); } .pl-cost-sub b { color: var(--live); }
   .pl-why-box p + p { margin-top: 6px; }
   .pl-why { margin-left: 6px; width: 18px; height: 18px; border-radius: 50%; border: 1px solid #9aa7a0; background: #fff; color: var(--muted); font: 700 .7rem/1 inherit; cursor: pointer; vertical-align: 1px; padding: 0; }
@@ -218,7 +199,6 @@
   .pl-first { font-size: .82rem; color: var(--ink); } .pl-first.live strong { color: var(--live); }
   .pl-first .dot { display: inline-block; width: 7px; height: 7px; margin: 0 5px 1px 0; border-radius: 50%; background: var(--live); }
   .pl-first .pl-sched { color: var(--muted); }
-  .pl-live { margin: 0; } .pl-live:empty { display: none; }
   .pl-steps { list-style: none; margin: 0; padding: 8px 12px 12px; font-size: .82rem; }
   /* Trip steps as a timeline (like Google Maps): time | line with dots | what to do */
   .pl-steps li.tl { display: grid; grid-template-columns: 62px 18px 1fr; gap: 0 8px; align-items: stretch; line-height: 1.35; }
@@ -262,7 +242,6 @@
   /* Narrow side panels (small laptops): a tighter time column leaves room for stop names */
   @media (min-width: 641px) and (max-width: 1100px) { .pl-steps li.tl { grid-template-columns: 52px 16px 1fr; gap: 0 6px; } .pl-steps { padding-left: 8px; padding-right: 10px; } }
   .pl-steps li { display: grid; grid-template-columns: 38px 1fr; gap: 8px; align-items: start; line-height: 1.4; }
-  .st-ico { display: grid; place-items: center; color: var(--muted); } .st-ico svg { width: 18px; height: 18px; }
   .st-sub { display: block; color: var(--muted); font-size: .76rem; }
   .viewtoggle { display: flex; margin: 10px -16px 0; padding: 0 16px; border-bottom: 1px solid var(--line); }
   .mapswitch { display: flex; gap: 0; margin: 10px 0 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
@@ -448,7 +427,6 @@
   .closed-tag { color: #c2410c; font-weight: 700; }
   #debug-box { position: absolute; left: 8px; bottom: 8px; z-index: 30; margin: 0; max-width: calc(100% - 16px); white-space: pre-wrap; font: 11px/1.4 ui-monospace, Menlo, monospace;
     background: rgba(0,0,0,.78); color: #b9f6ca; padding: 8px 10px; border-radius: 4px; pointer-events: none; }
-  .near-actions { padding: 10px 16px 0; }
   .sp-walkfrom { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; font-size: .76rem; color: var(--muted); } .sp-walkfrom svg { width: 14px; height: 14px; }
   .stop-dir { margin: 0 0 10px; }
   .dir-btn { display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--gmt); border-radius: 999px; background: #fff; color: var(--gmt);
@@ -456,7 +434,6 @@
   .dir-btn svg { width: 16px; height: 16px; flex: none; }
   .dir-btn:hover { background: var(--gmt); color: #fff; } .dir-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .near-route { border-top: 1px solid var(--line); padding: 8px 0 4px; } .near-route:first-child { border-top: 0; padding-top: 0; }
-  .near-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: .86rem; }
   .near-opt { display: grid; gap: 1px; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 7px 8px; cursor: pointer; font: inherit; }
   .near-opt:hover { background: var(--hover); }
   .near-dir { font-weight: 700; font-size: .84rem; } .near-stop { font-size: .76rem; color: var(--muted); }
@@ -472,7 +449,6 @@
   .rc-from { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0; }
   .rc-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 5px 9px; font: inherit; font-size: .8rem; cursor: pointer; color: var(--ink); }
   .rc-btn svg { width: 14px; height: 14px; }
-  .rc-time { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; } .rc-time select { font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); }
   .rc-when { display: flex; gap: 8px; margin: 8px 0; } .rc-when select { font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); max-width: 100%; }
   .rc-mode { display: flex; margin: 10px 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .rc-mode button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; background: #fff; padding: 8px; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
@@ -559,8 +535,7 @@
   .rd-stats div { background: var(--chip-bg); border-radius: 4px; padding: 8px 10px; }
   .rd-stats strong { display: block; font-size: 1.25rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
   .rd-stats span { display: block; font-size: .72rem; color: var(--muted); margin-top: 2px; line-height: 1.3; }
-  .rd-latest { margin: 4px 0 6px; font-size: .78rem; color: var(--muted); }
-  .rd-latest strong { color: var(--ink); } .rd-latest .up { color: var(--live); } .rd-latest .down { color: var(--warn); }
+    
   .rd-graph { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
   .rd-head { display: grid; gap: 1px; }
   .rd-big { font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -581,14 +556,12 @@
   .rd-rows dd { margin: 0; font-size: .95rem; font-weight: 800; white-space: nowrap; text-align: right; } .rd-rows dd small { font-size: .76rem; font-weight: 700; }
   .rd-rows p { grid-column: 1 / -1; margin: 1px 0 0; font-size: .72rem; color: var(--muted); line-height: 1.35; } /* wraps: never cut off */
   .rd-trends .up { color: #0a8a3e; } .rd-trends .down { color: #c2410c; }
-  .rd-yoy { margin: 8px 0 0; font-size: .76rem; color: var(--muted); }
-  .rd-note { margin: 6px 0 0; font-size: .7rem; color: var(--faint); line-height: 1.4; }
+  
   .rd-ranges { display: flex; gap: 4px; margin-top: 6px; border-top: 1px solid var(--line); padding-top: 6px; }
   .rd-ranges button { flex: 1; border: 0; background: none; padding: 6px 0; font-size: .78rem; font-weight: 700; color: var(--muted); cursor: pointer; border-radius: 3px; }
   .rd-ranges button[aria-pressed=true] { color: var(--tc); background: color-mix(in srgb, var(--tc) 12%, transparent); }
   .rd-axis { display: flex; justify-content: space-between; font-size: .68rem; color: var(--faint); margin: 2px 0 8px; }
-  .rd-h { margin: 6px 0 4px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-  .rd-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: .74rem; }
+  
   .src a { color: var(--gmt); font-weight: 600; }
   .sp-sub { margin: 0 0 6px; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   /* The map stops at the stop panel, so its controls and logo stay visible without shifting. */
@@ -668,7 +641,6 @@
 // ---------- Configure ----------
 const MAPBOX_TOKEN = "__MAPBOX_TOKEN__";        // filled in when the site is published (GitHub secret MAPBOX_TOKEN). Used for the basemap and the trip planner's address search.
 const RELAY_URL = "__RELAY_URL__";               // the GMT relay (Cloudflare Worker), filled in at publish time (GitHub secret RELAY_URL)
-const SWIFTLY_KEY = "__SWIFTLY_KEY__";          // filled in automatically when the site is published (GitHub secret SWIFTLY_KEY)
 const REFRESH_MS = 15000;                       // how often live buses and arrival times update
 const HOME_BOUNDS = [[-73.28, 44.365], [-72.97, 44.585]]; // opening view: Burlington area out to Shelburne, Essex and Williston
 // The first is the default. Mapbox Standard: a soft, detailed map with 3D buildings (the closest to Trillium's system map
@@ -690,9 +662,8 @@ const routeLink = (r) => `?route=${encodeURIComponent(r.short_name)}&back=1`;
 const PREVIEW = new URLSearchParams(location.search).has("preview");
 const DIR = PREVIEW ? "preview/data/" : "data/";
 const relayReady = !PREVIEW && !RELAY_URL.startsWith("__");
-const liveReady = !PREVIEW && (relayReady || !SWIFTLY_KEY.startsWith("__"));
-// With the relay, the page never sees the Swiftly key; without it, the page calls Swiftly directly.
-GMTLive.configure({ key: PREVIEW || relayReady || SWIFTLY_KEY.startsWith("__") ? "" : SWIFTLY_KEY, dataDir: DIR, relay: relayReady ? RELAY_URL : "" });
+const liveReady = relayReady; // live buses and predictions come through the relay (it keeps the Swiftly key private)
+GMTLive.configure({ dataDir: DIR, relay: relayReady ? RELAY_URL : "" });
 
 let routes = {}, groups = [], routeStops = {}, stopsById = {}, linesData, stopsData;
 let hidden = new Set(), highlighted = [], liveCounts = {}, lastBuses = { type: "FeatureCollection", features: [] };
@@ -1935,7 +1906,7 @@ Promise.all([dataReady, mapLoaded]).then(() => setTimeout(async () => {
   history.replaceState(appState(), "", location.href); appNav.ready = true; // from here on, each new view is a Back step
 }, 300));
 // Embedded (e.g. on ridegmt.com): tell the page the map is working. The embed code there switches to a backup map
-// (Swiftly's) if this signal doesn't arrive in time -- see MAINTENANCE.md "Backup map". It carries no data.
+// (Swiftly's) if this signal doesn't arrive in time -- see README.md. It carries no data.
 Promise.all([dataReady, mapLoaded]).then(() => { if (window.parent !== window) window.parent.postMessage({ type: "gmt-map-ready" }, "*"); }).catch(() => {});
 
 
@@ -2281,14 +2252,6 @@ addEventListener("resize", () => {
   wasPhone = isPhone();
 });
 let reachGeo = null;
-// Hour, minute (every minute) and AM/PM for the Travel time map.
-function reachTimeSelects(hhmm) {
-  const [H, M] = (hhmm || "08:00").split(":").map(Number), h12 = H % 12 || 12;
-  const opt = (v, t, on) => `<option value="${v}" ${on ? "selected" : ""}>${t}</option>`;
-  return `<label class="sr-only" for="rc-hh">Hour</label><select id="rc-hh">${Array.from({ length: 12 }, (_, i) => opt(i + 1, i + 1, i + 1 === h12)).join("")}</select>
-    <span aria-hidden="true">:</span><label class="sr-only" for="rc-mm">Minute</label><select id="rc-mm">${Array.from({ length: 60 }, (_, i) => opt(i, String(i).padStart(2, "0"), i === M)).join("")}</select>
-    <label class="sr-only" for="rc-ap">AM or PM</label><select id="rc-ap">${opt("AM", "AM", H < 12)}${opt("PM", "PM", H >= 12)}</select>`;
-}
 // The departure time as a slider: every minute of the day. Keyboard (with the slider selected): Left/Right 1 minute,
 // Shift+Left/Right 15 minutes, Home/End the start and end of the day. Today also offers "Leave now".
 const minToHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -2303,11 +2266,6 @@ function reachSliderHtml() {
     <div class="rc-scale" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>
     <p class="rc-keys">${isPhone() ? "Drag to change the time." : "Arrow keys: 1 min. Shift + arrows: 15 min."}</p>
   </div>`;
-}
-function readReachTime() {
-  const h = +document.getElementById("rc-hh")?.value, m = +document.getElementById("rc-mm")?.value, ap = document.getElementById("rc-ap")?.value;
-  if (!h) return reachState.time; const H = (h % 12) + (ap === "PM" ? 12 : 0);
-  return `${String(H).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 // The current time, rounded to the minute, as "HH:MM" in Vermont.
 const nowHHMM = () => new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
@@ -2581,12 +2539,9 @@ map.on("click", (e) => {
     // Show the pin right away (before any trip is found), and zoom in a little toward it -- not far.
     map.getSource("plan")?.setData(planGeo());
     if (first) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, 15), duration: reduceMotion ? 0 : 500 });
-    if (planPick && first) planPickBar(`Now ${tapOrClick().toLowerCase()} where you’re going`);
     updatePlanHint();
-    const finishing = planPick && !first;
-    if (finishing) endPlanPick();
     buildSystemPanel();
-    planTrip().then?.(() => { if (finishing && isPhone()) { snapSheet(document.getElementById("panel"), "half"); drawPlan(true); showInTray("#pl-results"); } }); // trips up halfway, no swiping
+    planTrip(); // (with both points set, planTrip lowers the phone tray to halfway and zooms to the trip)
     return;
   }
   const b = isPhone() ? 12 : 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
@@ -2863,7 +2818,8 @@ async function refreshBuses() {
 // Trip planner: a hint on the map while the start or finish is still missing (map clicks set them, in that order).
 function updatePlanHint() {
   let el = document.getElementById("plan-hint");
-  const show = view === "plan" && !routeParam && !planPick && !autoStarting && !planState.result && !(planState.from && planState.to);
+  const show = view === "plan" && !routeParam && !autoStarting && !planState.result && !(planState.from && planState.to);
+  document.getElementById("map").classList.toggle("picking", show); // crosshair cursor while the map is choosing points
   if (!show) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement("div"); el.id = "plan-hint"; el.setAttribute("role", "status"); document.getElementById("map").appendChild(el); }
   const verb = tapOrClick();
@@ -3741,7 +3697,7 @@ function renderDebug() {
   let el = document.getElementById("debug-box");
   if (!el) { el = document.createElement("pre"); el.id = "debug-box"; document.getElementById("wrap").appendChild(el); }
   el.textContent = [
-    `relay: ${relayReady ? "on" : "off (direct to Swiftly)"}${debugInfo.relayErr ? " ∙ error: " + debugInfo.relayErr : ""}`,
+    `relay: ${relayReady ? "on" : "off"}${debugInfo.relayErr ? " ∙ error: " + debugInfo.relayErr : ""}`,
     `buses on map: ${lastBuses.features.length}`,
     `today (Vermont): ${ymdToday()}`,
     `detours from Swiftly: ${debugInfo.detoursIn} ∙ running today: ${debugInfo.detoursToday} ∙ shapes drawn: ${debugInfo.drawn}`,
@@ -4067,10 +4023,9 @@ function wirePlanner() {
 
   const savePrefs = (pr) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pr)); } catch {} };
 
-  document.getElementById("pl-mappick")?.addEventListener("click", () => startPlanPick());
   document.getElementById("pl-reset")?.addEventListener("click", () => { // start over: no start, no destination, no trips
     planState.from = null; planState.to = null; planState.result = null; planState.alt = null; planState.expanded = false; planTrip.lastPair = null;
-    endPlanPick(); map.getSource("plan")?.setData(planGeo()); applyFilters(); buildSystemPanel();
+    map.getSource("plan")?.setData(planGeo()); applyFilters(); buildSystemPanel();
     if (isPhone()) snapSheet(document.getElementById("panel"), "half");
     document.getElementById("announce").textContent = "Trip cleared.";
   });
@@ -4197,24 +4152,6 @@ function readTimeSelects(el) {
   if (!h) return null; const H = (h % 12) + (ap === "PM" ? 12 : 0);
   return `${String(H).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
-// "Choose your start and finish on the map": show the map (phones lower the tray), guide with a bar, and bring the
-// tray back up halfway with the trips once both points are set. Map clicks in the planner always set From, then To.
-let planPick = false;
-function planPickBar(text) {
-  let bar = document.getElementById("spot-bar");
-  if (!bar) { bar = document.createElement("div"); bar.id = "spot-bar"; document.getElementById("map").appendChild(bar); }
-  if (!text) { bar.hidden = true; return; }
-  bar.innerHTML = `<span>${text}</span><button type="button" id="spot-cancel">Done</button>`; bar.hidden = false;
-  document.getElementById("spot-cancel").onclick = () => endPlanPick();
-}
-function startPlanPick() {
-  planPick = true; planState.from = null; planState.to = null; planState.result = null; planState.alt = null;
-  map.getSource("plan")?.setData(planGeo());
-  if (isPhone()) setSheet(false);
-  planPickBar(`${tapOrClick()} where you’re starting`);
-  document.getElementById("map").classList.add("picking"); // crosshair cursor
-}
-function endPlanPick() { planPick = false; planPickBar(null); document.getElementById("map").classList.remove("picking"); }
 // Day choices: Today, Tomorrow, then the next five days by name and date.
 // The weekday name of a day in the day selector: 0 = today... ("Monday"), with the date for days after tomorrow.
 function weekdayOf(o, withDate) {
@@ -4270,18 +4207,6 @@ function planDays() {
     return d.toLocaleDateString("en-US", innerWidth <= 1100 ? { weekday: "short", timeZone: "UTC" } : { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   });
 }
-// Typed times: "8:30", "830", "8:30am", "8 pm", "5pm", "17:45", "noon", "midnight" -> "HH:MM" (24-hour), or null.
-function parseTime(raw) {
-  let t = raw.toLowerCase().replace(/\s+/g, "").replace(/\./g, "");
-  if (t === "noon") return "12:00"; if (t === "midnight") return "00:00";
-  const m = t.match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/); if (!m) return null;
-  let h = +m[1], min = m[2] ? +m[2] : 0; const ap = m[3];
-  if (min > 59 || h > 23 || (ap && (h < 1 || h > 12))) return null;
-  if (ap) { if (ap.startsWith("p") && h < 12) h += 12; if (ap.startsWith("a") && h === 12) h = 0; }
-  else if (!m[2] && h <= 12 && m[1].length <= 2 && raw.indexOf(":") < 0 && h < 7) h += 12; // bare "5" means 5 PM (buses rarely run at 5 AM's "5")
-  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
-}
-const timeLabel = (hhmm) => { if (!hhmm) return ""; const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 function planDepart() {
   const off = planState.dayOffset || 0;
   if ((planState.when === "now" && !off) || !planState.time) return off ? GMTPlanner.dayAt(off).midnight + 8 * 3600 : Math.floor(Date.now() / 1000);
@@ -4770,17 +4695,6 @@ async function fetchAlternatives() {
   const out = {}; altInfo.set(key, out);
   await Promise.all(["walk", "bike"].map(async (k) => { const r = await streetRoute(k, planState.from.c, planState.to.c); if (r) out[k] = r; }));
   if (altKey() === key) { const el = document.getElementById("pl-results"); if (el && planState.result) { el.innerHTML = planResultsHtml(); wirePlanResults(); drawPlan(false); } }
-}
-// Walking (and, with the bike option on, cycling) beats every bus trip when it gets you there sooner, counting
-// the wait for the bus: then it's listed first, marked Fastest.
-function altFastest(k) {
-  const a = planState.from && planState.to ? altInfo.get(altKey()) : null, info = a?.[k], r = planState.result;
-  if (!info || !r) return false;
-  if (k === "bike" && !loadPrefs().bike) return false;
-  if (!r.options.length) return true;
-  const start = planDepart();
-  const busBest = r.arriveBy ? Math.min(...r.options.map((o) => o.arrive - o.depart)) : Math.min(...r.options.map((o) => o.arrive - Math.min(start, o.depart)));
-  return info.secs < busBest;
 }
 // ---------- climbing on bike routes (Mapbox elevation tiles) ----------
 // Elevation comes from Mapbox's Terrain-RGB tiles (zoom 14, about 10 m per pixel), decoded in the browser.

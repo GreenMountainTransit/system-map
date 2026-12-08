@@ -1,15 +1,13 @@
-// Live data for the GMT system map, fetched straight from Swiftly in the browser.
+// Live data for the GMT system map, from Swiftly through GMT's relay (the Cloudflare Worker in src/worker.js).
 //   GMTLive.vehicles()            -> GeoJSON of live buses
 //   GMTLive.arrivals({ stop })    -> { stopId: [next 3 arrivals, all routes] }
 //   GMTLive.arrivals({ route })   -> { stopId: { directionId: [next 3 arrivals] } }
 //   GMTLive.arrivals({ stop, all: true }) -> { stopId: [every departure today, past ones marked] }
 //   Add only: [routeId] to limit a stop's departures to certain routes (used on single-route pages).
-// Arrivals combine the published schedule (data/ folder) with Swiftly's live predictions for the stop
-// (its JSON predictions API, which browsers are allowed to call; the GTFS-realtime feed is not).
-// Live predictions replace scheduled times trip by trip; everything else stays scheduled.
+// Arrivals combine the published schedule (data/ folder) with the relay's live trip updates: live predictions
+// replace scheduled times trip by trip; everything else stays scheduled. Without the relay: scheduled times only.
 (function () {
   const AGENCY = "green-mountain";
-  const API = `https://api.goswift.ly/real-time/${AGENCY}`;
   const TZ = "America/New_York";
   const COUNT = 3;
   const FEED_MAX_AGE = 10000;          // reuse a fetched feed for 10 s (shared by the bus layer, stop list and popups)
@@ -17,7 +15,7 @@
   const LEAVING_SOON_SECONDS = 300; // five minutes before scheduled departure
   const LEAVING_SOON_GRACE = 45; // avoid showing an overdue layover indefinitely   // hide buses whose GPS hasn't reported in 3 min
 
-  let KEY = "", DATA = "data/", RELAY = ""; // RELAY: the GMT relay (Cloudflare Worker); when set, the Swiftly key isn't used in the page
+  let DATA = "data/", RELAY = ""; // RELAY: the GMT relay's address (Cloudflare Worker)
   const memo = new Map();
   const feedState = new Map();
   function status(path) {
@@ -34,30 +32,6 @@
       return r.json();
     }).catch((e) => { memo.delete(file); throw e; }));
     return memo.get(file);
-  }
-
-  // ---------- Swiftly requests ----------
-  // Every open map shares the key's rate limit, so: reuse a fetched feed for FEED_MAX_AGE, and if Swiftly
-  // says "too many requests" (429), pause all live requests and back off (1 min, doubling up to 10 min).
-  // While paused the map shows scheduled times, then picks live data back up on its own.
-  const feeds = new Map(); // url -> { at, promise }
-  let pausedUntil = 0, backoff = 60000;
-  function swiftly(path, as) {
-    if (Date.now() < pausedUntil) return Promise.reject(new Error("Swiftly rate limit: paused"));
-    const hit = feeds.get(path);
-    if (hit && Date.now() - hit.at < FEED_MAX_AGE) return hit.promise;
-    const promise = fetch(API + path, { headers: { Authorization: KEY } }).then((r) => {
-      if (r.status === 429) {
-        pausedUntil = Date.now() + backoff; backoff = Math.min(backoff * 2, 600000);
-        throw new Error("Swiftly rate limit");
-      }
-      if (!r.ok) throw new Error(`Swiftly ${r.status}`);
-      backoff = 60000;
-      return as === "json" ? r.json() : r.arrayBuffer();
-    });
-    promise.catch(() => feeds.delete(path));
-    feeds.set(path, { at: Date.now(), promise });
-    return promise;
   }
 
   // Relay requests: the relay already shares one Swiftly request among all visitors; this just avoids
@@ -146,7 +120,8 @@
   }
 
   async function vehicles() {
-    const body = RELAY ? await relay("/v1/vehicles") : await swiftly("/vehicles", "json");
+    if (!RELAY) throw new Error("No relay configured");
+    const body = await relay("/v1/vehicles");
     const now = Date.now() / 1000;
     const source = body?.data?.vehicles || [];
     const withValidGps = source.filter(v => {
@@ -262,21 +237,6 @@
     return out;
   }
 
-  // Swiftly predictions JSON -> [{ route, short, headsign, dir, trip, time }]. Read defensively, since
-  // fields vary a little between API versions.
-  function parsePredictions(body) {
-    const now = Date.now() / 1000, out = [];
-    const groups = body?.data?.predictionsData || body?.data?.predictions || [];
-    for (const g of groups) for (const dest of g.destinations || [g]) for (const p of dest.predictions || []) {
-      let t = p.time ?? p.predictionTime ?? (p.sec != null ? now + p.sec : p.min != null ? now + p.min * 60 : null);
-      if (t == null) continue;
-      if (t > 1e12) t /= 1000; // milliseconds
-      out.push({ route: String(g.routeId ?? dest.routeId ?? ""), short: g.routeShortName || "", headsign: dest.headsign || g.headsign || "",
-        dir: String(dest.directionId ?? ""), trip: p.tripId ? String(p.tripId) : null, time: Math.round(t) });
-    }
-    return out;
-  }
-
   // ---------- schedule + realtime arrivals ----------
   // The start of a GTFS service day: schedule times count from NOON MINUS 12 HOURS local time, which is midnight on
   // most days but 1:00 AM on the day clocks fall back and 11:00 PM the evening before clocks spring forward. Counting
@@ -357,13 +317,11 @@
   async function arrivals({ stop, route, all, only, count = COUNT }) { // count: how many upcoming departures per stop
     const [meta, cal, stops] = await Promise.all([data("routes.json"), data("calendar.json"), data("stops.geojson")]);
     // Live predictions (one stop at a time) are optional: if Swiftly can't be reached, scheduled times still show.
-    let live = false, preds = [], tus = new Map();
+    let live = false, tus = new Map();
     if (RELAY) {
       // Never label stale relay predictions as live.
       try { tus = await relayTripUpdates(); live = status("/v1/trip-updates").state === "fresh";
         if (!live) tus = new Map(); } catch {}
-    } else if (KEY && stop) {
-      try { preds = parsePredictions(await swiftly(`/predictions?stop=${encodeURIComponent(stop)}`, "json")); live = true; } catch {}
     }
 
     let routeIds;
@@ -404,21 +362,6 @@
         }
       }
     }
-    // Swap in Swiftly's predicted times, matched by trip. Predictions for trips not in today's schedule
-    // (added or changed service) are kept too, as long as they're for a route we're showing.
-    if (stop && preds.length) {
-      const list = result[stop] || [];
-      for (const pr of preds) {
-        // The same trip ID runs every day: use the scheduled instance closest to the predicted time.
-        const a = pr.trip && list.filter((x) => x.trip === pr.trip && !x.live && Math.abs(x.time - pr.time) < 3 * 3600)
-          .sort((x, y) => Math.abs(x.time - pr.time) - Math.abs(y.time - pr.time))[0];
-        if (a) { a.time = pr.time; a.live = true; a.past = pr.time < clock.now - 30; continue; }
-        if (!routeIds.includes(pr.route)) continue;
-        list.push({ route_id: pr.route, short_name: routeById[pr.route]?.short_name || pr.short, color: routeById[pr.route]?.color,
-          headsign: pr.headsign, direction: pr.dir, time: pr.time, live: true, past: false, trip: pr.trip });
-      }
-      result[stop] = list;
-    }
     const next = (list) => list.filter((a) => all || a.time >= clock.now - 30).sort((a, b) => a.time - b.time).slice(0, count);
     for (const sid in result) {
       if (all) { result[sid].sort((a, b) => a.time - b.time); continue; }
@@ -449,7 +392,7 @@
 
   globalThis.GMTLive = {
     tempStopTimes,
-    configure({ key, dataDir, relay: r }) { KEY = key; if (dataDir) DATA = dataDir; RELAY = (r || "").replace(/\/$/, ""); },
+    configure({ dataDir, relay: r }) { if (dataDir) DATA = dataDir; RELAY = (r || "").replace(/\/$/, ""); },
     detours, alerts,
     vehicles, arrivals, decodeTripUpdates, liveStatus,
     // shared with the trip planner (planner.js): live predictions for EVERY trip and stop, via the relay

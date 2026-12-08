@@ -103,8 +103,13 @@ export default {
       });
 
     } catch (e) {
+      // Record why (and where) Swiftly couldn't be reached, so Observability -> Logs shows the reason, e.g.
+      // "trip-updates failed at GRU: Swiftly trip-updates returned 403".
+      const where = request.cf?.colo || "unknown";
+      console.error(`[relay] ${name} failed at ${where}: ${e.message || e}`);
       return json({
-        error: String(e.message || e)
+        error: String(e.message || e),
+        colo: where
       }, 502, cors);
     }
   }
@@ -187,14 +192,18 @@ async function refresh(name, feed, env, ctx, cache, key) {
   const base = env.SWIFTLY_BASE ||
     "https://api.goswift.ly/real-time";
 
-  const res = await fetch(
-    `${base}/${agency}${feed.path}`,
-    {
-      headers: {
-        Authorization: env.SWIFTLY_KEY
-      }
-    }
-  );
+  const url = `${base}/${agency}${feed.path}`;
+  const opts = { headers: { Authorization: env.SWIFTLY_KEY } };
+  let res;
+  try {
+    res = await fetch(url, opts);
+    if (res.status >= 500) throw new Error(`Swiftly ${name} returned ${res.status}`);
+  } catch (first) {
+    // One retry for a network blip or a Swiftly server error (not for 401/403/404/429, which won't change).
+    await new Promise((r) => setTimeout(r, 500));
+    try { res = await fetch(url, opts); }
+    catch (e) { throw new Error(`Couldn't reach Swiftly for ${name}: ${e.message || e} (first try: ${first.message || first})`); }
+  }
 
   if (!res.ok) {
     throw new Error(
