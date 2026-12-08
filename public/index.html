@@ -109,6 +109,8 @@
   .pl-timesel select { padding-left: 5px; padding-right: 2px; }
   @media (max-width: 640px), (min-width: 641px) and (max-width: 1100px) { .pl-when { gap: 4px; } .pl-when select { padding-left: 6px; padding-right: 2px; } }
   .pl-timesel[hidden] { display: none; }
+  /* Computers (including the embed on ridegmt.com): Leave at / Arrive by puts the time on its own line, so nothing is cut off. */
+  @media (min-width: 641px) { .pl-when { flex-wrap: wrap; } .pl-when .pl-timesel { flex: 1 0 100%; } .pl-timesel select { flex: 0 1 auto; } }
   .pl-inwrap { position: relative; flex: 1; min-width: 0; display: flex; } .pl-inwrap input { flex: 1; min-width: 0; padding-right: 30px !important; }
   .pl-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: #e7ebe9; color: var(--ink);
     font-size: 1rem; line-height: 1; cursor: pointer; padding: 0; } .pl-x:hover { background: #d7ddda; } .pl-x[hidden] { display: none; }
@@ -166,8 +168,8 @@
   .pl-prefs { margin-top: 10px; display: grid; gap: 8px; }
   .pl-sort { display: flex; border: 1px solid #c9d3cc; border-radius: 4px; overflow: hidden; }
   /* Wording wraps onto two lines inside each button when the panel is narrow (e.g. a small embed), never overflowing. */
-  .pl-sort button { flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid #c9d3cc; background: #fff; padding: 6px 4px; font: inherit; font-size: .78rem; font-weight: 600;
-    color: var(--muted); cursor: pointer; white-space: normal; line-height: 1.2; overflow-wrap: normal; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 34px; }
+  .pl-sort button { flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid #c9d3cc; background: #fff; padding: 4px; font: inherit; font-size: .74rem; font-weight: 600;
+    color: var(--muted); cursor: pointer; white-space: normal; line-height: 1.2; overflow-wrap: normal; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 28px; }
   .pl-sort button:first-child { border-left: 0; }
   .pl-sort button[aria-checked=true] { background: var(--gmt); color: #fff; }
   .pl-acc { display: flex; align-items: center; gap: 7px; font-size: .82rem; cursor: pointer; }
@@ -177,6 +179,10 @@
   .pl-cost { margin: 0 12px 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: #f7f9f8; font-size: .82rem; }
   .pl-cost p { margin: 0; } .pl-cost strong { color: var(--live); }
   #pl-results .pl-sort { margin-top: 10px; }
+  .pl-share { display: flex; justify-content: flex-end; margin-top: 6px; }
+  .pl-share button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 4px 11px;
+    font: inherit; font-size: .76rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
+  .pl-share button:hover { background: var(--hover); } .pl-share svg { width: 14px; height: 14px; }
    
    
   .pl-cost-sub { margin-top: 3px !important; font-size: .76rem; color: var(--muted); } .pl-cost-sub strong { color: var(--ink); } .pl-cost-sub b { color: var(--live); }
@@ -358,6 +364,7 @@
   .pl-reset { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
   .pl-reset button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .76rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .pl-reset button:hover { color: var(--ink); text-decoration: underline; } .pl-reset svg { width: 13px; height: 13px; }
+  @media (max-width: 640px) { .pl-reset { margin: 6px 0 10px; } .pl-reset button { padding: 6px 4px; font-size: .8rem; } } /* clear of the swap button, easy to tap */
   @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .74rem; border-radius: 10px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
   /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
      pushes the tray past the screen's edges. 16px boxes on touch screens prevent that. */
@@ -576,7 +583,7 @@
     body.tray-up #alert-banner, body.stop-up #alert-banner { display: none; } /* hidden while a tray covers the top */
     #alert-banner .ab-btn .ab-text, #alert-banner .ab-btn svg:last-child { display: none; } /* phones: just the warning symbol */
     #alert-banner .ab-btn { padding: 7px 9px; }
-    #alert-banner .ab-list { box-sizing: border-box; width: calc(100vw - 20px); max-width: 420px; max-height: 55vh; }
+    #alert-banner .ab-list { position: fixed; left: 10px; right: 10px; top: calc(52px + env(safe-area-inset-top, 0px)); box-sizing: border-box; width: auto; max-height: 60vh; } /* full screen width, under the button */
     #panel, #stop-panel { transition: height .22s ease; touch-action: none; }
     #panel.dragging, #stop-panel.dragging { transition: none; }
     #panel .scroll, .sp-body { touch-action: pan-y; }
@@ -601,13 +608,16 @@
       box-shadow: 0 -1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); padding-bottom: env(safe-area-inset-bottom, 0px); }
     #panel.collapsed > :not(header) { display: none; }
     #panel.collapsed .viewtoggle, #panel.collapsed .route-about, #panel.collapsed .svc, #panel.collapsed .back { display: none; }
-    #panel header { padding-top: 6px; }
+    #panel header { padding-top: 2px; }
+    #panel:not(.collapsed) header:has(.viewtoggle) { padding-bottom: 0; border-bottom: 0; } /* the tabs' own line is enough */
+    #panel .viewtoggle { margin-top: 6px; }
+    #panel .planner { padding-top: 10px; }
     #panel h1 { font-size: 1rem; padding-right: 70px; }
     .mapboxgl-ctrl-bottom-right { bottom: var(--sheet-collapsed, 140px); }
-    #toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 26px; margin: 0 0 4px; padding: 0;
+    #toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 20px; margin: 0 0 2px; padding: 0;
       background: none; border: 0; cursor: pointer; color: var(--gmt); font-size: .76rem; font-weight: 600; position: relative; }
     #toggle .grip { width: 40px; height: 5px; border-radius: 3px; background: #c9d3cc; }
-    #toggle .t-label { position: absolute; right: 0; top: 30px; background: var(--chip-bg); border-radius: 3px; padding: 4px 10px; }
+    #toggle .t-label { position: absolute; right: 0; top: 22px; background: var(--chip-bg); border-radius: 3px; padding: 4px 10px; }
     #toggle .t-label { font-size: 0; } /* the label reads Collapse or Expand, by state */
     #panel:not(.collapsed) #toggle .t-label::after { content: "Collapse ▾"; font-size: .78rem; } #panel.collapsed #toggle .t-label::after { content: "Expand ▴"; font-size: .78rem; }
     .route-row { padding: 9px 10px 9px 16px; } .route-go { width: 40px; height: 40px; }
@@ -694,9 +704,13 @@ let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 const money2 = (x) => `$${Number(x) % 1 ? Number(x).toFixed(2) : Number(x)}`;
 // Stops GMT's GTFS marks as timed transfer points (transfers.txt type 1), for "Timed transfer" wording in trip steps.
 let timedStops = new Set();
-// Trip preferences, remembered on this device: sort = fastest | walk | transfers; accessible = wheelchair-accessible stops.
+// Trip preferences, remembered on this device: sort = fastest | walk; accessible = wheelchair-accessible stops.
 const PREFS_KEY = "gmt-plan-prefs";
-const loadPrefs = () => { try { return { sort: "fastest", accessible: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { return { sort: "fastest", accessible: false }; } };
+const loadPrefs = () => {
+  let p; try { p = { sort: "fastest", accessible: false, ...JSON.parse(localStorage.getItem(PREFS_KEY) || "{}") }; } catch { p = { sort: "fastest", accessible: false }; }
+  if (p.sort !== "walk") p.sort = "fastest"; // an older saved choice (Fewest transfers) falls back to Fastest
+  return p;
+};
 const planState = { dayOffset: 0 /* 0 = today, 1 = tomorrow ... */, from: null, to: null, when: "now", time: "", result: null, selected: 0, live: {} }; // trip planner
 let ridershipData = null, riderOpen = false, riderRange = "12M"; // ridership section starts collapsed for each stop
 let picking = false; // false: the legend shows its defaults; true: the rider has picked specific routes
@@ -853,6 +867,14 @@ function saveViewState() {
     fp: freqPeriod, ft: [...freqTiers],
     pl: planState.from || planState.to ? { f: place(planState.from), t: place(planState.to), w: planState.when, tm: planState.time, d: planState.dayOffset || 0, s: planState.selected || 0, e: planState.expanded ? 1 : 0, a: planState.alt || null } : null };
   return btoa(unescape(encodeURIComponent(JSON.stringify(st))));
+}
+// A link to this trip for someone else: the planner with the same start, destination, day and time. A "My location"
+// start goes along as the sender's spot, renamed so it doesn't read as the other person's own location.
+function shareTripUrl() {
+  const st = JSON.parse(decodeURIComponent(escape(atob(saveViewState()))));
+  st.v = "plan"; st.o = null; st.n = null; st.h = [];
+  if (st.pl?.f?.l === "My location") st.pl.f.l = "Shared starting point";
+  return `${location.origin}${location.pathname}?full=1&s=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(st)))))}`;
 }
 // Wait for a camera move to finish (or the map to finish loading), but never long: live buses keep the map busy,
 // so "idle" alone can take a long time.
@@ -2818,7 +2840,9 @@ async function refreshBuses() {
 // Trip planner: a hint on the map while the start or finish is still missing (map clicks set them, in that order).
 function updatePlanHint() {
   let el = document.getElementById("plan-hint");
-  const show = view === "plan" && !routeParam && !autoStarting && !planState.result && !(planState.from && planState.to);
+  // Hidden while the rider is typing a place, or the phone tray covers the map (the hint would sit over the tray).
+  const typing = document.activeElement?.matches?.("#panel input"), covered = isPhone() && sheetState === "open";
+  const show = view === "plan" && !routeParam && !autoStarting && !planState.result && !(planState.from && planState.to) && !typing && !covered;
   document.getElementById("map").classList.toggle("picking", show); // crosshair cursor while the map is choosing points
   if (!show) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement("div"); el.id = "plan-hint"; el.setAttribute("role", "status"); document.getElementById("map").appendChild(el); }
@@ -4040,7 +4064,7 @@ function wirePlanner() {
 const RECENT_KEY = "gmt-recent-places", RECENT_MAX = 8;
 function loadRecents() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter((r) => r && r.label && Array.isArray(r.c)); } catch { return []; } }
 function saveRecent(place) {
-  if (!place?.c || !place.label || place.label === "My location" || place.label === "Point on map" || /^Near /.test(place.label)) return;
+  if (!place?.c || !place.label || place.label === "My location" || place.label === "Shared starting point" || place.label === "Point on map" || /^Near /.test(place.label)) return;
   const key = (r) => `${r.label}|${r.c.map((x) => x.toFixed(4))}`;
   const list = [{ c: place.c, label: place.label, sub: place.sub || "", stop: !!place.stop, poi: !!place.poi }, ...loadRecents()];
   const seen = new Set(), out = list.filter((r) => !seen.has(key(r)) && seen.add(key(r))).slice(0, RECENT_MAX);
@@ -4061,10 +4085,11 @@ function fitAboveKeyboard(input, list) {
   const top = input.getBoundingClientRect().bottom + 4;
   list.style.maxHeight = Math.max(120, bottom - top - 10) + "px";
 }
-// Done typing with no trips yet: the tray comes back down to half.
+// Typing a place hides the map hint; done typing with no trips yet: the tray comes back down to half.
+document.addEventListener("focusin", (e) => { if (e.target.matches?.("#panel input")) updatePlanHint(); });
 document.addEventListener("focusout", (e) => {
   if (!e.target.matches?.("#panel input")) return;
-  setTimeout(() => { if (isPhone() && view === "plan" && !planState.result && sheetState === "open" && !document.activeElement?.matches?.("#panel input")) snapSheet(document.getElementById("panel"), "half"); }, 200);
+  setTimeout(() => { updatePlanHint(); if (isPhone() && view === "plan" && !planState.result && sheetState === "open" && !document.activeElement?.matches?.("#panel input")) snapSheet(document.getElementById("panel"), "half"); }, 200);
 });
 function planCombobox(which) {
   const input = document.getElementById("pl-" + which), list = document.getElementById(`pl-${which}-list`);
@@ -4383,7 +4408,7 @@ function planResultsHtml() {
   // Bus trips always come first, ordered by the chosen preference; then walking and biking. If walking (or biking,
   // when the rider is biking) gets there sooner than every bus trip, it's marked "Faster than the bus".
   const byArrival = (x, y) => (r.arriveBy ? y.depart - x.depart : x.arrive - y.arrive);
-  const byPref = { fastest: byArrival, walk: (x, y) => x.walk - y.walk || byArrival(x, y), transfers: (x, y) => x.rides - y.rides || byArrival(x, y) }[sort] || byArrival;
+  const byPref = { fastest: byArrival, walk: (x, y) => x.walk - y.walk || byArrival(x, y) }[sort] || byArrival;
   // Fastest: every option by arrival time, so the quickest (bus, walk or bike) is first. Other preferences: bus trips first.
   const travel = (e) => e.arrive - e.depart;
   // Fastest: by travel time -- except the Bike comparison card (shown when "Bike to and from the bus" is off), which
@@ -4391,7 +4416,7 @@ function planResultsHtml() {
   if (sort === "fastest") entries.sort((x, y) => (!!x.extra - !!y.extra) || travel(x) - travel(y) || byArrival(x, y) || (x.bus === y.bus ? 0 : x.bus ? -1 : 1));
   else entries.sort((x, y) => (x.bus !== y.bus ? (x.bus ? -1 : 1) : (!!x.extra - !!y.extra) || (x.bus ? byPref(x, y) : byArrival(x, y))));
   const busEntries = entries.filter((e) => e.bus), bestBus = busEntries.length ? busEntries.reduce((a, b) => (byArrival(a, b) <= 0 ? a : b)) : null;
-  const badge = { fastest: "Fastest", walk: "Least walking", transfers: "Fewest transfers" }[sort] || "Fastest";
+  const badge = { fastest: "Fastest", walk: "Least walking" }[sort] || "Fastest";
   // One recommended BUS itinerary per selected optimization. Other bus
   // candidates remain in the planner's result only for internal comparisons.
   const visibleEntries = entries; // every bus trip (up to four), then walking and biking
@@ -4405,12 +4430,13 @@ function planResultsHtml() {
     }
     return e.html.replace("@@BADGE@@", leave + (tag ? `<span class="pl-fast-tag">${tag}</span>` : ""));
   }).join("");
-  // Fastest / Least walking / Fewest transfers: shown once there are trips to sort.
-  const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"], ["transfers", "Fewest transfers"]]
+  // Fastest / Least walking, then Share trip: shown once there are trips.
+  const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"]]
     .map(([k, t]) => `<button type="button" role="radio" data-sort="${k}" aria-checked="${sort === k}">${t}</button>`).join("")}</div>` : "";
   const swipeNote = "";
+  const shareRow = planState.from && planState.to && entries.length ? `<div class="pl-share"><button type="button" id="pl-share">${ICON.share}<span>Share trip</span></button></div>` : "";
   const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
-  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}<ul class="pl-opts">${cards}</ul>
+  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${shareRow}<ul class="pl-opts">${cards}</ul>
     <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
@@ -4585,6 +4611,15 @@ function wirePlanResults() {
     planState.dayOffset = +b.dataset.nextDay; planState.when = "at"; planState.time = b.dataset.nextTime;
     buildSystemPanel(); planTrip();
   }));
+  const share = document.getElementById("pl-share");
+  if (share) share.onclick = async () => { // the phone's share sheet (text, email ...), or copy the link
+    const url = shareTripUrl(), title = `Bus trip: ${planState.from?.label || "Start"} to ${planState.to?.label || "destination"}`;
+    if (navigator.share && mobileOS()) { try { await navigator.share({ title, url }); } catch {} return; }
+    const label = share.querySelector("span");
+    try { await navigator.clipboard.writeText(url); label.textContent = "Link copied"; }
+    catch { window.prompt("Copy this link to share the trip:", url); return; }
+    setTimeout(() => { if (label.isConnected) label.textContent = "Share trip"; }, 2500);
+  };
   document.querySelectorAll(".pl-sort [data-sort]").forEach((b) => (b.onclick = () => {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...loadPrefs(), sort: b.dataset.sort })); } catch {}
     // Different preferences use different searches (not merely different sorting).
@@ -5206,6 +5241,7 @@ function snapSheet(el, state) {
   el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? Math.round(H * 0.5) + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
   el.classList.toggle("plan-full", full && state === "open");
   const t = el.querySelector("#toggle"); if (t) t.setAttribute("aria-expanded", String(state !== "collapsed"));
+  if (el.id === "panel") updatePlanHint();
 }
 // Drag the top of a sheet up or down; it settles at the nearest height. Dragging the stop sheet low closes it.
 let start_focusedSearch = false, startH = 0;
@@ -5348,6 +5384,7 @@ const ICON = {
   pinch: svg('<path d="M9 11V6.5a1.5 1.5 0 0 1 3 0V11M12 10V5a1.5 1.5 0 0 1 3 0v6M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4 15.5a1.5 1.5 0 0 1 2.3-1.9L9 16"/>'),
   mouse: svg('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  share: svg('<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>'),
   mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>'),
   mountain: svg('<path d="M2.5 19.5l6-10 3.5 5.5 2.5-3.5 7 8z"/>'),
   directions: svg('<path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z"/><path d="M9 13v-2.5h5.5M12.5 8l2.5 2.5-2.5 2.5"/>'),
