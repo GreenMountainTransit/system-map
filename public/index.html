@@ -102,11 +102,15 @@
   .pl-list .q-clear { padding: 4px 12px 6px; border-top: 1px solid var(--line); margin-top: 4px; }
   .pl-clear { background: none; border: 0; padding: 4px 0; font: inherit; font-size: .76rem; font-weight: 600; color: var(--gmt); cursor: pointer; }
   .pl-sub { display: block; font-size: .72rem; color: var(--muted); }
-  .pl-when { display: flex; gap: 8px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+  /* Day, Leave now / Leave at / Arrive by, and the time: always one line (the day menu gives up width first) */
+  .pl-when { display: flex; gap: 6px; margin-top: 10px; align-items: center; flex-wrap: nowrap; }
+  .pl-when > select { flex: 1 1 0; min-width: 0; text-overflow: ellipsis; }
+  #pl-when { flex: 0 1 auto; max-width: 112px; }
   .pl-when select, .pl-when input { font: inherit; font-size: .86rem; padding: 7px 8px; border: 1px solid #c9d3cc; border-radius: 4px; background: #fff; color: var(--ink); }
   .pl-when select { min-width: 0; }
-  .pl-timesel { display: inline-flex; align-items: center; gap: 3px; }
-  .pl-timesel select { padding-left: 6px; padding-right: 4px; }
+  .pl-timesel { display: inline-flex; align-items: center; gap: 2px; flex: none; }
+  .pl-timesel select { padding-left: 5px; padding-right: 2px; }
+  @media (max-width: 640px), (min-width: 641px) and (max-width: 1100px) { .pl-when { gap: 4px; } .pl-when select { padding-left: 6px; padding-right: 2px; } }
   .pl-timesel[hidden] { display: none; }
   .pl-inwrap { position: relative; flex: 1; min-width: 0; display: flex; } .pl-inwrap input { flex: 1; min-width: 0; padding-right: 30px !important; }
   .pl-x { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border: 0; border-radius: 50%; background: #e7ebe9; color: var(--ink);
@@ -714,6 +718,7 @@ function mobileOS() {
 }
 function desktopTools() { return innerWidth > 640 && !mobileOS(); }
 let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["reach"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
+const appNav = { ready: false, restoring: false, queued: false }; // Back/Forward through the map's views (see appState)
 let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 const money2 = (x) => `$${Number(x) % 1 ? Number(x).toFixed(2) : Number(x)}`;
 // Stops GMT's GTFS marks as timed transfer points (transfers.txt type 1), for "Timed transfer" wording in trip steps.
@@ -1762,7 +1767,7 @@ async function showNearby(here, title, onlyRoutes, place) {
   const near = [...nearByStop.values()].sort((a, b) => a.m - b.m).slice(0, maxStops);
   const routeIds = [...new Set(near.flatMap(o => o.services.map(e => e.rid)))];
   const nearbyKey = "near:" + here.join(",");
-  openStopId = nearbyKey;
+  openStopId = nearbyKey; navCommit();
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
@@ -1925,7 +1930,10 @@ function defaultHidden() {
   return out;
 }
 // Full-page tab: open where the embedded map was (once the map and its data are ready).
-Promise.all([dataReady, mapLoaded]).then(() => setTimeout(() => restoreViewState(), 300));
+Promise.all([dataReady, mapLoaded]).then(() => setTimeout(async () => {
+  await restoreViewState();
+  history.replaceState(appState(), "", location.href); appNav.ready = true; // from here on, each new view is a Back step
+}, 300));
 // Embedded (e.g. on ridegmt.com): tell the page the map is working. The embed code there switches to a backup map
 // (Swiftly's) if this signal doesn't arrive in time -- see MAINTENANCE.md "Backup map". It carries no data.
 Promise.all([dataReady, mapLoaded]).then(() => { if (window.parent !== window) window.parent.postMessage({ type: "gmt-map-ready" }, "*"); }).catch(() => {});
@@ -2419,6 +2427,7 @@ function visibleRoutes() {
 }
 const DETOUR_LAYERS = ["detour-closed-mask", "detour-closed-line", "detour-casing", "detour-line", "detour-arrows", "detour-closed-stops", "detour-closed-x", "detour-temp", "detour-temp-label"];
 function applyFilters() {
+  navCommit(); // (a change to which routes show is a Back step; hovering isn't, since it doesn't change the state)
   if (!map.getLayer("route-lines")) return;
   const vis = visibleRoutes();
   const onRoute = ["in", ["get", "route_id"], ["literal", vis]];
@@ -2989,8 +2998,8 @@ function setView(v) {
   // Phones: the Trip planner opens halfway up, so the map stays in view above it.
   if (isPhone() && v === "plan") setTimeout(() => snapSheet(document.getElementById("panel"), "half"), 0);
   else if (isPhone() && sheetState === "open") setTimeout(() => snapSheet(document.getElementById("panel"), "open"), 0);
-  const u = new URL(location.href); v !== "routes" ? u.searchParams.set("view", v) : u.searchParams.delete("view");
-  history.replaceState(null, "", u);
+  if (!appNav.ready) { const u = new URL(location.href); v !== "routes" ? u.searchParams.set("view", v) : u.searchParams.delete("view"); history.replaceState(history.state, "", u); }
+  navCommit();
   hideTip(); highlight([]);
   if (v !== "routes") { openPopup?.remove(); closeStop(); }
   buildSystemPanel(); applyView();
@@ -3191,7 +3200,7 @@ function showStop(id, fly) {
   if (openStopId !== id) rememberStopNavigation();
   const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
   const wasOpen = !!openStopId;
-  openStopId = id; hideTip(); showAllTimes = false; riderOpen = false;
+  openStopId = id; hideTip(); showAllTimes = false; riderOpen = false; navCommit();
   openPopup?.remove();
   highlight([]); // clear the previous selection while today's service is checked
   // Only highlight routes with trips serving this stop on the Vermont service date.
@@ -3374,7 +3383,7 @@ function closeStop() {
   if (stopView) exitStopView();
   document.body.classList.remove("stop-up"); // the stop tray is going: show the alerts button again
   if (!openStopId) return;
-  openStopId = null; showAllTimes = false;
+  openStopId = null; showAllTimes = false; navCommit();
   stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = "";
   document.getElementById("wrap").classList.remove("stop-open");
   map.resize();
@@ -3889,6 +3898,52 @@ async function searchPlaces(q, limit = 6) {
   }
 }
 
+// ---------- Back and Forward (and the phone's swipe back) step through the map's own views ----------
+// Each new tab, opened stop or "Service near…" panel, opened trip, or change to which routes show is a step in the
+// browser's history (the tab is also in the address), so Back returns to the previous view instead of leaving the map.
+function appState() {
+  const near = openStopId?.startsWith("near:") ? { c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service", place: nearPlace || null } : null;
+  // The route list's own choice -- not a temporary one made by an open stop or a clicked bus.
+  const base = busFocus?.hidden || stopFocus?.hidden || hidden;
+  return { gmt: 1, v: view, s: openStopId && !near && !openStopId.startsWith("temp:") ? openStopId : null, n: near,
+    h: view === "routes" ? [...base].sort() : null, t: view === "plan" && planState.expanded && !planState.alt ? planState.selected : null };
+}
+function navCommit() { // several changes in one action make one step
+  if (!appNav.ready || appNav.restoring || appNav.queued) return;
+  appNav.queued = true;
+  queueMicrotask(() => {
+    appNav.queued = false; if (appNav.restoring) return;
+    const st = appState(); if (JSON.stringify(st) === JSON.stringify(history.state)) return;
+    const u = new URL(location.href); st.v !== "routes" ? u.searchParams.set("view", st.v) : u.searchParams.delete("view");
+    u.searchParams.delete("s"); // (a view carried over from the page that opened this one; it's in place now)
+    history.pushState(st, "", u);
+  });
+}
+addEventListener("popstate", async (e) => {
+  const st = e.state; if (!st?.gmt || routeParam) return;
+  appNav.restoring = true;
+  try {
+    if (st.v !== view) setView(st.v);
+    if (st.v === "routes" && Array.isArray(st.h)) {
+      const cur = [...(stopFocus?.hidden || hidden)].sort().join();
+      if (cur !== st.h.join()) { if (stopFocus) stopFocus.hidden = new Set(st.h); else { hidden = new Set(st.h.filter((id) => routes[id])); picking = hidden.size > 0; buildSystemPanel(); applyFilters(); refreshBuses(); } }
+    }
+    suppressStopNav = true;
+    if (st.s && stopsById[st.s]) { if (openStopId !== st.s) showStop(st.s, false); }
+    else if (st.n) { if (openStopId !== "near:" + st.n.c.join(",")) await showNearby(st.n.c, st.n.title, null, st.n.place); }
+    else if (openStopId) { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); }
+    suppressStopNav = false;
+    if (st.v === "plan" && planState.result) {
+      const want = st.t != null;
+      if (want !== !!planState.expanded || (want && planState.selected !== st.t)) {
+        planState.expanded = want; if (want) planState.selected = st.t;
+        const el = document.getElementById("pl-results"); if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); }
+        drawPlan(false); applyFilters();
+      }
+    }
+  } catch (err) { console.warn("Back:", err); }
+  finally { suppressStopNav = false; setTimeout(() => { appNav.restoring = false; }, 0); }
+});
 // Opening the Trip planner: if this browser already lets the map use your location, the start is filled in as
 // "My location" (as in Google Maps), so riders only need to say where they're going. It never asks on its own.
 let autoStarting = false; // while true, the map hint waits (so it doesn't flash "choose your start" first)
@@ -3960,11 +4015,11 @@ function plannerHtml() {
       <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
         ${planState.dayOffset > 6 ? `<option value="${planState.dayOffset}" selected>${esc(dayLabel(planState.dayOffset))}</option>` : ""}
         <option value="more">See more dates…</option></select>
-      <div id="pl-cal" class="pl-cal" hidden></div>
       <label for="pl-when" class="sr-only">When</label>
       <select id="pl-when">${planState.dayOffset ? "" : `<option value="now" ${planState.when === "now" ? "selected" : ""}>Leave now</option>`}<option value="at" ${planState.when === "at" ? "selected" : ""}>Leave at</option><option value="by" ${planState.when === "by" ? "selected" : ""}>Arrive by</option></select>
       <span class="pl-timesel" id="pl-timesel" role="group" aria-label="${planState.when === "by" ? "Arrival time" : "Departure time"}" ${planState.when === "now" ? "hidden" : ""}>${timeSelects(planState.time)}</span>
     </div>
+    <div id="pl-cal" class="pl-cal" hidden></div>
     <div class="pl-prefs" role="group" aria-label="Trip preferences">
       <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Wheelchair-accessible stops</label>
       <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus</label>
@@ -4210,7 +4265,9 @@ function planDays() {
   return Array.from({ length: 7 }, (_, i) => {
     if (i === 0) return "Today"; if (i === 1) return "Tomorrow";
     const { ymd } = GMTPlanner.dayAt(i), d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8), 12));
-    return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    // Small screens: just the weekday ("Thu"), so the day, "Leave at" and the time fit on one line (the next 7 days
+    // have different weekdays, so it's never ambiguous). Wider screens add the date.
+    return d.toLocaleDateString("en-US", innerWidth <= 1100 ? { weekday: "short", timeZone: "UTC" } : { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
   });
 }
 // Typed times: "8:30", "830", "8:30am", "8 pm", "5pm", "17:45", "noon", "midnight" -> "HH:MM" (24-hour), or null.
@@ -4348,7 +4405,7 @@ function bikeBusIntro(o) {
 function noMoreBusesHtml(r) {
   if (r.walkFaster && !r.options.length) return `<div class="pl-nomore" role="status"><strong>Walking is faster than any bus for this trip${planState.dayOffset ? " at that time" : " right now"}.</strong> Bus trips that would take longer than walking aren’t shown.</div>`;
   if (r.options.length || r.error || r.arriveBy) return "";
-  const today = !planState.dayOffset, dayName = planDays()[planState.dayOffset] || "that day";
+  const today = !planState.dayOffset, dayName = planState.dayOffset === 1 ? "Tomorrow" : planState.dayOffset ? weekdayOf(planState.dayOffset, true) : "that day";
   const head = today ? "No more buses today for this trip." : `No buses on ${esc(dayName)} for this trip at that time.`;
   if (!r.next) return `<div class="pl-nomore" role="status"><strong>${head}</strong> No buses run for this trip in the next few days; check GMT’s schedules at ridegmt.com.</div>`;
   const nd = r.next.dayOffset - (planState.dayOffset || 0) === 1 && r.next.dayOffset === 1;
@@ -4427,7 +4484,7 @@ function planResultsHtml() {
   const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"], ["transfers", "Fewest transfers"]]
     .map(([k, t]) => `<button type="button" role="radio" data-sort="${k}" aria-checked="${sort === k}">${t}</button>`).join("")}</div>` : "";
   const swipeNote = "";
-  const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planDays()[planState.dayOffset])}, from the timetable.</p>` : "";
+  const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}<ul class="pl-opts">${cards}</ul>
     <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
 }
@@ -4635,7 +4692,7 @@ function wirePlanResults() {
     if (isPhone()) snapSheet(document.getElementById("panel"), "half"); // trip on the map above, details below
     const n = +b.dataset.opt;
     planState.expanded = !(planState.expanded && planState.selected === n && !planState.alt); // a second click closes it
-    planState.selected = n; planState.alt = null;
+    planState.selected = n; planState.alt = null; navCommit();
     document.getElementById("pl-results").innerHTML = planResultsHtml(); wirePlanResults();
     drawPlan(true); applyFilters(); fetchWalks(selectedOption());
     showInTray(".pl-opt.open"); // the chosen trip's details at the top of the tray
