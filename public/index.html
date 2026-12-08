@@ -186,11 +186,6 @@
   .pl-accnote svg { width: 14px; height: 14px; flex: none; }
   .pl-cost { margin: 0 12px 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: #f7f9f8; font-size: .82rem; }
   .pl-cost p { margin: 0; } .pl-cost strong { color: var(--live); }
-  .pl-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px 22px; } @media (min-width: 641px) { .pl-shortcuts { margin-left: 22px; gap: 5px; } }
-  .pl-chipbtn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff;
-    font: inherit; font-size: .74rem; font-weight: 700; color: var(--gmt); cursor: pointer; white-space: nowrap; }
-  .pl-chipbtn svg { width: 14px; height: 14px; } .pl-chipbtn:hover { background: var(--hover); border-color: #c9d3cc; }
-  .pl-chipbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
   .pl-mappick { display: inline-flex; align-items: center; gap: 6px; text-align: left; margin: 2px 0 8px; border: 0; background: none; padding: 4px 0; font: inherit; font-size: .8rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
   .pl-mappick svg { width: 15px; height: 15px; } .pl-mappick:hover { text-decoration: underline; }
   .pl-results-sort { margin-top: 10px; }
@@ -372,6 +367,12 @@
   #spot-bar { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px);
     background: var(--ink); color: #fff; border-radius: 4px; padding: 7px 8px 7px 12px; font-size: .82rem; font-weight: 600; box-shadow: 0 1px 3px rgba(20,30,25,.2); }
   #spot-bar[hidden] { display: none; }
+  #plan-hint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 120px);
+    background: rgba(255,255,255,.96); color: var(--ink); border-radius: 999px; padding: 6px 14px 6px 10px; font-size: .8rem; font-weight: 600; line-height: 1.3;
+    box-shadow: 0 1px 4px rgba(20,30,25,.2); pointer-events: none; }
+  #plan-hint svg { width: 15px; height: 15px; flex: none; color: var(--gmt); vertical-align: -3px; } #plan-hint span svg { width: 13px; height: 13px; }
+  #plan-hint[hidden] { display: none; }
+  @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .74rem; border-radius: 10px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
   /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
      pushes the tray past the screen's edges. 16px boxes on touch screens prevent that. */
   @media (hover: none) and (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
@@ -441,9 +442,12 @@
   #debug-box { position: absolute; left: 8px; bottom: 8px; z-index: 30; margin: 0; max-width: calc(100% - 16px); white-space: pre-wrap; font: 11px/1.4 ui-monospace, Menlo, monospace;
     background: rgba(0,0,0,.78); color: #b9f6ca; padding: 8px 10px; border-radius: 4px; pointer-events: none; }
   .near-actions { padding: 10px 16px 0; }
-  .stop-dir { margin: 0 0 10px; } .stop-dir .dir-btn { padding: 6px 12px; font-size: .82rem; }
-  .dir-btn { display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; padding: 8px 14px; font: inherit; font-size: .86rem; font-weight: 700; cursor: pointer; }
-  .dir-btn svg { width: 17px; height: 17px; }
+  .sp-walkfrom { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; font-size: .76rem; color: var(--muted); } .sp-walkfrom svg { width: 14px; height: 14px; }
+  .stop-dir { margin: 0 0 10px; }
+  .dir-btn { display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--gmt); border-radius: 999px; background: #fff; color: var(--gmt);
+    padding: 6px 14px 6px 10px; font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; box-shadow: 0 1px 2px rgba(20,30,25,.08); }
+  .dir-btn svg { width: 16px; height: 16px; flex: none; }
+  .dir-btn:hover { background: var(--gmt); color: #fff; } .dir-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .near-route { border-top: 1px solid var(--line); padding: 8px 0 4px; } .near-route:first-child { border-top: 0; padding-top: 0; }
   .near-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: .86rem; }
   .near-opt { display: grid; gap: 1px; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 7px 8px; cursor: pointer; font: inherit; }
@@ -1712,7 +1716,9 @@ const walkMin = (m) => Math.max(1, Math.round((m * WALK.detour) / WALK.mps / 60)
 const meters = (a, b) => { const k = Math.cos((a[1] * Math.PI) / 180); return Math.hypot((b[0] - a[0]) * k, b[1] - a[1]) * 111320; };
 // place: { label } for a searched or picked place: labeled on the map, with Directions to it (and it becomes the
 // trip planner's destination, like Google Maps).
+let nearPlace = null; // the open "Service near…" panel's place: { label } (searched), { pinned } (dropped pin) or null (you)
 async function showNearby(here, title, onlyRoutes, place) {
+  nearPlace = place || null;
   // Service-near-you always means the entire GMT network, not the previously selected routes.
   if (!routeParam) {
     hidden.clear(); picking = false; stopFocus = null; highlighted = [];
@@ -1757,13 +1763,15 @@ async function showNearby(here, title, onlyRoutes, place) {
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
-    <div class="sp-body">${place?.label || place?.pinned ? `<div class="near-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions</button></div>` : ""}
+    <div class="sp-body">${place?.label || place?.pinned ? `<div class="near-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions to here</button></div>` : ""}
       <div class="pop" id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div>`;
   stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open"); map.resize();
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
-  map.getSource("near")?.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { name: place?.pinned ? "" : place?.label || "", pinned: place?.pinned ? 1 : 0 }, geometry: { type: "Point", coordinates: here } }] });
+  // The standing figure marks a dropped pin and "Service near you" alike; a searched address gets a dot and its name.
+  map.getSource("near")?.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { name: place?.label || "", pinned: place?.label ? 0 : 1 }, geometry: { type: "Point", coordinates: here } }] });
+  map.getSource("near-walk")?.setData({ type: "FeatureCollection", features: [] });
   document.getElementById("near-dir")?.addEventListener("click", () => {
     const ns = place?.label ? null : nearestStop(here, 250); // a pinned point is named by its nearest stop, as in the planner
     goDirections({ c: here, label: place?.label || (ns ? `Near ${ns.name}` : "Pinned location") });
@@ -2158,6 +2166,10 @@ function addOverlay() {
   add({ id: "stop-names", type: "symbol", source: "stops", minzoom: 13, layout: { visibility: "none", "text-field": ["get", "name"], "text-size": 12,
       "text-anchor": "top", "text-offset": [0, 0.8], "text-max-width": 10, "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 1.6 } }, "top");
+  // Walking route from a "Service near…" point to the stop chosen from its list (dotted, like walks in the planner)
+  if (!map.getSource("near-walk")) map.addSource("near-walk", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  add({ id: "near-walk", type: "line", source: "near-walk", layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": sat ? "#fff" : "#1c2a22", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 16, 5], "line-dasharray": [0.1, 1.8] } }, "top");
   // "Near you" / searched address marker
   if (!map.getSource("near")) map.addSource("near", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   add({ id: "near-label", type: "symbol", source: "near", layout: { "text-field": ["get", "name"], "text-size": 13, "text-anchor": "bottom", "text-offset": [0, -1.1],
@@ -2575,6 +2587,7 @@ map.on("click", (e) => {
     map.getSource("plan")?.setData(planGeo());
     if (first) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, 15), duration: reduceMotion ? 0 : 500 });
     if (planPick && first) planPickBar(`Now ${tapOrClick().toLowerCase()} where you’re going`);
+    updatePlanHint();
     const finishing = planPick && !first;
     if (finishing) endPlanPick();
     buildSystemPanel();
@@ -2852,7 +2865,19 @@ async function refreshBuses() {
 }
 
 // ---------- system panel ----------
+// Trip planner: a hint on the map while the start or finish is still missing (map clicks set them, in that order).
+function updatePlanHint() {
+  let el = document.getElementById("plan-hint");
+  const show = view === "plan" && !routeParam && !planPick && !planState.result && !(planState.from && planState.to);
+  if (!show) { if (el) el.hidden = true; return; }
+  if (!el) { el = document.createElement("div"); el.id = "plan-hint"; el.setAttribute("role", "status"); document.getElementById("map").appendChild(el); }
+  const verb = tapOrClick();
+  el.innerHTML = !planState.from ? `${ICON.place}<span>${verb} the map to choose your start, or use ${ICON.locate} for your location</span>`
+    : `${ICON.place}<span>Now ${verb.toLowerCase()} the map where you’re going</span>`;
+  el.hidden = false;
+}
 function buildSystemPanel() {
+  queueMicrotask(updatePlanHint);
   const byGroup = groups.map((g) => ({ ...g, ids: Object.values(routes).filter((r) => r.group === g.id)
     .sort((a, b) => (a.sort - b.sort) || a.short_name.localeCompare(b.short_name, undefined, { numeric: true })).map((r) => r.route_id) }))
     .filter((g) => g.ids.length);
@@ -2973,6 +2998,7 @@ function setView(v) {
   if (v === view) return;
   view = v;
   if (v === "plan" && !routeParam) autoStart();
+  queueMicrotask(updatePlanHint);
   // Phones: the Trip planner opens halfway up, so the map stays in view above it.
   if (isPhone() && v === "plan") setTimeout(() => snapSheet(document.getElementById("panel"), "half"), 0);
   else if (isPhone() && sheetState === "open") setTimeout(() => snapSheet(document.getElementById("panel"), "open"), 0);
@@ -3103,12 +3129,30 @@ stopPanel.addEventListener("click", async (e) => {
     : `Showing Route ${routes[rid].short_name}; no live buses currently reporting on this route.`;
 });
 
+// From a "Service near…" list to one of its stops: the walking route there on the map (along streets), and the walk
+// time under the stop's name. The marker stays put. Cleared when the stop closes.
+async function showWalkToStop(near, s) {
+  const src = map.getSource("near-walk"); if (!src) return;
+  map.getSource("near")?.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { name: near.place?.label || "", pinned: near.place?.label ? 0 : 1 }, geometry: { type: "Point", coordinates: near.c } }] });
+  src.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [near.c, s.coords] } }] }); // straight until the street route arrives
+  const r = await streetRoute("walk", near.c, s.coords).catch(() => null);
+  if (openStopId !== s.stop_id) return;
+  const coords = r?.coords?.length ? [near.c, ...r.coords, s.coords] : [near.c, s.coords];
+  src.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }] });
+  const m = r?.meters ?? meters(near.c, s.coords), mins = r?.secs ? Math.max(1, Math.round(r.secs / 60)) : walkMin(m);
+  const where = near.place?.label ? esc(near.place.label) : near.place?.pinned ? "the pin" : "you";
+  stopPanel.querySelector(".sp-walkfrom")?.remove();
+  stopPanel.querySelector("#sp-title")?.insertAdjacentHTML("afterend", `<p class="sp-walkfrom">${ICON.walk}${mins} min walk from ${where} (${m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1609).toFixed(1) + " mi"})</p>`);
+  const b = new mapboxgl.LngLatBounds(near.c, near.c); coords.forEach((c) => b.extend(c));
+  const H = document.getElementById("wrap").clientHeight; // phones: the stop's tray covers the lower half
+  map.fitBounds(b, { padding: isPhone() ? { top: 60, left: 40, right: 60, bottom: Math.round(H * 0.5) + 30 } : panelPad(), maxZoom: 17, duration: reduceMotion ? 0 : 500 });
+}
 // Clicking a stop (main Routes view) shows just the routes serving it and their live buses; closing the stop puts the
 // route list back exactly as it was. Changing the route list while a stop is open keeps that change instead.
 let stopNav = [], suppressStopNav = false;
 function rememberStopNavigation() {
   if (suppressStopNav || !openStopId) return;
-  const cur = openStopId.startsWith("near:") ? { kind: "near", c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service" }
+  const cur = openStopId.startsWith("near:") ? { kind: "near", c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service", place: nearPlace }
     : openStopId.startsWith("temp:") ? { kind: "temp", id: openStopId.slice(5) } : { kind: "stop", id: openStopId };
   if (!stopNav.length || JSON.stringify(stopNav[stopNav.length - 1]) !== JSON.stringify(cur)) stopNav.push(cur);
   if (stopNav.length > 12) stopNav.shift();
@@ -3121,7 +3165,7 @@ function wireStopNavigation() {
   if (back) back.onclick = (e) => {
     e.stopPropagation(); const last = stopNav.pop(); if (!last) return;
     suppressStopNav = true;
-    const done = last.kind === "near" ? showNearby(last.c, last.title) : last.kind === "temp" ? showTempStop(last.id) : showStop(last.id, false);
+    const done = last.kind === "near" ? showNearby(last.c, last.title, null, last.place) : last.kind === "temp" ? showTempStop(last.id) : showStop(last.id, false);
     Promise.resolve(done).finally(() => { suppressStopNav = false; });
   };
 }
@@ -3158,6 +3202,7 @@ function restoreAfterStop() {
 function showStop(id, fly) {
   const s = stopsById[id]; if (!s) return;
   if (openStopId !== id) rememberStopNavigation();
+  const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
   const wasOpen = !!openStopId;
   openStopId = id; hideTip(); showAllTimes = false; riderOpen = false;
   openPopup?.remove();
@@ -3173,7 +3218,7 @@ function showStop(id, fly) {
   }).catch((err) => console.warn("Today's stop service could not be checked", err));
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], id]);
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}
-      <h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2>
+      <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2></div>
       <button type="button" class="sp-close" aria-label="Close stop details">×</button></div>
     <div class="sp-body"><div class="pop"><h3 class="sp-sub">Next departures</h3><p class="none">Loading arrivals…</p></div></div>`;
   stopPanel.hidden = false;
@@ -3183,6 +3228,7 @@ function showStop(id, fly) {
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
   if (!wasOpen) stopPanel.querySelector("#sp-title").focus({ preventScroll: true });
+  if (fromNear) showWalkToStop(fromNear, s);
   // Keep the stop in view beside the panel (desktop) or above the sheet (phones).
   // Center the stop in the visible map: the strip above the three-quarter sheet on phones,
   // between the two panels on desktop. (Padding, not an offset, because earlier fits leave padding set.)
@@ -3346,6 +3392,7 @@ function closeStop() {
   document.getElementById("wrap").classList.remove("stop-open");
   map.resize();
   hlBase = null; highlight([]);
+  map.getSource("near-walk")?.setData({ type: "FeatureCollection", features: [] });
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], ""]);
   restoreAfterStop(); // back to the route list's filters from before the stop was opened
 }
@@ -3499,7 +3546,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
     a.stops.includes(s.stop_id) ||                                                      // issued for this stop
     (closedBy.length && a.routes.some((r) => closedBy.includes(r)) && (a.effect === "DETOUR" || detourAlertIds().has(a.id))) // the detour that closes it
   )) : "";
-  const dirBtn = s.stop_id && !String(s.stop_id).startsWith("temp:") ? `<div class="stop-dir"><button type="button" class="dir-btn" data-dir-stop="${esc(s.stop_id)}">${ICON.directions}Directions</button></div>` : "";
+  const dirBtn = s.stop_id && !String(s.stop_id).startsWith("temp:") ? `<div class="stop-dir"><button type="button" class="dir-btn" data-dir-stop="${esc(s.stop_id)}">${ICON.directions}Directions to this stop</button></div>` : "";
   return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
     ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Nearby means within about a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
 }
@@ -3917,10 +3964,7 @@ function plannerHtml() {
         <button type="button" class="pl-me" id="pl-swap" title="Swap From and To" aria-label="Swap From and To">${ICON.swap}</button>
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
-    <div class="pl-shortcuts">
-      ${!planState.from && navigator.geolocation ? `<button type="button" class="pl-chipbtn" id="pl-usemine">${ICON.locate}My location</button>` : ""}
-      <button type="button" class="pl-chipbtn" id="pl-mappick">${ICON.place}Choose on map</button>
-    </div>
+
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
       <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
@@ -3940,7 +3984,6 @@ function plannerHtml() {
 }
 function wirePlanner() {
   planCombobox("from"); planCombobox("to");
-  document.getElementById("pl-usemine")?.addEventListener("click", () => document.getElementById("pl-me").click());
   document.getElementById("pl-me").onclick = () => {
     if (!navigator.geolocation) return;
     document.getElementById("pl-from").value = "Finding your location…";
@@ -3979,7 +4022,7 @@ function wirePlanner() {
 
   const savePrefs = (pr) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pr)); } catch {} };
 
-  document.getElementById("pl-mappick").onclick = () => startPlanPick();
+  document.getElementById("pl-mappick")?.addEventListener("click", () => startPlanPick());
   document.getElementById("pl-acc").onchange = (e) => { savePrefs({ ...loadPrefs(), accessible: e.target.checked }); if (planState.from && planState.to) planTrip(); };
   document.getElementById("pl-bike").onchange = (e) => { savePrefs({ ...loadPrefs(), bike: e.target.checked }); if (planState.from && planState.to) planTrip(); };
   wirePlanResults();
@@ -4012,6 +4055,11 @@ function fitAboveKeyboard(input, list) {
   const top = input.getBoundingClientRect().bottom + 4;
   list.style.maxHeight = Math.max(120, bottom - top - 10) + "px";
 }
+// Done typing with no trips yet: the tray comes back down to half.
+document.addEventListener("focusout", (e) => {
+  if (!e.target.matches?.("#panel input")) return;
+  setTimeout(() => { if (isPhone() && view === "plan" && !planState.result && sheetState === "open" && !document.activeElement?.matches?.("#panel input")) snapSheet(document.getElementById("panel"), "half"); }, 200);
+});
 function planCombobox(which) {
   const input = document.getElementById("pl-" + which), list = document.getElementById(`pl-${which}-list`);
   input.addEventListener("focus", () => {
@@ -5177,6 +5225,7 @@ function setSheet(open, keepHeight) {
 function snapSheet(el, state) {
   if (!isPhone()) { el.style.height = ""; el.classList.remove("collapsed"); return; }
   const H = document.getElementById("wrap").clientHeight;
+  if (el.id === "panel" && state === "open" && view === "plan" && !routeParam && !planState.result && !document.activeElement?.matches?.("#panel input")) state = "half"; // no trips yet: the form fits in half
   if (el.id === "panel") { sheetState = state; sheetOpen = state !== "collapsed"; }
   el.dataset.snap = state; // which step the sheet is on (the stop panel steps compact -> half -> open)
   // Phones: a tray raised to its top step covers the alerts button's corner, so hide the button until it comes down.
