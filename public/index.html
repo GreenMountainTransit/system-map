@@ -372,6 +372,9 @@
     box-shadow: 0 1px 4px rgba(20,30,25,.2); pointer-events: none; }
   #plan-hint svg { width: 15px; height: 15px; flex: none; color: var(--gmt); vertical-align: -3px; } #plan-hint span svg { width: 13px; height: 13px; }
   #plan-hint[hidden] { display: none; }
+  .pl-reset { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
+  .pl-reset button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .76rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .pl-reset button:hover { color: var(--ink); text-decoration: underline; } .pl-reset svg { width: 13px; height: 13px; }
   @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .74rem; border-radius: 10px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
   /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
      pushes the tray past the screen's edges. 16px boxes on touch screens prevent that. */
@@ -1763,14 +1766,14 @@ async function showNearby(here, title, onlyRoutes, place) {
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
-    <div class="sp-body">${place?.label || place?.pinned ? `<div class="near-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions to here</button></div>` : ""}
-      <div class="pop" id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div>`;
+    <div class="sp-body"><div class="pop">${place?.label || place?.pinned ? `<div class="stop-dir"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions to here</button></div>` : ""}
+      <div id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div></div>`;
   stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open"); map.resize();
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
-  // The standing figure marks a dropped pin and "Service near you" alike; a searched address gets a dot and its name.
-  map.getSource("near")?.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { name: place?.label || "", pinned: place?.label ? 0 : 1 }, geometry: { type: "Point", coordinates: here } }] });
+  // A red pin marks a dropped pin or a searched address (with its name); for "Service near you" the map's blue dot is you.
+  map.getSource("near")?.setData({ type: "FeatureCollection", features: place ? [{ type: "Feature", properties: { name: place.label || "", pinned: 1 }, geometry: { type: "Point", coordinates: here } }] : [] });
   map.getSource("near-walk")?.setData({ type: "FeatureCollection", features: [] });
   document.getElementById("near-dir")?.addEventListener("click", () => {
     const ns = place?.label ? null : nearestStop(here, 250); // a pinned point is named by its nearest stop, as in the planner
@@ -1779,7 +1782,7 @@ async function showNearby(here, title, onlyRoutes, place) {
   if (near.length) {
     const bounds = new mapboxgl.LngLatBounds(here, here);
     near.slice(0, 3).forEach(({st}) => bounds.extend(st.coords));
-    map.fitBounds(bounds, { padding: panelPad(), maxZoom: 16, duration: reduceMotion ? 0 : 600 });
+    map.fitBounds(bounds, { padding: panelPad(), maxZoom: 14.5, duration: reduceMotion ? 0 : 600 }); // the pin, its nearest stops and some of the neighborhood
   }
   let fetching = false;
   const render = async () => {
@@ -2036,23 +2039,6 @@ map.on("style.load", async () => {
 
 // The pinned-location marker: a simple standing person (no gendered details), GMT green with a white outline, drawn at
 // 2x for sharp screens. Its feet are at the bottom center, which sits on the chosen spot.
-function personPinImage() {
-  const W = 44, H = 76, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-  g.fillStyle = "rgba(0,0,0,.22)"; g.beginPath(); g.ellipse(W / 2, H - 4, 11, 3.5, 0, 0, Math.PI * 2); g.fill(); // shadow
-  const shape = () => {
-    const p = new Path2D(); p.arc(W / 2, 13, 9, 0, Math.PI * 2);                                     // head
-    const body = new Path2D(); body.roundRect ? body.roundRect(W / 2 - 11, 25, 22, 26, 8) : body.rect(W / 2 - 11, 25, 22, 26); // body
-    const armL = new Path2D(), armR = new Path2D(), legL = new Path2D(), legR = new Path2D();
-    const R = (path, x, y, w, h, r) => (path.roundRect ? path.roundRect(x, y, w, h, r) : path.rect(x, y, w, h));
-    R(armL, W / 2 - 17, 27, 7, 20, 3.5); R(armR, W / 2 + 10, 27, 7, 20, 3.5);
-    R(legL, W / 2 - 9, 47, 8, 22, 4); R(legR, W / 2 + 1, 47, 8, 22, 4);
-    return [p, body, armL, armR, legL, legR];
-  };
-  const parts = shape();
-  g.lineJoin = "round"; g.lineWidth = 5; g.strokeStyle = "#fff"; parts.forEach((p) => g.stroke(p));   // white outline
-  g.fillStyle = "#0b6b3a"; parts.forEach((p) => g.fill(p));                                          // GMT green
-  return g.getImageData(0, 0, W, H);
-}
 function addOverlay() {
   // Mapbox Standard: route lines, stops, buses and trip lines ("middle"/"top") get no slot, which draws them above the basemap's
   // place, town and neighborhood labels (Standard's own "top" slot sits below those labels). Low layers keep their slot.
@@ -2172,14 +2158,14 @@ function addOverlay() {
     paint: { "line-color": sat ? "#fff" : "#1c2a22", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 16, 5], "line-dasharray": [0.1, 1.8] } }, "top");
   // "Near you" / searched address marker
   if (!map.getSource("near")) map.addSource("near", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  add({ id: "near-label", type: "symbol", source: "near", layout: { "text-field": ["get", "name"], "text-size": 13, "text-anchor": "bottom", "text-offset": [0, -1.1],
-      "text-max-width": 14, "text-allow-overlap": true, "text-ignore-placement": true },
-    paint: { "text-color": sat ? "#fff" : "#0b3d6e", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 2 } }, "top");
-  add({ id: "near-pt", type: "circle", source: "near", filter: ["!=", ["get", "pinned"], 1], paint: { "circle-radius": 8, "circle-color": "#0b5cad", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } }, "top");
-  // A pinned location ("Choose a location"): a small standing person figure, feet on the spot.
-  if (!map.hasImage("person-pin")) map.addImage("person-pin", personPinImage(), { pixelRatio: 2 });
+  // A chosen place (a dropped pin or a searched address): the red map pin -- the same one a trip's destination uses,
+  // so "Directions to here" keeps the same marker. Your own location is the map's standard blue dot.
+  if (!map.hasImage("pin-finish2")) map.addImage("pin-finish2", pinImage("finish"), { pixelRatio: 2 });
   add({ id: "near-person", type: "symbol", source: "near", filter: ["==", ["get", "pinned"], 1],
-    layout: { "icon-image": "person-pin", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true } }, "top");
+    layout: { "icon-image": "pin-finish2", "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true } }, "top");
+  add({ id: "near-label", type: "symbol", source: "near", layout: { "text-field": ["get", "name"], "text-size": 13, "text-anchor": "top", "text-offset": [0, 0.5],
+      "text-max-width": 14, "text-allow-overlap": true, "text-ignore-placement": true },
+    paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 2 } }, "top");
   // Trip planner: the chosen trip's rides (route colors), walks (dashed) and start/end points.
   if (!map.getSource("plan")) map.addSource("plan", { type: "geojson", data: planGeo() });
   add({ id: "plan-casing", type: "line", source: "plan", filter: ["==", ["get", "kind"], "ride"], layout: { "line-join": "round", "line-cap": "round" },
@@ -2868,12 +2854,13 @@ async function refreshBuses() {
 // Trip planner: a hint on the map while the start or finish is still missing (map clicks set them, in that order).
 function updatePlanHint() {
   let el = document.getElementById("plan-hint");
-  const show = view === "plan" && !routeParam && !planPick && !planState.result && !(planState.from && planState.to);
+  const show = view === "plan" && !routeParam && !planPick && !autoStarting && !planState.result && !(planState.from && planState.to);
   if (!show) { if (el) el.hidden = true; return; }
   if (!el) { el = document.createElement("div"); el.id = "plan-hint"; el.setAttribute("role", "status"); document.getElementById("map").appendChild(el); }
   const verb = tapOrClick();
   el.innerHTML = !planState.from ? `${ICON.place}<span>${verb} the map to choose your start, or use ${ICON.locate} for your location</span>`
-    : `${ICON.place}<span>Now ${verb.toLowerCase()} the map where you’re going</span>`;
+    : planState.from.label === "My location" ? `${ICON.place}<span>Starting from your location. ${verb} the map to choose your destination</span>`
+    : `${ICON.place}<span>${verb} the map to choose your destination</span>`;
   el.hidden = false;
 }
 function buildSystemPanel() {
@@ -3133,7 +3120,7 @@ stopPanel.addEventListener("click", async (e) => {
 // time under the stop's name. The marker stays put. Cleared when the stop closes.
 async function showWalkToStop(near, s) {
   const src = map.getSource("near-walk"); if (!src) return;
-  map.getSource("near")?.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { name: near.place?.label || "", pinned: near.place?.label ? 0 : 1 }, geometry: { type: "Point", coordinates: near.c } }] });
+  map.getSource("near")?.setData({ type: "FeatureCollection", features: near.place ? [{ type: "Feature", properties: { name: near.place.label || "", pinned: 1 }, geometry: { type: "Point", coordinates: near.c } }] : [] });
   src.setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [near.c, s.coords] } }] }); // straight until the street route arrives
   const r = await streetRoute("walk", near.c, s.coords).catch(() => null);
   if (openStopId !== s.stop_id) return;
@@ -3145,7 +3132,7 @@ async function showWalkToStop(near, s) {
   stopPanel.querySelector("#sp-title")?.insertAdjacentHTML("afterend", `<p class="sp-walkfrom">${ICON.walk}${mins} min walk from ${where} (${m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1609).toFixed(1) + " mi"})</p>`);
   const b = new mapboxgl.LngLatBounds(near.c, near.c); coords.forEach((c) => b.extend(c));
   const H = document.getElementById("wrap").clientHeight; // phones: the stop's tray covers the lower half
-  map.fitBounds(b, { padding: isPhone() ? { top: 60, left: 40, right: 60, bottom: Math.round(H * 0.5) + 30 } : panelPad(), maxZoom: 17, duration: reduceMotion ? 0 : 500 });
+  map.fitBounds(b, { padding: isPhone() ? { top: 60, left: 40, right: 60, bottom: Math.round(H * 0.5) + 30 } : panelPad(), maxZoom: 16, duration: reduceMotion ? 0 : 500 });
 }
 // Clicking a stop (main Routes view) shows just the routes serving it and their live buses; closing the stop puts the
 // route list back exactly as it was. Changing the route list while a stop is open keeps that change instead.
@@ -3904,15 +3891,17 @@ async function searchPlaces(q, limit = 6) {
 
 // Opening the Trip planner: if this browser already lets the map use your location, the start is filled in as
 // "My location" (as in Google Maps), so riders only need to say where they're going. It never asks on its own.
+let autoStarting = false; // while true, the map hint waits (so it doesn't flash "choose your start" first)
 async function autoStart() {
   if (planState.from || !navigator.geolocation) return;
+  autoStarting = true; updatePlanHint();
+  const done = () => { autoStarting = false; updatePlanHint(); };
   let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
-  if (st !== "granted") return;
+  if (st !== "granted") return done();
   navigator.geolocation.getCurrentPosition((p) => {
-    if (planState.from || view !== "plan") return;
-    planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" };
-    buildSystemPanel(); if (planState.to) planTrip();
-  }, () => {}, { timeout: 10000, maximumAge: 60000 });
+    if (!planState.from && view === "plan") { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); if (planState.to) planTrip(); }
+    done();
+  }, done, { timeout: 10000, maximumAge: 60000 });
 }
 // "Directions" to a place: it becomes the destination; the start is your location if this browser already allows
 // location access (as in Google Maps), otherwise the From box is ready for typing. On a route page, this opens the
@@ -3965,6 +3954,7 @@ function plannerHtml() {
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
 
+    ${planState.from || planState.to ? `<div class="pl-reset"><button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
       <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
@@ -4023,6 +4013,12 @@ function wirePlanner() {
   const savePrefs = (pr) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pr)); } catch {} };
 
   document.getElementById("pl-mappick")?.addEventListener("click", () => startPlanPick());
+  document.getElementById("pl-reset")?.addEventListener("click", () => { // start over: no start, no destination, no trips
+    planState.from = null; planState.to = null; planState.result = null; planState.alt = null; planState.expanded = false; planTrip.lastPair = null;
+    endPlanPick(); map.getSource("plan")?.setData(planGeo()); applyFilters(); buildSystemPanel();
+    if (isPhone()) snapSheet(document.getElementById("panel"), "half");
+    document.getElementById("announce").textContent = "Trip cleared.";
+  });
   document.getElementById("pl-acc").onchange = (e) => { savePrefs({ ...loadPrefs(), accessible: e.target.checked }); if (planState.from && planState.to) planTrip(); };
   document.getElementById("pl-bike").onchange = (e) => { savePrefs({ ...loadPrefs(), bike: e.target.checked }); if (planState.from && planState.to) planTrip(); };
   wirePlanResults();
@@ -4430,7 +4426,7 @@ function planResultsHtml() {
   // Fastest / Least walking / Fewest transfers: shown once there are trips to sort.
   const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"], ["transfers", "Fewest transfers"]]
     .map(([k, t]) => `<button type="button" role="radio" data-sort="${k}" aria-checked="${sort === k}">${t}</button>`).join("")}</div>` : "";
-  const swipeNote = isPhone() ? `<p class="pl-daynote">Swipe the panel down to see the trip on the map; swipe up to come back.</p>` : "";
+  const swipeNote = "";
   const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planDays()[planState.dayOffset])}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}<ul class="pl-opts">${cards}</ul>
     <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
@@ -5380,6 +5376,7 @@ const ICON = {
   bike: svg('<circle cx="6" cy="16" r="3.5"/><circle cx="18" cy="16" r="3.5"/><path d="M6 16l4-7h5l3 7M10 9l-1.5-3H6M15 9l-2 7"/>'),
   pinch: svg('<path d="M9 11V6.5a1.5 1.5 0 0 1 3 0V11M12 10V5a1.5 1.5 0 0 1 3 0v6M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4 15.5a1.5 1.5 0 0 1 2.3-1.9L9 16"/>'),
   mouse: svg('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>'),
+  close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   mail: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>'),
   mountain: svg('<path d="M2.5 19.5l6-10 3.5 5.5 2.5-3.5 7 8z"/>'),
   directions: svg('<path d="M12 2.5l9.5 9.5-9.5 9.5L2.5 12z"/><path d="M9 13v-2.5h5.5M12.5 8l2.5 2.5-2.5 2.5"/>'),

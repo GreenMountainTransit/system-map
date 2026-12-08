@@ -85,7 +85,13 @@
     var plan = new URLSearchParams(q); try { plan.set("s", btoa(JSON.stringify({ v: "plan" }))); } catch (e) {}
     [["open-map", q], ["open-plan", plan]].forEach(function (x) {
       var a = document.getElementById(x[0]); a.href = "./?" + x[1].toString();
-      if (!phone) { a.removeAttribute("target"); a.removeAttribute("rel"); a.addEventListener("click", function (e) { e.preventDefault(); location.replace(a.href); }); }
+      if (!phone) { a.removeAttribute("target"); a.removeAttribute("rel"); a.addEventListener("click", function (e) {
+        e.preventDefault();
+        // Bring the whole map into view on the web page, centered top to bottom, as it opens.
+        try { document.documentElement.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {}
+        if (window.parent !== window) window.parent.postMessage({ type: "gmt-map-center" }, "*"); // (the GMT embed code also listens for this)
+        location.replace(a.href);
+      }); }
     });
   })();
   // Tell the ridegmt.com embed that the map page loaded, so it doesn't switch to the backup map.
