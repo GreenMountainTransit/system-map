@@ -186,6 +186,11 @@
   .pl-accnote svg { width: 14px; height: 14px; flex: none; }
   .pl-cost { margin: 0 12px 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: #f7f9f8; font-size: .82rem; }
   .pl-cost p { margin: 0; } .pl-cost strong { color: var(--live); }
+  .pl-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px 22px; } @media (min-width: 641px) { .pl-shortcuts { margin-left: 22px; gap: 5px; } }
+  .pl-chipbtn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border: 1px solid var(--line); border-radius: 999px; background: #fff;
+    font: inherit; font-size: .74rem; font-weight: 700; color: var(--gmt); cursor: pointer; white-space: nowrap; }
+  .pl-chipbtn svg { width: 14px; height: 14px; } .pl-chipbtn:hover { background: var(--hover); border-color: #c9d3cc; }
+  .pl-chipbtn:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
   .pl-mappick { display: inline-flex; align-items: center; gap: 6px; text-align: left; margin: 2px 0 8px; border: 0; background: none; padding: 4px 0; font: inherit; font-size: .8rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
   .pl-mappick svg { width: 15px; height: 15px; } .pl-mappick:hover { text-decoration: underline; }
   .pl-results-sort { margin-top: 10px; }
@@ -2443,27 +2448,24 @@ function applyFilters() {
     const tripRoutes = selectedOption()?.legs?.filter((l) => l.kind === "ride").map((l) => l.route) || [];
     if (map.getLayer("buses")) map.setFilter("buses", ["in", ["get", "route_id"], ["literal", tripRoutes]]);
   }
-  // While a route is hovered, everything else steps out of view: other lines, their casings, stops and buses.
-  // (For an open stop's routes, the others only fade back.)
+  // While a route is hovered (or a stop is open), everything else fades back: other lines, casings, stops and buses.
   const isHl = ["in", ["get", "route_id"], ["literal", highlighted]], any = highlighted.length > 0;
-  const dim = hlSoft ? 0.2 : 0, dimBus = hlSoft ? 0.3 : 0;
+  const dim = 0.2, dimBus = 0.3; // the other routes fade back (still visible, so the map stays easy to explore)
   map.setPaintProperty("route-lines", "line-opacity", any ? ["case", isHl, 1, dim] : 1);
   const hlStop = any ? ["any", ...highlighted.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : true; // stops on a highlighted route
   map.setPaintProperty("stops", "circle-opacity", any ? ["case", hlStop, 1, dim] : 1);
   map.setPaintProperty("stops", "circle-stroke-opacity", any ? ["case", hlStop, 1, dim] : 1);
-  map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, hlSoft ? 0.15 : 0] : (basemap.id === "satellite" ? 0.5 : 1));
+  map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, 0.15] : (basemap.id === "satellite" ? 0.5 : 1));
   // In 3D view the flat badges fade out as the 3D buses take over up close; highlighting still dims other routes.
   const zoomFade = ["interpolate", ["linear"], ["zoom"], 14, any ? ["case", isHl, 1, dimBus] : 1, 15, 0];
   if (map.getLayer("buses")) map.setPaintProperty("buses", "icon-opacity", fleet.on ? zoomFade : any ? ["case", isHl, 1, dimBus] : 1);
-  if (!fleet.on && map.getLayer("buses")) map.setPaintProperty("buses", "text-opacity", any ? ["case", isHl, 1, dimBus] : 1);
   if (fleet.on && map.getLayer("buses")) map.setPaintProperty("buses", "text-opacity", ["interpolate", ["linear"], ["zoom"], 14, 1, 15, 0]);
   const arrowFade = ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, 0.95, 16.3, 0.95, 17, 0];
   // Zoom must be the outer expression; the highlighted/not choice goes inside each zoom stop.
   const arrowOn = any ? ["case", isHl, 0.95, 0] : 0.95;
   map.setPaintProperty("route-arrows", "icon-opacity", any ? ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, arrowOn, 16.3, arrowOn, 17, 0] : arrowFade);
 }
-// Hovering a route (on the map or in the list) shows only that route: the others, their stops and their buses step
-// out of view, so it's easy to see where it goes. An open stop's routes are "soft": the others just fade back.
+// Hovering a route (on the map or in the list) brings it forward; the others, their stops and buses fade back.
 let hlSoft = false, hlBase = null; // hlBase: the open stop's routes, to return to after hovering something else
 function highlight(ids, soft = false) {
   const next = (ids || []).filter((id) => routes[id]);
@@ -2481,16 +2483,9 @@ map.on("mousemove", (e) => {
   const b = 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
   const layers = view === "frequency" && !routeParam ? ["buses", "freq-lines", "freq-low"] : ["buses", "stops", "route-lines"];
   const feats = map.queryRenderedFeatures(box, { layers: layers.filter((id) => map.getLayer(id)) });
-  let f = feats[0];
-  // While a route is shown on its own, only it (its line, stops and buses) counts under the pointer -- the hidden
-  // routes are still "there" -- so the map doesn't flicker between routes. Off it, the others return after a pause.
-  if (highlighted.length && !hlSoft && view !== "frequency") {
-    const mine = (ft) => ft.layer.id === "stops" ? (stopsById[ft.properties.stop_id]?.routes || []).some((r) => highlighted.includes(r)) : highlighted.includes(ft.properties.route_id);
-    f = feats.find(mine);
-  }
+  const f = feats[0];
   map.getCanvas().style.cursor = f ? "pointer" : "";
-  if (!f) { hideTip(); unhoverSoon(); return; }
-  clearTimeout(unhoverTimer);
+  if (!f) { hideTip(); unhover(); return; }
   const p = f.properties;
   if (f.layer.id === "stops") {
     const s = stopsById[p.stop_id];
@@ -2518,9 +2513,7 @@ map.on("mousemove", (e) => {
 });
 map.getCanvasContainer().addEventListener("mouseleave", () => { hideTip(); unhover(); });
 // Back to the open stop's routes (or to all routes) when the pointer leaves the hovered one.
-let unhoverTimer = null;
-function unhover() { clearTimeout(unhoverTimer); if (openPopup?.isOpen?.()) return; if (openStopId && hlBase) highlight(hlBase, true); else if (!openStopId) highlight([]); }
-const unhoverSoon = () => { clearTimeout(unhoverTimer); unhoverTimer = setTimeout(unhover, 220); };
+function unhover() { if (openPopup?.isOpen?.()) return; if (openStopId && hlBase) highlight(hlBase, true); else if (!openStopId) highlight([]); }
 function routeTipRow(r, withDesc) {
   return `<div class="t-route">${chip(r)}<div><p><strong>${esc(r.long_name)}</strong></p>${withDesc && r.description ? `<p class="t-desc">${esc(r.description)}</p>` : ""}<p class="t-freq">${esc(freqText(r))}</p></div></div>`;
 }
@@ -3885,18 +3878,20 @@ function plannerHtml() {
   return `<div class="scroll planner">
     <div class="pl-fields">
       <div class="pl-field"><span class="pl-dot from" aria-hidden="true"></span><label for="pl-from" class="sr-only">From</label>
-        <span class="pl-inwrap"><input id="pl-from" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-from-list" placeholder="Starting point: address, place or stop" value="${v(planState.from)}" autocomplete="off">
+        <span class="pl-inwrap"><input id="pl-from" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-from-list" placeholder="Choose starting point" value="${v(planState.from)}" autocomplete="off">
           <button type="button" class="pl-x" data-clear="from" aria-label="Clear starting point" ${planState.from ? "" : "hidden"}>×</button></span>
         <button type="button" class="pl-me" id="pl-me" title="Use my location" aria-label="Use my location">${ICON.locate}</button>
         <ul id="pl-from-list" class="pl-list" role="listbox" hidden></ul></div>
       <div class="pl-field"><span class="pl-dot to" aria-hidden="true"></span><label for="pl-to" class="sr-only">To</label>
-        <span class="pl-inwrap"><input id="pl-to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-to-list" placeholder="Where to? Address, place or stop" value="${v(planState.to)}" autocomplete="off">
+        <span class="pl-inwrap"><input id="pl-to" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pl-to-list" placeholder="Choose destination" value="${v(planState.to)}" autocomplete="off">
           <button type="button" class="pl-x" data-clear="to" aria-label="Clear destination" ${planState.to ? "" : "hidden"}>×</button></span>
         <button type="button" class="pl-me" id="pl-swap" title="Swap From and To" aria-label="Swap From and To">${ICON.swap}</button>
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
-    ${!planState.from && navigator.geolocation ? `<button type="button" class="pl-mappick" id="pl-usemine">${ICON.locate}Start from my location</button>` : ""}
-    <button type="button" class="pl-mappick" id="pl-mappick">${ICON.place}Pick start and finish on the map</button>
+    <div class="pl-shortcuts">
+      ${!planState.from && navigator.geolocation ? `<button type="button" class="pl-chipbtn" id="pl-usemine">${ICON.locate}My location</button>` : ""}
+      <button type="button" class="pl-chipbtn" id="pl-mappick">${ICON.place}Choose on map</button>
+    </div>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
       <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
@@ -3909,7 +3904,7 @@ function plannerHtml() {
     </div>
     <div class="pl-prefs" role="group" aria-label="Trip preferences">
       <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Wheelchair-accessible stops</label>
-      <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus (bike-friendly routes; the bus takes the hills)</label>
+      <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus</label>
     </div>
     <div id="pl-results" aria-live="polite">${planResultsHtml()}</div>
   </div>`;
