@@ -378,6 +378,7 @@
   /* Long stop names that should stay on one line (the Downtown Transit Center's bays): shrunk to fit instead. */
   .tl-fit { display: block; white-space: nowrap; overflow: hidden; }
   #map.picking .mapboxgl-canvas-container, #map.picking .mapboxgl-canvas { cursor: crosshair !important; }
+  #map .mapboxgl-canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } /* press-and-hold drops a pin, not a menu */
   #spot-bar button { border: 0; background: #fff; color: var(--ink); border-radius: 3px; padding: 4px 10px; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; }
   .ctrl-tip { position: absolute; z-index: 6; transform: translateY(-50%); background: var(--ink); color: #fff; font-size: .78rem; font-weight: 600;
     padding: 6px 10px; border-radius: 3px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); }
@@ -941,7 +942,7 @@ function ctrlHint(text, selector = ".expand-ctrl:not([hidden]) .expand-btn", kee
   const hintOnce = () => { if (hinted) return; hinted = true;
     setTimeout(() => {
       ctrlHint("See service near your current location", ".mapboxgl-ctrl-geolocate", true);
-      ctrlHint(`${tapOrClick()} a location on the map to see nearby service`, ".spot-btn", true);
+      ctrlHint(isPhone() || tapOrClick() === "Tap" ? "Press and hold the map for nearby service and directions" : "Click anywhere on the map for nearby service and directions", ".spot-btn", true);
       ctrlHint(isFullscreen() || new URLSearchParams(location.search).get("full") === "1" ? "Minimize" : "Expand to full screen", ".expand-ctrl:not([hidden]) .expand-btn", true);
     }, 500); };
   // Every time the page loads (so riders always learn full screen is an option), but not in the full-page tab.
@@ -2527,8 +2528,32 @@ function showTip(pt, html) {
 }
 function hideTip() { tip.hidden = true; }
 
+// ---------- Drop a pin anywhere (nearby service + Directions) ----------
+// Computers: click an empty spot (or right-click anywhere). Phones: press and hold anywhere on the map.
+const canDropPin = () => view === "routes" && !routeParam && !three.on && !followState && !pickingSpot;
+let pinDroppedAt = 0;
+function dropPin(c) { pinDroppedAt = Date.now(); hideTip(); if (openPopup) openPopup.remove(); showNearby(c, "Service near pinned location", null, { pinned: true }); }
+// Was something open when the click began? (Mapbox closes popups before the click arrives, so check on press.)
+const downState = { busy: false };
+map.on("mousedown", () => { downState.busy = !!openStopId || !!busFocus || !!openPopup?.isOpen?.(); });
+map.on("contextmenu", (e) => { if (canDropPin()) { e.preventDefault?.(); closeStop(); dropPin([e.lngLat.lng, e.lngLat.lat]); } });
+{
+  const cont = map.getCanvasContainer(); let timer = null, start = null;
+  cont.addEventListener("touchstart", (e) => {
+    clearTimeout(timer); start = null;
+    if (e.touches.length !== 1 || !canDropPin()) return;
+    const r = cont.getBoundingClientRect(); start = [e.touches[0].clientX - r.left, e.touches[0].clientY - r.top];
+    timer = setTimeout(() => { const ll = map.unproject(start); navigator.vibrate?.(15); closeStop(); dropPin([ll.lng, ll.lat]); }, 550);
+  }, { passive: true });
+  cont.addEventListener("touchmove", (e) => {
+    if (!start) return; const r = cont.getBoundingClientRect(), t = e.touches[0];
+    if (e.touches.length > 1 || Math.hypot(t.clientX - r.left - start[0], t.clientY - r.top - start[1]) > 10) clearTimeout(timer); // panning or pinching
+  }, { passive: true });
+  ["touchend", "touchcancel"].forEach((ev) => cont.addEventListener(ev, () => clearTimeout(timer), { passive: true }));
+}
 map.on("click", (e) => {
   if (!map.getLayer("route-lines")) return;
+  if (Date.now() - pinDroppedAt < 700) return; // the end of a press-and-hold isn't also a tap
   if (view === "reach" && !routeParam) { // Travel time map: the click is the starting point
     reachState.from = { c: [e.lngLat.lng, e.lngLat.lat], label: nearestStop([e.lngLat.lng, e.lngLat.lat], 300) ? `Near ${nearestStop([e.lngLat.lng, e.lngLat.lat], 300).name}` : "Point on map" };
     buildSystemPanel(); computeReach(); return;
@@ -2560,10 +2585,14 @@ map.on("click", (e) => {
   const freq = view === "frequency" && !routeParam;
   const clickable = freq ? ["buses", "freq-lines", "freq-low"] : ["buses", "detour-temp", "stops", "route-lines"].filter((l) => map.getLayer(l));
   const f = map.queryRenderedFeatures(box, { layers: clickable })[0];
+  // Computers: clicking an empty spot drops a pin there, with nearby service and Directions (as in Google Maps) --
+  // unless the click is closing something that was open (a stop, a popup or a selected bus): that click just closes it.
+  const wasBusy = downState.busy;
   // Clicking anywhere except another stop closes the stop panel.
   if (f?.layer.id !== "stops" && f?.layer.id !== "detour-temp") closeStop();
   // Clicking anywhere that isn't a bus lets a clicked bus go: the route list goes back to what it was.
   if (busFocus && f?.layer.id !== "buses") restoreBusFocus();
+  if (!f && !wasBusy && !isPhone() && Date.now() - pinDroppedAt > 700) { const c = [e.lngLat.lng, e.lngLat.lat]; if (canDropPin()) return dropPin(c); }
   if (!f) return;
   const p = f.properties;
   hideTip();
