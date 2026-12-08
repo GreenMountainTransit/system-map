@@ -855,7 +855,7 @@ const feedRange = (() => {
   const d = [...cal.cal.flatMap((c) => [c.a, c.b]), ...Object.keys(cal.ex)].filter(Boolean).sort(), f = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}`;
   return d.length ? { start: f(d[0]), end: f(d[d.length - 1]) } : null;
 })();
-write("routes.json", { tripCosts: routeInfo.trip_costs || null, electricBuses: (Array.isArray(routeInfo.electric_buses) ? routeInfo.electric_buses : []).map((x) => String(x).trim()).filter(Boolean), built: todayNY, feed: feedRange,
+write("routes.json", { tripCosts: routeInfo.trip_costs || null, transitApp: typeof routeInfo.transit_app_link === "string" ? routeInfo.transit_app_link.trim() : "", electricBuses: (Array.isArray(routeInfo.electric_buses) ? routeInfo.electric_buses : []).map((x) => String(x).trim()).filter(Boolean), built: todayNY, feed: feedRange,
   ...(process.env.PREVIEW_FEED ? { preview: { date: todayNY, url: process.env.PREVIEW_FEED, made: new Date().toISOString() } } : {}), groups: (routeInfo.groups || []).map(({ id, name, default: d, collapsed }) => ({ id, name, default: d, collapsed })), routes: routeList, stops: routeStops });
 write("calendar.json", cal);
 write("headsigns.json", headsigns);
