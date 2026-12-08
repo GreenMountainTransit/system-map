@@ -4864,10 +4864,10 @@ function planResultsHtml() {
   const busFirst = entries.filter((e) => e.bus), bestArr = busFirst.length ? busFirst.reduce((a, b) => (byArrival(a, b) <= 0 ? a : b)) : null;
   // Walking or biking is "faster than the bus" only when it takes less time than the quickest bus trip (not merely
   // when it gets there sooner because the next bus is hours away, e.g. late at night).
-  // (If the next bus is within two hours, by when you'd get there; if it's hours away, by how long each takes.)
+  // Compared by how long each takes, door to door (never counting the wait before a bus leaves: the cards show "Leave
+  // in ..." for that), so a 40-minute walk is never called faster than a 24-minute bus trip.
   const quickBus = busFirst.length ? Math.min(...busFirst.map((e) => e.arrive - e.depart)) : Infinity;
-  const soonBus = busFirst.some((e) => e.depart - start <= 7200);
-  const beatsBus = (e) => !e.bus && !e.extra && (soonBus ? !bestArr || byArrival(e, bestArr) < 0 : e.arrive - e.depart < quickBus);
+  const beatsBus = (e) => !e.bus && !e.extra && e.arrive - e.depart < quickBus;
   if (sort === "fastest" && !r.arriveBy) entries.sort((x, y) => (beatsBus(y) - beatsBus(x)) || (x.bus !== y.bus ? (x.bus ? -1 : 1) : (!!x.extra - !!y.extra))
     || (x.bus ? x.depart - y.depart || x.arrive - y.arrive : byArrival(x, y)));
   else if (sort === "fastest") entries.sort((x, y) => (!!x.extra - !!y.extra) || travel(x) - travel(y) || byArrival(x, y) || (x.bus === y.bus ? 0 : x.bus ? -1 : 1));
