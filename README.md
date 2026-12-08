@@ -57,6 +57,8 @@ Route page (route number at the end). Route pages opened this way have no "All r
   width="100%" height="650" style="border:0" loading="lazy" allow="geolocation; fullscreen" allowfullscreen></iframe>
 ```
 
+The browser's Back and Forward buttons (and swiping back on a phone) step through the map's own views: each new tab, opened stop or "Service near…" panel, opened trip, or change to which routes show is a history step, so Back returns to the previous view instead of leaving the map.
+
 Embedded on a web page, the system map first shows a light start card (`embed-card.html`): a picture of the routes with **Open live map** and **Plan a trip**. On a computer the map then loads right there in the frame; on a phone it opens on its own page, where the swipe-up panel works like Google Maps (a full map in a small box on a scrolling page is hard to use with a finger). Until someone asks for the map, nothing loads from Mapbox or the live-data relay, so the homepage stays quick and Mapbox only counts visitors who use the map. Embedded route maps (`?route=`) skip the card; so does adding `?live=1` to an embed address.
 
 Keep `allow="geolocation; fullscreen" allowfullscreen` so the locate button and the **Expand** button (bottom right) work inside the page. Expand uses the browser's full-screen mode; on iPhones, or embeds without that permission, it opens the map as its own page and **Minimize** returns to the page it came from.
