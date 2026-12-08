@@ -4598,51 +4598,60 @@ async function pageTrips(dir) {
   const ul = document.querySelector("#pl-results .pl-opts");
   ul?.classList.remove("pg-bump-earlier", "pg-bump-later"); ul?.classList.add(`pg-out-${dir}`); // the top card flies off
   const shown = wait(240);
-  const firstRide = (o) => o.legs.find((l) => l.kind === "ride").dep; // when its first bus leaves
-  const first = Math.min(...busOpts.map(firstRide)), firstStart = Math.min(...busOpts.map((o) => tripTimes(o).start)), now = Date.now() / 1000;
+  // Search times use the planner's own "leave by" time for each trip (o.depart), never the times shown on the cards
+  // (those use street walking times, which can differ by a minute or two and would find the very same bus again).
+  const busOf = (x) => (x?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride"));
+  const hasBus = (x) => busOf(x).length > 0;
+  const firstLeave = (list) => Math.min(...list.map((o) => o.depart));
+  const cur = firstLeave(busOpts), now = Date.now() / 1000;
   const prefs = loadPrefs(), plan = async (q) => {
     try { return await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, prefs, elev: prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null, ...q }); }
     catch { return null; }
   };
-  const hasBus = (x) => (x?.options || []).some((o) => o.legs.some((l) => l.kind === "ride"));
   let day = off, at = null, note = null;
-  if (dir === "later") {
-    at = firstStart + 60; // a minute too late for the first trip shown
-    let next = await plan({ depart: at, dayOffset: off });
-    for (let tries = 0; !hasBus(next) && !next?.next && tries < 6; tries++) { // a gap in service: keep looking, half an hour at a time
-      at += 1800; next = await plan({ depart: at, dayOffset: off });
-    }
-    if (hasBus(next)) at = Math.max(at, Math.min(...next.options.filter((o) => o.legs.some((l) => l.kind === "ride")).map((o) => tripTimes(o).start)) - 60);
-    if (!hasBus(next)) { // that was the last one: on to the next day with buses, from its first trip
-      if (next?.next) { day = next.next.dayOffset; at = next.next.depart - 60; note = `No more trips ${off ? "on " + weekdayOf(off) : "today"}. Showing ${dayWord(day)}’s trips.`; }
-      else at = null;
-    }
-  } else {
-    const arrives = busOpts.map((o) => o.arrive).filter(isFinite);
-    const prev = await plan({ arriveBy: Math.min(...arrives) - 60, dayOffset: off });
-    const earlier = (prev?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride") && firstRide(o) < first && tripTimes(o).start < firstStart - 30).map((o) => tripTimes(o).start - 60);
-    at = earlier.length ? Math.max(...earlier) : null; // the nearest earlier departure, so no trip is skipped
-    if (at == null && off > 0) { // the first trip of a later day: back to the day before, from its last trips
-      day = off - 1;
-      let starts = [];
-      for (const h of [24.5, 22, 19.5, 17]) { // the planner looks a few hours back from an arrival time, so step back until buses turn up
-        const last = await plan({ arriveBy: GMTPlanner.dayAt(day).midnight + h * 3600, dayOffset: day });
-        starts = (last?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride")).map((o) => tripTimes(o).start - 60);
-        if (starts.length) break;
+  try {
+    if (dir === "later") {
+      at = cur + 60; // a minute too late for the first trip shown
+      let next = await plan({ depart: at, dayOffset: off });
+      for (let tries = 0; tries < 8; tries++) {
+        if (hasBus(next) && firstLeave(busOf(next)) > cur) break; // a genuinely later departure
+        if (hasBus(next)) at = Math.max(at + 60, firstLeave(busOf(next)) + 60); // the same bus again: step past it
+        else if (!next?.next) at += 1800; // a gap in service: look half an hour later
+        else break; // no more buses that day
+        next = await plan({ depart: at, dayOffset: off });
       }
-      at = starts.length ? Math.max(...starts) : null;
-      if (at != null) note = `Showing ${dayWord(day)}’s last trips.`;
+      if (hasBus(next) && firstLeave(busOf(next)) > cur) at = Math.max(at, firstLeave(busOf(next)) - 30);
+      else if (next?.next) { day = next.next.dayOffset; at = next.next.depart - 60; note = `No more trips ${off ? "on " + weekdayOf(off) : "today"}. Showing ${dayWord(day)}’s trips.`; }
+      else at = null;
+    } else {
+      // Search from a little before the first trip shown, further back each time, until an earlier departure turns up;
+      // then show from the nearest one, so no trip is skipped.
+      for (const back of [900, 1800, 3600, 7200, 14400]) {
+        if (!off && cur - back < now - 3600) { if (back > 900) break; }
+        const earlier = busOf(await plan({ depart: cur - back, dayOffset: off })).map((o) => o.depart).filter((t) => t < cur - 30);
+        if (earlier.length) { at = Math.max(...earlier) - 30; break; }
+      }
+      if (at == null && off > 0) { // the first trip of a later day: back to the day before, from its last trips
+        day = off - 1;
+        let starts = [];
+        for (const h of [24.5, 22, 19.5, 17]) { // the planner looks a few hours back from an arrival time, so step back until buses turn up
+          starts = busOf(await plan({ arriveBy: GMTPlanner.dayAt(day).midnight + h * 3600, dayOffset: day })).map((o) => o.depart - 30);
+          if (starts.length) break;
+        }
+        at = starts.length ? Math.max(...starts) : null;
+        if (at != null) note = `Showing ${dayWord(day)}’s last trips.`;
+      }
+      if (at != null && day === 0 && at < now - 60) at = (day !== off || cur > now + 120) ? now : null; // trips that have left can't be caught
+      if (at != null && day === 0 && day !== off && at === now) note = null;
     }
-    if (at != null && day === 0 && at < now - 60) at = (day !== off || first > now + 120) ? now : null; // trips that have left can't be caught
-    if (at != null && day === 0 && day !== off && at === now) note = null;
-  }
+  } catch { at = null; }
   await shown;
   if (at == null) {
     pageBusy = false; planState.paging = null;
     bumpPager(dir, dir === "later" ? "No later trips found" : off ? "No earlier trips" : "These are the next trips");
     return false;
   }
-  planState.dayOffset = day; planState.when = day || at > now + 60 ? "at" : "now"; planState.time = hhmmOf(at, day, dir === "later");
+  planState.dayOffset = day; planState.when = day || at > now + 60 ? "at" : "now"; planState.time = hhmmOf(at, day);
   planState.selected = 0; planState.expanded = false; planState.alt = null;
   planState.paging = dir; planState.pageNote = note; swipeHint.done = true;
   const sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
