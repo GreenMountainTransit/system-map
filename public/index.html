@@ -179,10 +179,33 @@
   .pl-cost { margin: 0 12px 12px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: #f7f9f8; font-size: .82rem; }
   .pl-cost p { margin: 0; } .pl-cost strong { color: var(--live); }
   #pl-results .pl-sort { margin-top: 10px; }
-  .pl-share { display: flex; justify-content: flex-end; margin-top: 6px; }
-  .pl-share button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 4px 11px;
+  /* Share, on each bus trip card: sits in the card's bottom-right corner (the card itself is a button, so it's beside it) */
+  .pl-opt { position: relative; }
+  .pl-badges { display: block; min-height: 24px; padding-right: 84px; }
+  .pl-badges:empty { min-height: 24px; }
+  .pl-cshare { position: relative; z-index: 1; display: flex; align-items: center; gap: 4px; width: fit-content; margin: -36px 10px 10px auto; border: 1px solid #c9d3cc;
+    background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: .74rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
+  .pl-cshare:hover { background: var(--hover); } .pl-cshare svg { width: 13px; height: 13px; }
+  /* Earlier / Later trips */
+  .pl-pager { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 10px 0 8px; }
+  .pl-pager button { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 4px 10px 4px 6px;
     font: inherit; font-size: .76rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
-  .pl-share button:hover { background: var(--hover); } .pl-share svg { width: 14px; height: 14px; }
+  .pl-pager button[data-page=later] { padding: 4px 6px 4px 10px; }
+  .pl-pager button:hover { background: var(--hover); }
+  .pl-pager svg { width: 15px; height: 15px; } .pl-pager [data-page=earlier] svg { transform: rotate(90deg); } .pl-pager [data-page=later] svg { transform: rotate(-90deg); }
+  .pl-pager-at { font-size: .76rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
+  .pl-opts { transition: transform .18s ease, opacity .18s ease; }
+  .pl-opts.pg-out-later { transform: translateX(-40%); opacity: 0; } .pl-opts.pg-out-earlier { transform: translateX(40%); opacity: 0; }
+  .pl-opts.pg-in-later { animation: pgInLater .26s ease-out; } .pl-opts.pg-in-earlier { animation: pgInEarlier .26s ease-out; }
+  @keyframes pgInLater { from { transform: translateX(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes pgInEarlier { from { transform: translateX(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+  .pl-opts.pg-bump-later { animation: pgBumpL .35s ease; } .pl-opts.pg-bump-earlier { animation: pgBumpE .35s ease; }
+  @keyframes pgBumpL { 30% { transform: translateX(-14px); } 60% { transform: translateX(5px); } }
+  @keyframes pgBumpE { 30% { transform: translateX(14px); } 60% { transform: translateX(-5px); } }
+  .pl-opts.pg-hint { animation: pgHint 1.3s ease; }
+  @keyframes pgHint { 18% { transform: translateX(-46px); } 36% { transform: translateX(0); } 52% { transform: translateX(-18px); } 68%, 100% { transform: none; } }
+  #pl-results { overflow-x: clip; }
+  #pl-results .src { margin: 10px 0 0; font-size: .74rem; color: var(--muted); }
    
    
   .pl-cost-sub { margin-top: 3px !important; font-size: .76rem; color: var(--muted); } .pl-cost-sub strong { color: var(--ink); } .pl-cost-sub b { color: var(--live); }
@@ -870,10 +893,15 @@ function saveViewState() {
 }
 // A link to this trip for someone else: the planner with the same start, destination, day and time. A "My location"
 // start goes along as the sender's spot, renamed so it doesn't read as the other person's own location.
-function shareTripUrl() {
+function shareTripUrl(opt) {
   const st = JSON.parse(decodeURIComponent(escape(atob(saveViewState()))));
   st.v = "plan"; st.o = null; st.n = null; st.h = [];
   if (st.pl?.f?.l === "My location") st.pl.f.l = "Shared starting point";
+  const o = planState.result?.options?.[opt];
+  if (st.pl && o) { // that very trip, opened: searched from its own departure time so it's still in the list
+    Object.assign(st.pl, { s: opt, e: 1, a: null, k: tripKey(o) });
+    if (st.pl.w === "now") { st.pl.w = "at"; st.pl.tm = hhmmOf(o.depart, 0); }
+  }
   return `${location.origin}${location.pathname}?full=1&s=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(st)))))}`;
 }
 // Wait for a camera move to finish (or the map to finish loading), but never long: live buses keep the map busy,
@@ -909,7 +937,8 @@ async function restoreViewState(raw = new URLSearchParams(location.search).get("
       buildSystemPanel();
       if (planState.from && planState.to) {
         await planTrip();
-        planState.selected = Math.min(pl.s || 0, Math.max(0, (planState.result?.options?.length || 1) - 1)); planState.expanded = !!pl.e; planState.alt = pl.a || null;
+        const byKey = pl.k ? (planState.result?.options || []).findIndex((o) => tripKey(o) === pl.k) : -1; // a shared trip: the same buses
+        planState.selected = byKey >= 0 ? byKey : Math.min(pl.s || 0, Math.max(0, (planState.result?.options?.length || 1) - 1)); planState.expanded = !!pl.e; planState.alt = pl.a || null;
         const el = document.getElementById("pl-results"); if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); }
         drawPlan(false); fetchWalks(selectedOption());
       }
@@ -4238,11 +4267,90 @@ function planDepart() {
   const [h, m] = planState.time.split(":").map(Number);
   return GMTPlanner.dayAt(off).midnight + h * 3600 + m * 60;
 }
+// The buses a trip uses (to find the same trip again), and a time of day as "HH:MM" for the time menus.
+const tripKey = (o) => o.legs.filter((l) => l.kind === "ride").map((l) => l.trip).join(">");
+function hhmmOf(t, off, up) {
+  const x = (t - GMTPlanner.dayAt(off).midnight) / 60, m = Math.max(0, Math.min(24 * 60 - 1, up ? Math.ceil(x) : Math.floor(x)));
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+// Earlier / Later trips, like turning a page: later starts the search just after the first trip shown leaves; earlier
+// looks for the trips that leave before it (trips that have already left today aren't offered).
+let pageBusy = false;
+async function pageTrips(dir) {
+  const r = planState.result, off = planState.dayOffset || 0;
+  const busOpts = (r?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride"));
+  if (pageBusy || !busOpts.length || !planState.from || !planState.to) return;
+  const firstRide = (o) => o.legs.find((l) => l.kind === "ride").dep; // when its first bus leaves
+  const first = Math.min(...busOpts.map(firstRide)), now = Date.now() / 1000;
+  let at;
+  if (dir === "later") at = Math.min(...busOpts.map((o) => tripTimes(o).start)) + 60; // a minute too late for the first trip shown
+  else {
+    pageBusy = true;
+    try { // the trips that get there just before the first one shown, then the earliest of those that leaves on an earlier bus
+      const prefs = loadPrefs(), arrives = busOpts.map((o) => o.arrive).filter(isFinite);
+      const prev = await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, arriveBy: Math.min(...arrives) - 60, prefs, dayOffset: off,
+        elev: prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null });
+      const earlier = (prev?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride") && firstRide(o) < first).map((o) => tripTimes(o).start - 60);
+      at = earlier.length ? Math.max(...earlier) : null; // the nearest earlier departure, so no trip is skipped
+    } catch { at = null; }
+    pageBusy = false;
+    if (at != null && !off && at < now - 60) at = first > now + 120 ? now : null; // trips that have already left can't be caught
+    if (at == null) { bumpPager("earlier", off ? "No earlier trips that day" : "These are the next trips"); return; }
+  }
+  planState.when = "at"; planState.time = hhmmOf(at, off, dir === "later");
+  planState.selected = 0; planState.expanded = false; planState.alt = null;
+  const sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
+  buildSystemPanel(); const sc2 = document.querySelector("#panel .scroll"); if (sc2) sc2.scrollTop = y;
+  planState.paging = dir; swipeHint.done = true;
+  await planTrip(); navCommit?.();
+}
+// Nothing more that way: a small shake and a short note where the times are.
+function bumpPager(dir, note) {
+  const ul = document.querySelector("#pl-results .pl-opts"), at = document.querySelector(".pl-pager-at");
+  ul?.classList.remove("pg-bump-earlier", "pg-bump-later"); void ul?.offsetWidth; ul?.classList.add(`pg-bump-${dir}`);
+  if (at) { const was = at.textContent; at.textContent = note; setTimeout(() => { if (at.isConnected) at.textContent = was; }, 2200); }
+}
+// Phones: swipe the list of trips sideways -- left for later trips, right for earlier ones. The list follows the finger.
+function wireTripSwipe() {
+  const ul = document.querySelector("#pl-results .pl-opts");
+  if (!ul || !isPhone() || !document.querySelector(".pl-pager")) return;
+  let s = null;
+  ul.addEventListener("touchstart", (e) => { if (e.touches.length === 1) s = { x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, side: null }; }, { passive: true });
+  ul.addEventListener("touchmove", (e) => {
+    if (!s) return;
+    const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
+    if (s.side == null) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; s.side = Math.abs(dx) > Math.abs(dy) * 1.3; }
+    if (!s.side) { s = null; return; } // an up-down scroll: leave it alone
+    e.preventDefault(); s.dx = dx;
+    ul.style.transition = "none"; ul.style.transform = `translateX(${dx * 0.6}px)`; ul.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 500));
+  }, { passive: false });
+  const end = () => {
+    if (!s) return; const dx = s.dx, side = s.side; s = null;
+    ul.style.transition = ""; ul.style.transform = ""; ul.style.opacity = "";
+    if (!side || Math.abs(dx) < 60) return;
+    const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; // the swipe isn't a tap on a card
+    ul.addEventListener("click", block, true); setTimeout(() => ul.removeEventListener("click", block, true), 400);
+    pageTrips(dx < 0 ? "later" : "earlier");
+  };
+  ul.addEventListener("touchend", end); ul.addEventListener("touchcancel", end);
+}
+// The first time trips show on a phone, the list nudges sideways once, so riders see it can be swiped.
+function swipeHint() {
+  if (swipeHint.done || !isPhone() || reduceMotion || sheetState === "collapsed") return;
+  if (!document.querySelector("#pl-results .pl-pager")) return;
+  swipeHint.done = true;
+  setTimeout(() => { // the list as it is by then (it's redrawn as walking times arrive)
+    const ul = document.querySelector("#pl-results .pl-opts"); if (!ul) return;
+    ul.classList.add("pg-hint"); setTimeout(() => ul.classList.remove("pg-hint"), 1500);
+  }, 900);
+}
 async function planTrip(force) {
   const out = () => document.getElementById("pl-results");
   drawPlan();
   if (!planState.from || !planState.to) { if (force && out()) out().innerHTML = `<p class="none">Choose where you’re starting and where you’re going.</p>`; return; }
-  if (out()) out().innerHTML = `<p class="none">Finding trips…</p>`;
+  const paging = planState.paging; planState.paging = null;
+  if (paging) out()?.querySelector(".pl-opts")?.classList.add(`pg-out-${paging}`);
+  else if (out()) out().innerHTML = `<p class="none">Finding trips…</p>`;
   try {
     const prefs = loadPrefs(), elev = prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null;
     planState.result = planState.when === "by" && planState.time
@@ -4260,7 +4368,10 @@ async function planTrip(force) {
     if (document.activeElement?.matches?.("#panel input")) document.activeElement.blur();
     snapSheet(document.getElementById("panel"), "half");
   }
+  if (paging) planState.pageIn = paging;
   if (out()) { out().innerHTML = planResultsHtml(); wirePlanResults(); }
+  if (!paging && isPhone() && sheetState !== "collapsed" && out()?.querySelector(".pl-pager")) setTimeout(() => showInTray(".pl-sort"), 350); // phones: the trips, not the form (once the tray settles)
+  if (!paging) queueMicrotask(swipeHint);
   // The trip drawn on the map is the one at the top of the list (the list is sorted by the chosen preference).
   const top = out()?.querySelector(".pl-card[data-opt]");
   if (top && +top.dataset.opt !== planState.selected) { planState.selected = +top.dataset.opt; out().innerHTML = planResultsHtml(); wirePlanResults(); }
@@ -4378,7 +4489,8 @@ function planResultsHtml() {
     const first = r.options.findIndex(useful);
     if (first >= 0) { planState.selected = first; queueMicrotask(() => { drawPlan(false); fetchWalks(selectedOption()); }); } // and draw it
   }
-  const entries = r.options.map((o, i) => [o, i]).filter(([o]) => useful(o)).map(([o, i]) => {
+  const seen = new Set(); // trips that look identical (same buses, same times) are listed once
+  const entries = r.options.map((o, i) => [o, i]).filter(([o]) => useful(o)).filter(([o]) => { const t = tripTimes(o), k = o.legs.map((l) => l.kind === "ride" ? l.short : l.kind[0]).join() + "@" + Math.round(t.start / 60) + "-" + Math.round(t.end / 60); return !seen.has(k) && seen.add(k); }).map(([o, i]) => {
     const tt = tripTimes(o), mins = (k) => o.legs.filter((l) => l.kind === k).reduce((a, l) => a + legSecs(l), 0), walkS = mins("walk"), bikeS = mins("bike");
     const chips = o.legs.map((l) => l.kind !== "ride" ? `<span class="pl-walk">${l.kind === "bike" ? ICON.bike : ICON.walk}${Math.max(1, Math.round(legSecs(l) / 60))}</span>`
       : `<span class="chip" style="background:${esc(l.color)};color:${esc(readableOn(l.color, l.text))}">${esc(l.short)}</span>` + (l.stayOn?.then
@@ -4393,7 +4505,7 @@ function planResultsHtml() {
           bikeS ? `${Math.max(1, Math.round(bikeS / 60))} min bike` : "",
           walkS ? `${Math.max(1, Math.round(walkS / 60))} min walk` : bikeS ? "" : "No walking"].filter(Boolean).join(" · ")}</span>
         ${r.prefs?.accessible ? accessNote(o) : ""}
-        @@BADGE@@</button>${open ? `${bikeBusIntro(o)}<ol class="pl-steps">${stepsHtml(o)}</ol>${bikeClimbHtml(o)}${costHtml(o)}` : ""}</li>`;
+        <span class="pl-badges">@@BADGE@@</span></button><button type="button" class="pl-cshare" data-share="${i}" aria-label="Share this trip">${ICON.share}<span>Share</span></button>${open ? `${bikeBusIntro(o)}<ol class="pl-steps">${stepsHtml(o)}</ol>${bikeClimbHtml(o)}${costHtml(o)}` : ""}</li>`;
     return { bus: true, arrive: tt.end, depart: tt.start, walk: walkS, rides: o.rides, html };
   });
   // Walk / Bike the whole way: arriving at start + travel time (or, for "Arrive by", leaving that long before).
@@ -4434,9 +4546,15 @@ function planResultsHtml() {
   const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"]]
     .map(([k, t]) => `<button type="button" role="radio" data-sort="${k}" aria-checked="${sort === k}">${t}</button>`).join("")}</div>` : "";
   const swipeNote = "";
-  const shareRow = planState.from && planState.to && entries.length ? `<div class="pl-share"><button type="button" id="pl-share">${ICON.share}<span>Share trip</span></button></div>` : "";
+  // Earlier / Later: page through departures (buttons; on phones also a sideways swipe on the list).
+  const firstDep = busEntries.length ? Math.min(...busEntries.map((e) => e.depart)) : null;
+  const pager = busEntries.length && !r.arriveBy ? `<div class="pl-pager">
+      <button type="button" data-page="earlier" aria-label="Earlier trips">${ICON.chevron}<span>Earlier</span></button>
+      <span class="pl-pager-at">From ${clock(firstDep)}</span>
+      <button type="button" data-page="later" aria-label="Later trips"><span>Later</span>${ICON.chevron}</button></div>` : "";
+  const pageIn = planState.pageIn ? ` pg-in-${planState.pageIn}` : ""; planState.pageIn = null;
   const dayNote = planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
-  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${shareRow}<ul class="pl-opts">${cards}</ul>
+  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}<ul class="pl-opts${pageIn}">${cards}</ul>
     <p class="src">${relayReady && !planState.dayOffset ? "Live bus times where available, otherwise the timetable" : "Times from GMT’s timetable"}. Walks up to about 10 min; transfers allow at least 2 min.</p>`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
@@ -4611,15 +4729,18 @@ function wirePlanResults() {
     planState.dayOffset = +b.dataset.nextDay; planState.when = "at"; planState.time = b.dataset.nextTime;
     buildSystemPanel(); planTrip();
   }));
-  const share = document.getElementById("pl-share");
-  if (share) share.onclick = async () => { // the phone's share sheet (text, email ...), or copy the link
-    const url = shareTripUrl(), title = `Bus trip: ${planState.from?.label || "Start"} to ${planState.to?.label || "destination"}`;
-    if (navigator.share && mobileOS()) { try { await navigator.share({ title, url }); } catch {} return; }
-    const label = share.querySelector("span");
+  document.querySelectorAll("[data-share]").forEach((b) => (b.onclick = async (e) => { // the phone's share sheet, or copy the link
+    e.stopPropagation();
+    const o = planState.result?.options?.[+b.dataset.share]; if (!o) return;
+    const url = shareTripUrl(+b.dataset.share), title = `Bus trip: ${planState.from?.label === "My location" ? "Shared starting point" : planState.from?.label || "Start"} to ${planState.to?.label || "destination"}`;
+    if (navigator.share && mobileOS()) { try { await navigator.share({ title, text: `${title}, leaving ${clock(tripTimes(o).start)}`, url }); } catch {} return; }
+    const label = b.querySelector("span");
     try { await navigator.clipboard.writeText(url); label.textContent = "Link copied"; }
     catch { window.prompt("Copy this link to share the trip:", url); return; }
-    setTimeout(() => { if (label.isConnected) label.textContent = "Share trip"; }, 2500);
-  };
+    setTimeout(() => { if (label.isConnected) label.textContent = "Share"; }, 2500);
+  }));
+  document.querySelectorAll("[data-page]").forEach((b) => (b.onclick = () => pageTrips(b.dataset.page)));
+  wireTripSwipe();
   document.querySelectorAll(".pl-sort [data-sort]").forEach((b) => (b.onclick = () => {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...loadPrefs(), sort: b.dataset.sort })); } catch {}
     // Different preferences use different searches (not merely different sorting).
@@ -5241,7 +5362,7 @@ function snapSheet(el, state) {
   el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? Math.round(H * 0.5) + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
   el.classList.toggle("plan-full", full && state === "open");
   const t = el.querySelector("#toggle"); if (t) t.setAttribute("aria-expanded", String(state !== "collapsed"));
-  if (el.id === "panel") updatePlanHint();
+  if (el.id === "panel") { updatePlanHint(); if (state !== "collapsed" && view === "plan" && planState.result) swipeHint(); }
 }
 // Drag the top of a sheet up or down; it settles at the nearest height. Dragging the stop sheet low closes it.
 let start_focusedSearch = false, startH = 0;
