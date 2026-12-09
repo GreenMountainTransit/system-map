@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>GMT system map</title>
 <meta name="description" content="Live map of Green Mountain Transit routes, stops, buses and arrival times.">
+<!-- Add to Home Screen: opens like an app, without the browser's address bar (see manifest.webmanifest) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GMT Map">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>
 // Embedded on a web page (e.g. the ridegmt.com homepage): show a light card first (embed-card.html) with "Open live map"
 // and "Plan a trip". Most homepage visitors came for something else, so the map, its live data and Mapbox's per-map
@@ -523,6 +531,8 @@
   .pl-again { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin-bottom: 6px; padding: 6px 10px; text-align: left; border: 1px solid var(--line);
     border-radius: 4px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
   .pl-again:hover { background: var(--hover); } .pl-again svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+  .home-add { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+  .home-how { font-size: .78rem; color: var(--ink); font-weight: 600; }
   .pl-again-row { position: relative; } .pl-again-row .pl-again { padding-right: 48px; }
   .pl-dots { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 4px; }
   .pl-dots:hover { background: var(--hover); color: var(--ink); } .pl-dots svg { width: 20px; height: 20px; }
@@ -790,7 +800,18 @@ const appNav = { ready: false, restoring: false, queued: false }; // Back/Forwar
 let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 // Electric buses (route-info.json "electric_buses"): a small lightning bolt beside their bus number.
 let electricBuses = new Set();
-let transitAppUrl = ""; // GMT's partner app, linked in the panel footer (route-info.json "transit_app_link")
+let transitAppUrl = "";
+// Home screen app (phones): opens full screen, like an app, without the address bar. Android offers its own install
+// prompt; iPhones need Share > Add to Home Screen, so the button explains that instead.
+const installedApp = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+let installPrompt = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest?.("#home-add"); if (!b) return;
+  if (installPrompt) { installPrompt.prompt(); try { await installPrompt.userChoice; } catch {} installPrompt = null; return; }
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  b.outerHTML = `<span class="home-how">${ios ? "Tap the Share button, then “Add to Home Screen.”" : "Open your browser’s menu (⋮), then “Add to Home screen” or “Install app.”"}</span>`;
+}); // GMT's partner app, linked in the panel footer (route-info.json "transit_app_link")
 const busName = (p) => { const n = String(p.label || p.id || "").trim();
   return `<span class="bus-id">Bus ${esc(n)}${electricBuses.has(n) ? ` ∙ <span class="ev">${ICON.bolt}Electric</span>` : ""}</span>`; }; // kept on one line
 const money2 = (x) => `$${Number(x) % 1 ? Number(x).toFixed(2) : Number(x)}`;
@@ -1385,7 +1406,7 @@ function stopFollow() {
     } else if (followState.model) { if (map.getLayer("bus3d-model")) map.removeLayer("bus3d-model"); try { map.removeModel?.(followState.model.id); } catch {} URL.revokeObjectURL(followState.model.url); }
     map.dragPan.enable(); if (three.on) map.dragRotate.enable();
     map.getCanvasContainer().style.touchAction = ""; // touch back to normal
-    map.scrollZoom.enable(); map.doubleClickZoom.enable(); map.touchZoomRotate.enable();
+    map.scrollZoom.enable(); map.doubleClickZoom.enable(); map.touchZoomRotate.enable(); if (!three.on) map.touchZoomRotate.disableRotation(); /* north up */
     setBasemapLabels(true);
   }
   followState = null; three.follow = null;
@@ -1752,7 +1773,7 @@ async function enterStopView(s) {
   bar.hidden = false;
   document.getElementById("stopview-exit").onclick = () => { exitStopView(true); closeStop(); };
   // From here the map is free to pan, zoom, tilt and turn; nothing holds the camera.
-  map.dragPan.enable(); map.dragRotate.enable(); map.scrollZoom.enable(); map.doubleClickZoom.enable(); map.touchZoomRotate.enable();
+  map.dragPan.enable(); map.dragRotate.enable(); map.scrollZoom.enable(); map.doubleClickZoom.enable(); map.touchZoomRotate.enable(); if (!three.on) map.touchZoomRotate.disableRotation(); /* north up */
 }
 function addStopSignLayer() {
   if (!map.getSource("stop-sign")) map.addSource("stop-sign", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -1775,7 +1796,24 @@ function toast(text) {
   document.getElementById("map").appendChild(t);
   setTimeout(() => t.classList.add("out"), 4500); setTimeout(() => t.remove(), 5200);
 }
-const geolocate = new mapboxgl.GeolocateControl({ showUserHeading: true, fitBoundsOptions: { maxZoom: 15 } });
+// Your location: the blue dot with its accuracy circle and a cone showing which way the phone is facing (like Google
+// Maps). The dot keeps updating as you move; the map follows until you move it yourself, and always stays north up.
+const geolocate = new mapboxgl.GeolocateControl({ trackUserLocation: true, showUserHeading: true, showAccuracyCircle: true,
+  positionOptions: { enableHighAccuracy: true }, fitBoundsOptions: { maxZoom: 15 } });
+let myFix = null, onFix = null, fixHandled = false; // latest position; a one-off request waiting for one; first fix acted on
+geolocate.on("trackuserlocationstart", () => { fixHandled = false; askCompass(); });
+// iPhones only share the compass after asking (from a tap); other phones share it freely.
+function askCompass() { try { DeviceOrientationEvent?.requestPermission?.().catch(() => {}); } catch {} }
+// Your location for the trip planner and "Service near you": from the blue dot when it's on (turning it on if needed).
+function withMyLocation(apply, fail) {
+  if (myFix && Date.now() - myFix.t < 60000) return apply(myFix.c);
+  onFix = apply;
+  const st = geolocate._watchState;
+  if (!st || st === "OFF") { try { askCompass(); geolocate.trigger(); return; } catch {} }
+  navigator.geolocation?.getCurrentPosition((p) => { if (onFix === apply) { onFix = null; apply([p.coords.longitude, p.coords.latitude]); } },
+    () => { if (onFix === apply) { onFix = null; fail?.(); } }, { timeout: 10000, maximumAge: 60000 });
+}
+geolocate.on("error", () => { if (onFix) { onFix = null; document.getElementById("announce").textContent = "Couldn’t get your location."; const b = document.getElementById("pl-from"); if (b && !b.value) b.placeholder = "Choose starting point"; } });
 map.addControl(geolocate, "top-right");
 // "?" in the top-left corner: Helpful hints. Shows a label beside every map button; click ? again to hide them.
 map.addControl({
@@ -1887,8 +1925,11 @@ const HOVER_LABELS = {
 }
 geolocate.on("geolocate", (e) => {
   const here = [e.coords.longitude, e.coords.latitude];
+  myFix = { c: here, t: Date.now() };
+  if (onFix) { const f = onFix; onFix = null; fixHandled = true; f(here); return; } // the planner asked for it
+  if (fixHandled) return; // later updates just move the dot
+  fixHandled = true;
   if (view === "plan") { planState.from = { c: here, label: "My location" }; buildSystemPanel(); planTrip(); return; }
-  if (Date.now() < (openNearMe.quietUntil || 0)) return; // already showing it (opened on it, see openNearMe)
   setTimeout(() => showNearby(here, "Service near you", null), 400); // after the map moves to the rider
 });
 // "Service near you": nearby stops with one closest stop per route and direction.
@@ -2450,7 +2491,8 @@ function applyView() {
   const vis = (on) => (on ? "visible" : "none");
   ["tl-lines", "tl-glow", "tl-dots"].forEach((l) => map.getLayer(l) && map.setLayoutProperty(l, "visibility", vis(tlV)));
   document.body.classList.toggle("tl-on", tlV);
-  document.body.dataset.view = view; // (phones: the bus count line steps aside in the trip planner, for room) // (the service alerts button steps aside for the time-lapse clock)
+  document.body.dataset.view = view;
+  try { geolocate.options.fitBoundsOptions = { maxZoom: view === "plan" ? PLAN_POINT_ZOOM : 15 }; } catch {} // the location button: neighborhood level in the planner // (phones: the bus count line steps aside in the trip planner, for room) // (the service alerts button steps aside for the time-lapse clock)
   if (tlV) startTimelapse(); else stopTimelapse();
   ["freq-casing", "freq-lines", "freq-low"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(freq)));
   ["route-glow", "route-casing", "route-lines", "route-arrows"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(routesOn)));
@@ -2932,7 +2974,7 @@ map.on("click", (e) => {
     else planState.to = place;
     // Show the pin right away (before any trip is found), and zoom in a little toward it -- not far.
     map.getSource("plan")?.setData(planGeo());
-    if (first && !planState.to) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, 15), duration: reduceMotion ? 0 : 500 });
+    if (first && !planState.to) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, PLAN_POINT_ZOOM), duration: reduceMotion ? 0 : 500 });
     updatePlanHint();
     buildSystemPanel();
     planTrip(); // (with both points set, planTrip lowers the phone tray to halfway and zooms to the trip)
@@ -4379,9 +4421,10 @@ async function openNearMe() {
   navigator.geolocation.getCurrentPosition((p) => {
     const here = [p.coords.longitude, p.coords.latitude], near = nearestStop(here, 8000);
     if (!near || view !== "routes" || openStopId || sheetState === "open") return; // far away, or the rider has moved on
-    openNearMe.quietUntil = Date.now() + 15000; // the blue dot comes from the location button; the panel from here
-    try { geolocate.trigger(); } catch {}
-    showNearby(here, "Service near you", null);
+    // The blue dot (location button), then the nearby panel once it has a fix -- after which moving the map is the
+    // rider's: the dot keeps updating without pulling the map back.
+    onFix = (c) => showNearby(c, "Service near you", null);
+    try { geolocate.trigger(); } catch { onFix = null; showNearby(here, "Service near you", null); }
   }, () => {}, { timeout: 8000, maximumAge: 120000 });
 }
 async function autoStart() {
@@ -4390,10 +4433,10 @@ async function autoStart() {
   const done = () => { autoStarting = false; updatePlanHint(); };
   let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
   if (st !== "granted") return done();
-  navigator.geolocation.getCurrentPosition((p) => {
-    if (!planState.from && view === "plan" && !typingStart()) { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); if (planState.to) planTrip(); }
+  withMyLocation((c) => {
+    if (!planState.from && view === "plan" && !typingStart()) { planState.from = { c, label: "My location" }; buildSystemPanel(); if (planState.to) planTrip(); else zoomToStart(c); }
     done();
-  }, done, { timeout: 10000, maximumAge: 60000 });
+  }, done);
 }
 // "Directions" to a place: it becomes the destination; the start is your location if this browser already allows
 // location access (as in Google Maps), otherwise the From box is ready for typing. On a route page, this opens the
@@ -4424,10 +4467,10 @@ async function goDirections(place) {
   try { state = (await navigator.permissions?.query({ name: "geolocation" }))?.state || "prompt"; } catch {}
   if (!navigator.geolocation || state === "denied") return typeStart();
   if (box() && !box().value) box().placeholder = "Finding your location…";
-  navigator.geolocation.getCurrentPosition((p) => {
+  withMyLocation((c) => {
     if (typingStart() || (planState.from && planState.from.label !== "My location") || view !== "plan") { if (box()) box().placeholder = "Choose starting point"; return; }
-    planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); planTrip();
-  }, typeStart, { timeout: 10000, maximumAge: 60000 });
+    planState.from = { c, label: "My location" }; buildSystemPanel(); planTrip();
+  }, typeStart);
 }
 // A link from a route page: ?view=plan&to=lon,lat&toLabel=...
 {
@@ -4478,10 +4521,9 @@ function wirePlanner() {
   planCombobox("from"); planCombobox("to");
   document.getElementById("pl-me").onclick = () => {
     if (!navigator.geolocation) return;
-    document.getElementById("pl-from").value = "Finding your location…";
-    navigator.geolocation.getCurrentPosition(
-      (p) => { planState.from = { c: [p.coords.longitude, p.coords.latitude], label: "My location" }; buildSystemPanel(); planTrip(); },
-      () => { document.getElementById("pl-from").value = ""; document.getElementById("announce").textContent = "Couldn’t get your location."; });
+    const box = document.getElementById("pl-from"); box.value = ""; box.placeholder = "Finding your location…";
+    withMyLocation((c) => { planState.from = { c, label: "My location" }; buildSystemPanel(); planTrip(); zoomToStart(c); },
+      () => { const b = document.getElementById("pl-from"); if (b) b.placeholder = "Choose starting point"; document.getElementById("announce").textContent = "Couldn’t get your location."; });
   };
   document.getElementById("pl-swap").onclick = () => { [planState.from, planState.to] = [planState.to, planState.from]; buildSystemPanel(); planTrip(); };
   document.getElementById("pl-day").onchange = (e) => {
@@ -5563,6 +5605,15 @@ function planGeo() {
   if (planState.to) f.push({ type: "Feature", properties: { kind: "end", color: "#c2410c", letter: "B", role: "To", name: planState.to.label || "" }, geometry: { type: "Point", coordinates: planState.to.c } });
   return { type: "FeatureCollection", features: f };
 }
+// Trip planner: your location (or a single chosen point) is shown at neighborhood level, not street level, so the rider
+// still sees the nearby routes and where they might be heading. (The trip itself is fitted once both ends are set.)
+const PLAN_POINT_ZOOM = 13.5;
+function zoomToStart(c) {
+  if (!c || planState.to) return;
+  const H = document.getElementById("wrap").clientHeight, panel = document.getElementById("panel");
+  const padding = isPhone() ? { top: 60, left: 20, right: 20, bottom: (sheetState === "collapsed" ? 140 : panel.offsetHeight) + 20 } : panelPad();
+  map.easeTo({ center: c, zoom: Math.min(Math.max(map.getZoom(), 12.5), PLAN_POINT_ZOOM), padding, duration: reduceMotion ? 0 : 700 });
+}
 function drawPlan(fit) {
   const geo = planGeo();
   map.getSource("plan")?.setData(geo);
@@ -5571,9 +5622,10 @@ function drawPlan(fit) {
     geo.features.forEach((ft) => (ft.geometry.type === "Point" ? [ft.geometry.coordinates] : ft.geometry.coordinates).forEach((c) => b.extend(c)));
     // Extra room at the top: the START/FINISH pins stand about 55 px above their points.
     const H = document.getElementById("wrap").clientHeight;
-    const base = isPhone() ? { top: 70, left: 30, right: 30, bottom: (sheetState === "half" ? Math.round(H * 0.5) : document.querySelector("#panel header")?.offsetHeight || 140) + 30 } : panelPad();
+    const base = isPhone() ? { top: 70, left: 30, right: 30, bottom: (sheetState === "half" ? document.getElementById("panel").offsetHeight || Math.round(H * 0.5) : document.querySelector("#panel header")?.offsetHeight || 140) + 30 } : panelPad();
     const pad = { ...base, top: (base.top || 0) + 60, left: (base.left || 0) + 20, right: (base.right || 0) + 20 };
-    map.fitBounds(b, { padding: pad, maxZoom: 16.5, duration: reduceMotion ? 0 : 700 });
+    const onePoint = geo.features.every((ft) => ft.geometry.type === "Point") && !(planState.from && planState.to);
+    map.fitBounds(b, { padding: pad, maxZoom: onePoint ? PLAN_POINT_ZOOM : 16.5, duration: reduceMotion ? 0 : 700 });
   }
 }
 
@@ -5920,10 +5972,11 @@ function reportFooter() {
   return `<footer class="report"><p>Times, trip plans and cost savings are estimates.</p>
     <p><a href="mailto:${REPORT_EMAIL}" class="report-link" target="_blank" rel="noopener">${ICON.mail}Report a problem with this map</a>
       <span class="report-addr">${REPORT_EMAIL}</span></p>
+    ${mobileOS() && !installedApp() ? `<p><button type="button" class="report-link home-add" id="home-add">${ICON.plus}Add this map to your home screen</button></p>` : ""}
     ${transitAppUrl ? `<p><a href="${esc(transitAppUrl)}" class="report-link" target="_blank" rel="noopener">${ICON.phone}On your phone? Get the Transit app ↗</a></p>` : ""}</footer>`;
 }
 document.addEventListener("click", (e) => {
-  const a = e.target.closest?.(".report-link"); if (!a || !a.href.startsWith("mailto:")) return;
+  const a = e.target.closest?.(".report-link"); if (!a || !a.href?.startsWith("mailto:")) return;
   const where = view === "plan" ? "Trip planner" : view === "frequency" ? "Frequency map" : routeParam ? `Route ${routes[routeParam]?.short_name || routeParam} page` : "Routes";
   let page = location.href; try { if (typeof saveViewState === "function") { const u = new URL(location.href); u.searchParams.set("s", saveViewState()); page = u.toString(); } } catch {}
   const body = `What went wrong?\n\n\n\n---\nView: ${where}${PREVIEW ? " (PREVIEW)" : ""}\nMap address: ${page}\nDevice: ${navigator.userAgent}`;
@@ -5977,7 +6030,7 @@ function draggable(el, handleSel) {
   el.addEventListener("pointerdown", (e) => {
     if (!isPhone() || !e.target.closest(handleSel)) return;
     if (e.target.closest("input, a, button, [role=option], .sp-close, .viewtoggle")) return;
-    start = { y: e.clientY, h: el.offsetHeight, moved: false };
+    start = { y: e.clientY, h: el.offsetHeight, moved: false, t: performance.now() };
     start_focusedSearch = document.activeElement?.id === "q";
   });
   addEventListener("pointermove", (e) => {
@@ -5989,22 +6042,27 @@ function draggable(el, handleSel) {
     el.classList.remove("collapsed"); el.classList.add("dragging");
     el.style.height = Math.max(90, Math.min(H * 0.92, start.h + dy)) + "px";
   });
-  const end = () => {
+  const end = (e) => {
     if (!start) return;
-    const moved = start.moved; startH = start.h; start = null;
+    const moved = start.moved, dist = Math.abs((e?.clientY ?? start.y) - start.y), ms = performance.now() - start.t; startH = start.h; start = null;
     el.classList.remove("dragging");
     if (!moved) return;
     el._dragged = true; setTimeout(() => (el._dragged = false), 50);
     if (document.activeElement?.id === "q" && !start_focusedSearch) document.activeElement.blur(); // a drag isn't a tap on search
-    // One swipe: up opens to three-quarters, down collapses (or closes the stop sheet).
-    const up = el.offsetHeight > startH;
-    if (el.id === "stop-panel") return stopSwipe(el, up);
-    snapSheet(el, up ? "open" : "collapsed");
+    const up = el.offsetHeight > startH, H = document.getElementById("wrap").clientHeight;
+    settleTray(el, up, dist > H * 0.28 || dist / Math.max(ms, 1) > 0.9);
   };
   addEventListener("pointerup", end); addEventListener("pointercancel", end);
 }
-// The stop panel, one swipe each way: up opens it all the way; down drops it to its small size, and from there closes it.
-function stopSwipe(el, up) {
+// Where a swipe on a tray ends up, like Google Maps and Transit: a short swipe moves one step (collapsed -> middle -> top,
+// and back); a long or fast swipe goes all the way. The stop panel: up opens it fully; down drops it to its small size,
+// and from there closes it.
+function settleTray(el, up, far) {
+  if (el.id === "stop-panel") return stopSwipe(el, up, far);
+  const steps = ["collapsed", "half", "open"], i = Math.max(0, steps.indexOf(sheetState));
+  snapSheet(el, far ? (up ? "open" : "collapsed") : steps[Math.max(0, Math.min(2, i + (up ? 1 : -1)))]);
+}
+function stopSwipe(el, up, far) {
   if (up) return snapSheet(el, "open");
   if ((el.dataset.snap || "half") === "compact") {
     const near = openStopId?.startsWith("near:"); stopNav = []; closeStop();
@@ -6042,10 +6100,12 @@ function swipeAnywhere(el, handleSel, scrollSel) {
   el.addEventListener("touchstart", (e) => {
     if (!isPhone() || e.touches.length !== 1 || e.target.closest(handleSel)) return; // the top bar has its own drag
     if (e.target.closest("input, textarea, select, [role=option], .pl-list, .rd-line")) return;
-    t = { x: e.touches[0].clientX, y: e.touches[0].clientY, h: el.offsetHeight, sc: e.target.closest(scrollSel), take: null };
+    t = { x: e.touches[0].clientX, y: e.touches[0].clientY, y0: e.touches[0].clientY, h: el.offsetHeight, sc: e.target.closest(scrollSel), take: null, t0: performance.now(), sc0: e.target.closest(scrollSel)?.scrollTop || 0 };
   }, { passive: true });
   el.addEventListener("touchmove", (e) => {
     if (!t) return;
+    t.last = e.touches[0].clientY;
+    if (t.fling) return; // (the list is scrolling)
     const dx = e.touches[0].clientX - t.x, dy = t.y - e.touches[0].clientY; // dy > 0: finger moving up
     if (t.take === null) {
       if (Math.abs(dy) < 8) return;
@@ -6055,9 +6115,11 @@ function swipeAnywhere(el, handleSel, scrollSel) {
       // The stop panel, one predictable rule: swiping UP grows it a step (compact -> half -> three-quarters) whatever its
       // content -- opening a section like Ridership no longer changes what a swipe does; once at the top step, the
       // content scrolls. Swiping DOWN scrolls the content back to the top first, then shrinks the panel a step.
+      // Main tray: below its top step, swiping up raises it (the list scrolls once it's all the way up, as in Google
+      // Maps); swiping down lowers it once the list is back at the top.
       t.take = el.id === "stop-panel" ? (el.dataset.snap !== "open" || (dy < 0 && listAtTop))
-        : dy < 0 ? listAtTop : collapsed || !t.sc || t.sc.scrollHeight <= t.sc.clientHeight;
-      if (!t.take) { t = null; return; } // let the list scroll instead
+        : dy < 0 ? listAtTop : collapsed || sheetState !== "open" || !t.sc || t.sc.scrollHeight <= t.sc.clientHeight;
+      if (!t.take) { t.fling = true; return; } // the list scrolls; a hard fling still moves the tray (see end)
       el.classList.remove("collapsed"); el.classList.add("dragging");
     }
     e.preventDefault();
@@ -6066,12 +6128,17 @@ function swipeAnywhere(el, handleSel, scrollSel) {
   }, { passive: false });
   const end = () => {
     if (!t) return;
-    const took = t.take, up = el.offsetHeight > t.h; t = null;
+    const took = t.take, H = document.getElementById("wrap").clientHeight, ms = performance.now() - t.t0;
+    const travel = (t.last ?? t.y0) - t.y0, speed = Math.abs(travel) / Math.max(ms, 1); // travel > 0: finger moved down
+    const fling = t.fling, sc = t.sc, sc0 = t.sc0, up0 = el.offsetHeight > t.h; t = null;
     el.classList.remove("dragging");
+    if (fling) { // a hard, long flick down while the list scrolls: lower the tray anyway (and put the list back at the top)
+      if (travel > H * 0.3 && speed > 1.1 && el.id !== "stop-panel") { if (sc) sc.scrollTop = 0; settleTray(el, false, true); }
+      return;
+    }
     if (!took) return;
     el._dragged = true; setTimeout(() => (el._dragged = false), 50);
-    if (el.id === "stop-panel") return stopSwipe(el, up);
-    snapSheet(el, up ? "open" : "collapsed");
+    settleTray(el, up0, Math.abs(travel) > H * 0.28 || speed > 0.9);
   };
   el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
 }
@@ -6134,6 +6201,7 @@ const ICON = {
   pinch: svg('<path d="M9 11V6.5a1.5 1.5 0 0 1 3 0V11M12 10V5a1.5 1.5 0 0 1 3 0v6M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4 15.5a1.5 1.5 0 0 1 2.3-1.9L9 16"/>'),
   mouse: svg('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
   dots: svg('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'),
   star: svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'),
   phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/>'),
