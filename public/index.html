@@ -46,7 +46,7 @@
     font-feature-settings: "tnum" 1; /* times and counts line up in columns */
     -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   }
-  html, body { margin: 0; height: 100%; color: var(--ink); }
+  html, body { margin: 0; height: 100%; color: var(--ink); background: #fff; } /* (also what shows behind the phone's bars in the home-screen app) */
   #wrap { position: relative; height: 100%; min-height: 460px; overflow: hidden; }
   #map { position: absolute; top: 0; bottom: 0; left: var(--panel-w); right: 0; }
   #wrap.stop-open #map { right: var(--stop-w); }
@@ -519,6 +519,10 @@
   .pl-pager button, .pl-cshare, .sp-save, .pl-reset button, .saved-trip, .dir-btn, .pl-sort button, .tl-speed button { position: relative; }
   .pl-pager button::after, .pl-cshare::after, .sp-save::after, .pl-reset button::after, .saved-trip::after, .dir-btn::after { content: ""; position: absolute; inset: -9px -4px; }
   /* Saved stops */
+  .sp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .sp-actions .dir-btn { margin: 0; padding: 4px 12px 4px 9px; font-size: .8rem; background: var(--gmt); color: #fff; border-color: var(--gmt); }
+  .sp-actions .dir-btn:hover { background: #005a30; } .sp-actions .dir-btn svg { width: 15px; height: 15px; }
+  .sp-actions .sp-save { margin-top: 0; padding: 4px 11px 4px 8px; font-size: .8rem; }
   .sp-save { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 2px 10px 2px 7px;
     font: inherit; font-size: .74rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .sp-save svg { width: 14px; height: 14px; } .sp-save[aria-pressed=true] { color: #8a5a00; border-color: #e8c46a; background: #fff8e6; }
@@ -527,10 +531,20 @@
   .saved-h { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .saved-h svg { width: 13px; height: 13px; fill: #f2b01e; stroke: #c48a00; }
   .saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .pl-recent { margin: 4px 0 10px; } .pl-recent-h { margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .pl-recent { margin: 0 0 6px; }
+  .pl-recent-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px 4px 8px; border: 1px solid #c9d3cc; border-radius: 999px; background: #fff;
+    font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink); cursor: pointer; position: relative; margin-bottom: 6px; }
+  .pl-recent-btn:hover { background: var(--hover); } .pl-recent-btn svg { width: 15px; height: 15px; color: var(--muted); }
+  .pl-recent-btn[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+  .pl-recent-n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--chip-bg); font-size: .72rem; text-align: center; }
+  .pl-recent-btn::after { content: ""; position: absolute; inset: -5px -2px; } .pl-recent-h { margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .pl-again { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin-bottom: 6px; padding: 6px 10px; text-align: left; border: 1px solid var(--line);
     border-radius: 4px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
   .pl-again:hover { background: var(--hover); } .pl-again svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+  .finding { display: flex; align-items: center; gap: 10px; margin: 6px 0; font-weight: 700; color: var(--muted); }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid #cfdbd3; border-top-color: var(--gmt); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
   .home-add { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
   .home-how { font-size: .78rem; color: var(--ink); font-weight: 600; }
   .pl-again-row { position: relative; } .pl-again-row .pl-again { padding-right: 48px; }
@@ -709,14 +723,13 @@
     #panel:not(.collapsed) header:has(.viewtoggle) { padding-bottom: 0; border-bottom: 0; } /* the tabs' own line is enough */
     #panel .viewtoggle { margin-top: 6px; }
     #panel .planner { padding-top: 10px; }
-    #panel h1 { font-size: 1rem; padding-right: 70px; }
+    #panel h1 { font-size: 1rem; }
     .mapboxgl-ctrl-bottom-right { bottom: var(--sheet-collapsed, 140px); }
     #toggle { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 20px; margin: 0 0 2px; padding: 0;
       background: none; border: 0; cursor: pointer; color: var(--gmt); font-size: .76rem; font-weight: 600; position: relative; }
     #toggle .grip { width: 40px; height: 5px; border-radius: 3px; background: #c9d3cc; }
-    #toggle .t-label { position: absolute; right: 0; top: 22px; background: var(--chip-bg); border-radius: 3px; padding: 4px 10px; }
-    #toggle .t-label { font-size: 0; } /* the label reads Collapse or Expand, by state */
-    #panel:not(.collapsed) #toggle .t-label::after { content: "Collapse ▾"; font-size: .78rem; } #panel.collapsed #toggle .t-label::after { content: "Expand ▴"; font-size: .78rem; }
+    #toggle .t-label { display: none; } /* the grip bar is the button: tap it, or swipe the tray (its name is read aloud) */
+    #toggle { height: 24px; }
     .route-row { padding: 9px 10px 9px 16px; } .route-go { width: 40px; height: 40px; }
     input[type=checkbox] { width: 20px; height: 20px; }
     .search input { font-size: 16px; } /* stops iOS zooming in on focus */
@@ -1985,9 +1998,10 @@ async function showNearby(here, title, onlyRoutes, place) {
   const nearbyKey = "near:" + here.join(",");
   openStopId = nearbyKey; navCommit();
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
-  stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}</div>
+  stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}
+        ${place?.label || place?.pinned ? `<div class="sp-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions</button></div>` : ""}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
-    <div class="sp-body"><div class="pop">${place?.label || place?.pinned ? `<div class="stop-dir"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions to here</button></div>` : ""}
+    <div class="sp-body"><div class="pop">
       <div id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div></div>`;
   stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open"); map.resize();
   wireStopNavigation();
@@ -3613,7 +3627,8 @@ function showStop(id, fly) {
   }).catch((err) => console.warn("Today's stop service could not be checked", err));
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], id]);
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}
-      <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2>${saveStopBtn(id)}</div>
+      <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2>
+        <div class="sp-actions">${String(id).startsWith("temp:") ? "" : `<button type="button" class="dir-btn" data-dir-stop="${esc(id)}">${ICON.directions}Directions</button>`}${saveStopBtn(id)}</div></div>
       <button type="button" class="sp-close" aria-label="Close stop details">×</button></div>
     <div class="sp-body"><div class="pop"><h3 class="sp-sub">Next departures</h3><p class="none">Loading arrivals…</p></div></div>`;
   stopPanel.hidden = false;
@@ -3998,7 +4013,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
     a.stops.includes(s.stop_id) ||                                                      // issued for this stop
     (closedBy.length && a.routes.some((r) => closedBy.includes(r)) && (a.effect === "DETOUR" || detourAlertIds().has(a.id))) // the detour that closes it
   )) : "";
-  const dirBtn = s.stop_id && !String(s.stop_id).startsWith("temp:") ? `<div class="stop-dir"><button type="button" class="dir-btn" data-dir-stop="${esc(s.stop_id)}">${ICON.directions}Directions to this stop</button></div>` : "";
+  const dirBtn = ""; // (Directions sits beside Save, under the stop's name)
   if (short) return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}
     <button type="button" id="sp-more" class="see-all">More times and stop details</button></div>`;
   return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
@@ -4414,18 +4429,49 @@ function typingStart() {
 // route or tab in the link), open on the next buses near the rider -- most phone visits are "when's my bus?".
 // Never asks for permission by itself; anyone more than about 5 miles from a GMT stop just gets the normal map.
 async function openNearMe() {
-  const q = new URLSearchParams(location.search);
-  if (!isPhone() || !mobileOS() || routeParam || view !== "routes" || openStopId || ["s", "go", "view", "to", "stop"].some((k) => q.has(k)) || !navigator.geolocation) return;
-  let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
-  if (st !== "granted") return;
-  navigator.geolocation.getCurrentPosition((p) => {
+  const fix = await earlyFix; if (!fix) return nearLoading(false);
+  if (fix.error) return nearLoading(false);
+  (fix.pos ? Promise.resolve(fix.pos) : fix.wait).then((p) => {
+    if (!p || nearLoading.cancelled) return nearLoading(false);
     const here = [p.coords.longitude, p.coords.latitude], near = nearestStop(here, 8000);
-    if (!near || view !== "routes" || openStopId || sheetState === "open") return; // far away, or the rider has moved on
+    if (!near || view !== "routes" || openStopId || sheetState === "open") return nearLoading(false); // far away, or the rider has moved on
+    nearLoading.active = false; // (the nearby panel takes its place)
     // The blue dot (location button), then the nearby panel once it has a fix -- after which moving the map is the
     // rider's: the dot keeps updating without pulling the map back.
     onFix = (c) => showNearby(c, "Service near you", null);
     try { geolocate.trigger(); } catch { onFix = null; showNearby(here, "Service near you", null); }
-  }, () => {}, { timeout: 8000, maximumAge: 120000 });
+  });
+}
+// Phones that already allow location: start finding the rider as the page opens (well before the map is ready), and
+// show "Finding service near you…" straight away, so the nearby panel doesn't appear by surprise seconds later.
+const earlyFix = (async () => {
+  const q = new URLSearchParams(location.search);
+  if (!isPhone() || !mobileOS() || !navigator.geolocation || ["s", "go", "view", "to", "stop", "route"].some((k) => q.has(k))) return null;
+  let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
+  if (st !== "granted") return null;
+  const out = {};
+  out.wait = new Promise((res) => navigator.geolocation.getCurrentPosition((p) => { out.pos = p; res(p); }, () => { out.error = true; res(null); },
+    { timeout: 12000, maximumAge: 120000 }));
+  return out;
+})();
+earlyFix.then((f) => { if (f) nearLoading(true); });
+function nearLoading(on) {
+  if (!on) { // not needed after all (or closed): put the map back as it was
+    if (nearLoading.active && !openStopId) { stopPanel.hidden = true; document.getElementById("wrap").classList.remove("stop-open"); }
+    nearLoading.active = false; return;
+  }
+  if (openStopId || view !== "routes") return;
+  const show = () => {
+    if (openStopId || view !== "routes" || nearLoading.cancelled) return;
+    nearLoading.active = true;
+    stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span><div class="sp-titles"><h2 id="sp-title">Service near you</h2></div>
+        <button type="button" class="sp-close" aria-label="Close">×</button></div>
+      <div class="sp-body"><div class="pop"><p class="finding" role="status"><span class="spin" aria-hidden="true"></span>Finding your location…</p></div></div>`;
+    stopPanel.querySelector(".sp-close").onclick = () => { nearLoading.cancelled = true; nearLoading(false); };
+    stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open");
+    snapSheet(stopPanel, "compact");
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true }); else show();
 }
 async function autoStart() {
   if (planState.from || !navigator.geolocation) return;
@@ -5032,14 +5078,19 @@ function rememberTrip() {
   const same = (x) => x.t.label === trip.t.label && (x.f?.label || null) === (trip.f?.label || null);
   try { localStorage.setItem(TRIPS_KEY, JSON.stringify([trip, ...recentTrips().filter((x) => !same(x))].slice(0, 3))); } catch {}
 }
+let recentOpen = false; // the Recent trips list starts folded into one small button
 function recentTripsHtml() {
   const list = recentTrips(); if (!list.length || planState.to) return "";
-  return `<div class="pl-recent"><p class="pl-recent-h">Recent trips</p>${list.map((x, i) =>
+  const btn = `<button type="button" class="pl-recent-btn" id="pl-recent-btn" aria-expanded="${recentOpen}">${ICON.clock}Recent trips<span class="pl-recent-n">${list.length}</span>${ICON.chevron}</button>`;
+  if (!recentOpen) return `<div class="pl-recent">${btn}</div>`;
+  return `<div class="pl-recent">${btn}${list.map((x, i) =>
     `<div class="pl-again-row"><button type="button" class="pl-again" data-again="${i}">${ICON.clock}<span><strong>To ${esc(x.t.label)}</strong><small>from ${x.f ? esc(x.f.label) : "your location"}</small></span></button>
       <button type="button" class="pl-dots" data-trip-menu="${i}" aria-label="Options for this recent trip" aria-haspopup="true" aria-expanded="false">${ICON.dots}</button>
       <div class="pl-menu" role="menu" hidden><button type="button" role="menuitem" data-forget="${i}">Remove this trip</button><button type="button" role="menuitem" data-forget="all">Clear all recent trips</button></div></div>`).join("")}</div>`;
 }
 function wireRecentTrips() {
+  const rb = document.getElementById("pl-recent-btn");
+  if (rb) rb.onclick = () => { recentOpen = !recentOpen; const box = document.getElementById("pl-recent"); box.innerHTML = recentTripsHtml(); wireRecentTrips(); document.getElementById("pl-recent-btn")?.focus(); };
   document.querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => againTrip(+b.dataset.again)));
   document.querySelectorAll("[data-trip-menu]").forEach((b) => (b.onclick = (e) => {
     e.stopPropagation();
@@ -5051,6 +5102,7 @@ function wireRecentTrips() {
   document.querySelectorAll("[data-forget]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.forget;
     try { localStorage.setItem(TRIPS_KEY, JSON.stringify(k === "all" ? [] : recentTrips().filter((_, i) => i !== +k))); } catch {}
+    if (k === "all") recentOpen = false;
     const box = document.getElementById("pl-recent"); if (box) { box.innerHTML = recentTripsHtml(); wireRecentTrips(); }
     document.getElementById("announce").textContent = k === "all" ? "Recent trips cleared." : "Trip removed from recent trips.";
   }));
@@ -6019,7 +6071,7 @@ function snapSheet(el, state) {
   const halfH = el.id === "panel" && view === "plan" && planState.result && el._fitH ? el._fitH : Math.round(H * 0.5); // (see fitTrayToTrips)
   el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? halfH + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
   el.classList.toggle("plan-full", full && state === "open");
-  const t = el.querySelector("#toggle"); if (t) t.setAttribute("aria-expanded", String(state !== "collapsed"));
+  const t = el.querySelector("#toggle"); if (t) { t.setAttribute("aria-expanded", String(state !== "collapsed")); t.setAttribute("aria-label", state === "collapsed" ? "Expand the panel" : "Collapse the panel"); }
   if (state !== "collapsed") dismissHints();
   if (el.id === "panel") { updatePlanHint(); if (state !== "collapsed" && view === "plan" && planState.result) swipeHint(); }
 }
