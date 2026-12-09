@@ -664,7 +664,7 @@
   .sp-close { width: 32px; height: 32px; border: 0; border-radius: 4px; background: var(--chip-bg); font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
   .sp-body { flex: 1; overflow-y: auto; padding: 12px 16px 16px; overscroll-behavior: contain; }
   .sp-body .alltimes { max-height: none; overflow: visible; }
-  .sp-body .pop { min-width: 0; }
+  .sp-body .pop { min-width: 0; } .near-wait { color: var(--faint); }
   .src-line { margin: -2px 0 8px; font-size: .74rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .src-line.live { color: var(--live); }
   .src-line .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 0 3px rgba(10,125,59,.18); }
@@ -2000,8 +2000,33 @@ geolocate.on("geolocate", (e) => {
   if (fixHandled) return; // later updates just move the dot
   fixHandled = true;
   if (view === "plan") { planState.from = { c: here, label: "My location" }; buildSystemPanel(); planTrip(); return; }
-  setTimeout(() => showNearby(here, "Service near you", null), 400); // after the map moves to the rider
+  showNearby(here, "Service near you", null); // right away: its one camera move takes over from the location button's
 });
+// The map for "Service near you" / a pinned location: one smooth move that puts the spot in the middle of the map
+// that's showing (above the tray on phones) at neighborhood level (zoom 15, a few blocks around), zoomed out only as
+// far as needed to keep the nearest stop in view.
+const NEAR_ZOOM = 15;
+function nearCamera(here, near) {
+  const W = document.getElementById("map").clientWidth, H = document.getElementById("map").clientHeight;
+  const trayH = isPhone() ? parseFloat(stopPanel.style.height) || stopPanel.offsetHeight || 0 : 0;
+  const pad = isPhone() ? { top: 64, left: 36, right: 36, bottom: trayH + 16 } : panelPad();
+  const room = Math.max(40, Math.min(W - pad.left - pad.right, H - pad.top - pad.bottom) / 2 - 18); // pixels from the spot to the nearest edge
+  const nearest = near[0] ? meters(here, near[0].st.coords) : 0;
+  const fits = nearest ? Math.log2((78271.5 * Math.cos((here[1] * Math.PI) / 180)) / (nearest / room)) : NEAR_ZOOM;
+  const zoom = Math.max(12.5, Math.min(NEAR_ZOOM, fits));
+  releaseLocationLock();
+  map.easeTo({ center: here, zoom, padding: pad, duration: reduceMotion ? 0 : 650 }); // (as a stop does: the map's padding is set each time)
+}
+// The location button follows the rider until the map is moved for them; after that the blue dot keeps updating
+// without pulling the map back (Mapbox does this itself when the rider drags the map).
+function releaseLocationLock() {
+  try {
+    if (geolocate._watchState !== "ACTIVE_LOCK") return;
+    geolocate._watchState = "BACKGROUND";
+    geolocate._geolocateButton?.classList.add("mapboxgl-ctrl-geolocate-background");
+    geolocate._geolocateButton?.classList.remove("mapboxgl-ctrl-geolocate-active");
+  } catch {}
+}
 // "Service near you": nearby stops with one closest stop per route and direction.
 const WALK = { mps: 1.25, detour: 1.3, maxM: 8000 }; // show the nearest stops up to ~5 miles away; beyond that, "no service nearby"
 // "4 min walk (300 m)", or for long distances "1.8 mi away (about 45 min walk)".
@@ -2063,11 +2088,11 @@ async function showNearby(here, title, onlyRoutes, place) {
         ${place?.label || place?.pinned ? `<div class="sp-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions</button></div>` : ""}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
     <div class="sp-body"><div class="pop">
-      <div id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div></div>`;
+      <div id="near-list">${near.length ? listHtml(null) : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div></div>`;
   revealStopPanel(); document.getElementById("wrap").classList.add("stop-open"); map.resize();
-  wireStopNavigation();
+  wireStopNavigation(); wireList(stopPanel);
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
-  if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
+  if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); fitStopTray(); } // just tall enough for the list
   // A red pin marks a dropped pin or a searched address (with its name); for "Service near you" the map's blue dot is you.
   map.getSource("near")?.setData({ type: "FeatureCollection", features: place ? [{ type: "Feature", properties: { name: place.label || "", pinned: 1 }, geometry: { type: "Point", coordinates: here } }] : [] });
   map.getSource("near-walk")?.setData({ type: "FeatureCollection", features: [] });
@@ -2075,12 +2100,46 @@ async function showNearby(here, title, onlyRoutes, place) {
     const ns = place?.label ? null : nearestStop(here, 250); // a pinned point is named by its nearest stop, as in the planner
     goDirections({ c: here, label: place?.label || (ns ? `Near ${ns.name}` : "Pinned location") });
   });
-  if (near.length) {
-    const bounds = new mapboxgl.LngLatBounds(here, here);
-    near.slice(0, 3).forEach(({st}) => bounds.extend(st.coords));
-    map.fitBounds(bounds, { padding: panelPad(), maxZoom: 14.5, duration: reduceMotion ? 0 : 600 }); // the pin, its nearest stops and some of the neighborhood
-  }
+  nearCamera(here, near);
   let fetching = false;
+  // The list of nearby stops. Before the times arrive it's drawn in its final shape (every stop, route and direction,
+  // with "Checking times…"), so the tray opens at its proper size and nothing jumps when the times fill in.
+  function listHtml(result) { // (declared this way so it can be used above, when the panel is first drawn)
+      // Soonest first: each stop's services by their next departure, and stops by their soonest departure, then distance.
+      const nowS = Date.now() / 1000, nextOf = (st, rid, dir) => !result ? 0 : Math.min(Infinity, ...((result[rid]?.[st.stop_id] || {})[dir] || [])
+        .filter((a) => a && Number.isFinite(a.time) && a.time >= nowS - 90).map((a) => a.time));
+      const ordered = near.map((o) => ({ ...o, services: [...o.services].sort((x, y) => nextOf(o.st, x.rid, x.dir) - nextOf(o.st, y.rid, y.dir) || 0) }))
+        .map((o) => ({ ...o, soonest: Math.min(Infinity, ...o.services.map((e) => nextOf(o.st, e.rid, e.dir))) }))
+        .sort((a, b) => (a.soonest === b.soonest ? 0 : a.soonest - b.soonest || 0) || a.m - b.m)
+        .sort((a, b) => (isFinite(a.soonest) === isFinite(b.soonest) ? 0 : isFinite(a.soonest) ? -1 : 1)); // stops with no more trips last
+      return ordered.map(({st, m, services: directions}) => {
+        const services = directions.map(({rid, dir, headsign}) => {
+          const byDirection = result?.[rid]?.[st.stop_id] || {};
+          // GMTLive.arrivals groups each stop's arrivals by GTFS direction ID.
+          const upcoming = (byDirection[dir] || [])
+            .filter(a => a && Number.isFinite(a.time) && a.time >= Date.now() / 1000 - 90)
+            .sort((a, b) => a.time - b.time);
+          const seenTrips = new Set();
+          const nextThree = upcoming.filter(a => {
+            const key = `${a.trip || a.trip_id || ""}:${a.time}`;
+            if (seenTrips.has(key)) return false;
+            seenTrips.add(key);
+            return true;
+          }).slice(0, 3);
+          const times = !result ? `<span class="near-wait">Checking times…</span>` : nextThree.length
+            ? nextThree.map(a => `<span class="${a.live ? "now" : ""}">${when(a.time)}</span>`).join(" · ")
+            : "No upcoming trips";
+          return `<span class="near-service">${chip(routes[rid])} <span class="near-direction">To ${esc(headsign || nextThree[0]?.headsign || `direction ${dir}`)}</span> <span class="near-times">${times}</span></span>`;
+        });
+        return `<div class="near-route">
+          <button type="button" class="near-opt" data-stop="${esc(st.stop_id)}">
+            <span class="near-dir">${esc(st.name)}</span>
+            <span class="near-stop">${walkText(m)}</span>
+            <span class="near-next">${services.join("")}</span>
+          </button></div>`;
+      }).join("") + `<p class="src">Next three buses each way. ${tapOrClick()} a stop for details.</p>`;
+  }
+  function wireList(area) { area.querySelectorAll(".near-opt").forEach(btn => btn.onclick = () => showStop(btn.dataset.stop, true)); }
   const render = async () => {
     if (fetching || openStopId !== nearbyKey) return;
     fetching = true;
@@ -2094,40 +2153,7 @@ async function showNearby(here, title, onlyRoutes, place) {
       if (openStopId !== nearbyKey) return;
       const area = document.getElementById("near-list");
       if (!area) return;
-      // Soonest first: each stop's services by their next departure, and stops by their soonest departure, then distance.
-      const nowS = Date.now() / 1000, nextOf = (st, rid, dir) => Math.min(Infinity, ...((result[rid]?.[st.stop_id] || {})[dir] || [])
-        .filter((a) => a && Number.isFinite(a.time) && a.time >= nowS - 90).map((a) => a.time));
-      const ordered = near.map((o) => ({ ...o, services: [...o.services].sort((x, y) => nextOf(o.st, x.rid, x.dir) - nextOf(o.st, y.rid, y.dir) || 0) }))
-        .map((o) => ({ ...o, soonest: Math.min(Infinity, ...o.services.map((e) => nextOf(o.st, e.rid, e.dir))) }))
-        .sort((a, b) => (a.soonest === b.soonest ? 0 : a.soonest - b.soonest || 0) || a.m - b.m)
-        .sort((a, b) => (isFinite(a.soonest) === isFinite(b.soonest) ? 0 : isFinite(a.soonest) ? -1 : 1)); // stops with no more trips last
-      area.innerHTML = ordered.map(({st, m, services: directions}) => {
-        const services = directions.map(({rid, dir, headsign}) => {
-          const byDirection = result[rid]?.[st.stop_id] || {};
-          // GMTLive.arrivals groups each stop's arrivals by GTFS direction ID.
-          const upcoming = (byDirection[dir] || [])
-            .filter(a => a && Number.isFinite(a.time) && a.time >= Date.now() / 1000 - 90)
-            .sort((a, b) => a.time - b.time);
-          const seenTrips = new Set();
-          const nextThree = upcoming.filter(a => {
-            const key = `${a.trip || a.trip_id || ""}:${a.time}`;
-            if (seenTrips.has(key)) return false;
-            seenTrips.add(key);
-            return true;
-          }).slice(0, 3);
-          const times = nextThree.length
-            ? nextThree.map(a => `<span class="${a.live ? "now" : ""}">${when(a.time)}</span>`).join(" · ")
-            : "No upcoming trips";
-          return `<span class="near-service">${chip(routes[rid])} <span class="near-direction">To ${esc(headsign || nextThree[0]?.headsign || `direction ${dir}`)}</span> <span class="near-times">${times}</span></span>`;
-        });
-        return `<div class="near-route">
-          <button type="button" class="near-opt" data-stop="${esc(st.stop_id)}">
-            <span class="near-dir">${esc(st.name)}</span>
-            <span class="near-stop">${walkText(m)}</span>
-            <span class="near-next">${services.join("")}</span>
-          </button></div>`;
-      }).join("") + `<p class="src">Next three buses each way. ${tapOrClick()} a stop for details.</p>`;
-      area.querySelectorAll(".near-opt").forEach(btn => btn.onclick = () => showStop(btn.dataset.stop, true));
+      area.innerHTML = listHtml(result); wireList(area);
     } finally { fetching = false; }
   };
   if (near.length) { await render(); nearbyTimer && clearInterval(nearbyTimer);
@@ -3912,7 +3938,7 @@ function scrollWithin(el, mode = "nearest") {
 // Phones: the stop tray slides down as it closes (it's emptied once it's out of sight), and slides up as it opens.
 function hideStopPanel() {
   clearTimeout(hideStopPanel.t);
-  const done = () => { stopPanel.classList.remove("leaving"); stopPanel.removeAttribute("inert"); stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = ""; };
+  const done = () => { stopPanel.classList.remove("leaving"); stopPanel.removeAttribute("inert"); stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = ""; stopPanel._fitH = null; };
   if (!isPhone() || reduceMotion || stopPanel.hidden) return done();
   stopPanel.classList.add("leaving"); stopPanel.setAttribute("inert", "");
   hideStopPanel.t = setTimeout(() => { if (!openStopId) done(); }, 230);
@@ -3922,8 +3948,8 @@ function revealStopPanel() {
   const was = stopPanel.hidden; stopPanel.removeAttribute("inert"); stopPanel.hidden = false;
   if (!was || !isPhone() || reduceMotion) { stopPanel.classList.remove("leaving"); return; } // (reopened while sliding away: it slides back up)
   // Starts just below the screen at its final height (no growing or shrinking on the way), then slides up.
-  stopPanel.classList.add("dragging", "leaving"); void stopPanel.offsetHeight;
-  requestAnimationFrame(() => requestAnimationFrame(() => { stopPanel.classList.remove("dragging"); void stopPanel.offsetHeight; stopPanel.classList.remove("leaving"); }));
+  stopPanel.classList.add("dragging", "leaving"); stopPanel._revealing = true; void stopPanel.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => { stopPanel._revealing = false; stopPanel.classList.remove("dragging"); void stopPanel.offsetHeight; stopPanel.classList.remove("leaving"); }));
 }
 function closeStop() {
   openTripEtas = null;
@@ -4547,7 +4573,7 @@ function nearLoading(on) {
       <div class="sp-body"><div class="pop"><p class="finding" role="status"><span class="spin" aria-hidden="true"></span>Finding your location…</p></div></div>`;
     stopPanel.querySelector(".sp-close").onclick = () => { nearLoading.cancelled = true; nearLoading(false); };
     revealStopPanel(); document.getElementById("wrap").classList.add("stop-open");
-    snapSheet(stopPanel, "compact");
+    snapSheet(stopPanel, "half"); fitStopTray();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true }); else show();
 }
@@ -6211,7 +6237,7 @@ function snapSheet(el, state) {
   // From/To boxes sit at the top and their suggestions show above the phone's keyboard instead of under it.
   const full = el.id === "panel" && view === "plan" && !routeParam;
   // half = halfway up the screen: a chosen trip on the map above, its details in the tray below.
-  const halfH = el.id === "panel" && view === "plan" && planState.result && el._fitH ? el._fitH : Math.round(H * 0.5); // (see fitTrayToTrips)
+  const halfH = el.id === "panel" && view === "plan" && planState.result && el._fitH ? el._fitH : el.id === "stop-panel" && el._fitH ? el._fitH : Math.round(H * 0.5); // (see fitTrayToTrips, fitStopTray)
   if (state !== "collapsed") el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? halfH + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
   el.classList.toggle("plan-full", full && state === "open");
   const t = el.querySelector("#toggle"); if (t) { t.setAttribute("aria-expanded", String(state !== "collapsed")); t.setAttribute("aria-label", state === "collapsed" ? "Expand the panel" : "Collapse the panel"); }
@@ -6270,7 +6296,9 @@ function draggable(el, handleSel) {
     const up = el.offsetHeight > startH, H = document.getElementById("wrap").clientHeight;
     settleTray(el, up, dist > H * 0.28 || dist / Math.max(ms, 1) > 0.9);
   };
-  addEventListener("pointerup", end); addEventListener("pointercancel", end);
+  // (listened for on the way down, before anything on the page can stop it: the stop panel keeps its taps to itself,
+  // which used to leave a dragged stop tray stuck where the finger let go)
+  addEventListener("pointerup", end, true); addEventListener("pointercancel", end, true);
 }
 // Where a swipe on a tray ends up, like Google Maps and Transit: a short swipe moves one step (collapsed -> middle -> top,
 // and back); a long or fast swipe goes all the way. The stop panel: up opens it fully; down drops it to its small size,
@@ -6285,13 +6313,38 @@ function stopSwipe(el, up, far) {
   const was = el.dataset.snap || "half";
   if (up) { snapSheet(el, "open"); if (was !== "open") haptic(); return; }
   haptic();
-  if (was === "compact") {
+  const compactH = Math.round(Math.min(180, document.getElementById("wrap").clientHeight * 0.25));
+  if (was === "compact" || (was === "half" && el._fitH && el._fitH <= compactH + 30)) { // (a tray already that small closes)
     const near = openStopId?.startsWith("near:"); stopNav = []; closeStop();
     if (near) map.getSource("near")?.setData({ type: "FeatureCollection", features: [] });
     return;
   }
   snapSheet(el, "compact");
 }
+// Phones: the stop / "Service near" tray is sized to what's in it -- no empty space, nothing cut off -- so nobody has
+// to drag it. Its middle step is that fitted height (up to three-quarters of the screen; longer content opens to the
+// top step and scrolls). It re-fits as its content changes (times arriving, a stop opened from the list), but only
+// while it's on that middle step: a tray the rider has moved stays where they put it.
+function fitStopTray() {
+  const el = stopPanel;
+  if (!isPhone() || el.hidden || ((el.classList.contains("leaving") || el.classList.contains("dragging")) && !el._revealing)) return; // (not while closing or being dragged; yes while sliding in)
+  if ((el.dataset.snap || "half") !== "half") return;
+  const H = document.getElementById("wrap").clientHeight, cap = Math.round(H * 0.6), prev = el.style.height, busy = el.classList.contains("dragging");
+  el.classList.add("dragging"); el.style.height = "auto"; const need = Math.ceil(el.offsetHeight); el.style.height = prev; void el.offsetHeight;
+  if (!busy) el.classList.remove("dragging");
+  // At most 60% of the screen, so the map above stays useful; a longer list runs on past the bottom edge, and one
+  // swipe up opens the tray to its top step, where it scrolls.
+  const h = Math.max(110, Math.min(cap, need)), cur = parseFloat(prev) || el.offsetHeight;
+  clearTimeout(el._shrinkT);
+  if (Math.abs(cur - h) < 6) { el._fitH = h; return; }
+  // Growing happens straight away; shrinking waits a moment, so content that's still loading (a stop's times, say)
+  // doesn't make the tray dip and then grow back.
+  if (h < cur && !el._revealing) { el._shrinkT = setTimeout(() => fitStopTray.now(h), 450); return; }
+  el._fitH = h; snapSheet(el, "half");
+}
+fitStopTray.now = (h) => { if ((stopPanel.dataset.snap || "half") === "half" && !stopPanel.hidden && !stopPanel.classList.contains("dragging")) { stopPanel._fitH = h; snapSheet(stopPanel, "half"); fitStopTray(); } };
+new MutationObserver(() => { if (!fitStopTray.q) fitStopTray.q = requestAnimationFrame(() => { fitStopTray.q = 0; fitStopTray(); }); })
+  .observe(stopPanel, { childList: true, subtree: true, characterData: true });
 // Things step out of the way on their own:
 //  - Phones: moving the map (dragging, pinching) lowers a tray that's raised high -- the main tray to its middle
 //    height, a stop's panel to its small size -- so the rider can see what they're moving. Nothing closes, and a
