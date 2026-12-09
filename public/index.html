@@ -149,6 +149,7 @@
   .te-time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sp-titles { flex: 1; min-width: 0; } .sp-coords { margin: 1px 0 0; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
   .pl-leave { display: inline-block; margin-right: 8px; font-size: .8rem; font-weight: 700; color: var(--live); }
+  .pl-nomore .pl-pager-none { margin: 10px 0 2px; } .pl-nomore .pl-pager-none button { background: #fff; }
   .pl-nomore { margin: 10px 0; padding: 10px 12px; border-radius: 4px; background: #fff7e6; border: 1px solid #f0d49a; font-size: .84rem; line-height: 1.45; color: var(--ink); }
   .pl-nomore .pl-nextday { display: block; margin-top: 8px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font: inherit; font-weight: 700; padding: 7px 12px; cursor: pointer; }
   .pl-nomore .pl-nextday:hover, .pl-nomore .pl-nextday:focus-visible { background: #054d2b; color: #fff; }
@@ -785,7 +786,10 @@
 const MAPBOX_TOKEN = "__MAPBOX_TOKEN__";        // filled in when the site is published (GitHub secret MAPBOX_TOKEN). Used for the basemap and the trip planner's address search.
 const RELAY_URL = "__RELAY_URL__";               // the GMT relay (Cloudflare Worker), filled in at publish time (GitHub secret RELAY_URL)
 const REFRESH_MS = 15000;                       // how often live buses and arrival times update
-const HOME_BOUNDS = [[-73.28, 44.365], [-72.97, 44.585]]; // opening view: Burlington area out to Shelburne, Essex and Williston
+// Opening view: centered on the UVM Medical Center, close enough that a pinch or two reaches the stops (phones show a
+// little less, as their screens are narrow). To change it, edit the center (longitude, latitude) or the zoom levels.
+const HOME_CENTER = [-73.1946, 44.4797], HOME_ZOOM_PHONE = 11.4, HOME_ZOOM_WIDE = 11.8;
+const homeCamera = () => ({ center: HOME_CENTER, zoom: isPhone() ? HOME_ZOOM_PHONE : HOME_ZOOM_WIDE, padding: panelPad() });
 // The first is the default. Mapbox Standard: a soft, detailed map with 3D buildings (the closest to Trillium's system map
 // that GMT's Mapbox account can use); then a plain grayscale map; then satellite photos.
 const BASEMAPS = [
@@ -919,10 +923,11 @@ const panelPad = () => isPhone()
 
 mapboxgl.accessToken = MAPBOX_TOKEN;
 const map = new mapboxgl.Map({
-  container: "map", style: basemap.url, bounds: HOME_BOUNDS, fitBoundsOptions: { padding: panelPad() },
+  container: "map", style: basemap.url, center: HOME_CENTER, zoom: isPhone() ? HOME_ZOOM_PHONE : HOME_ZOOM_WIDE,
   dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, // flat 2D map
   logoPosition: "bottom-right", // keep the Mapbox logo clear of the panel
 });
+try { map.jumpTo(homeCamera()); } catch {} // (centered in the part of the map the panel doesn't cover)
 // Ready once the map's style is in (or the "load" event fires, whichever comes first). Caught right away, so later
 // code can wait on it safely; it doesn't depend on every map tile or label finishing.
 const mapLoaded = new Promise((r) => { map.once("load", r); map.once("style.load", () => setTimeout(r, 200)); setTimeout(r, 4000);
@@ -2037,7 +2042,7 @@ const meters = (a, b) => { const k = Math.cos((a[1] * Math.PI) / 180); return Ma
 // trip planner's destination, like Google Maps).
 let nearPlace = null; // the open "Service near…" panel's place: { label } (searched), { pinned } (dropped pin) or null (you)
 async function showNearby(here, title, onlyRoutes, place) {
-  nearPlace = place || null;
+  nearPlace = place || null; stopCam = null; // (nearby service has its own view; closing it doesn't go back to before a stop)
   // Service-near-you always means the entire GMT network, not the previously selected routes.
   if (!routeParam) { // remember the route list as it is, to put back when this panel closes (see restoreAfterStop)
     if (!stopFocus) stopFocus = { hidden: new Set(hidden), picking };
@@ -2953,12 +2958,12 @@ function applyFilters() {
   }
   // While a route is hovered (or a stop is open), everything else fades back: other lines, casings, stops and buses.
   const isHl = ["in", ["get", "route_id"], ["literal", highlighted]], any = highlighted.length > 0;
-  const dim = 0.2, dimBus = 0.3; // the other routes fade back (still visible, so the map stays easy to explore)
+  const dim = 0.1, dimBus = 0.15; // the other routes fade well back (just visible, so the map stays easy to explore)
   map.setPaintProperty("route-lines", "line-opacity", any ? ["case", isHl, 1, dim] : 1);
   const hlStop = any ? ["any", ...highlighted.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : true; // stops on a highlighted route
   map.setPaintProperty("stops", "circle-opacity", any ? ["case", hlStop, 1, dim] : 1);
   map.setPaintProperty("stops", "circle-stroke-opacity", any ? ["case", hlStop, 1, dim] : 1);
-  map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, 0.15] : (basemap.id === "satellite" ? 0.5 : 1));
+  map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, 0.06] : (basemap.id === "satellite" ? 0.5 : 1));
   // In 3D view the flat badges fade out as the 3D buses take over up close; highlighting still dims other routes.
   const zoomFade = ["interpolate", ["linear"], ["zoom"], 14, any ? ["case", isHl, 1, dimBus] : 1, 15, 0];
   if (map.getLayer("buses")) map.setPaintProperty("buses", "icon-opacity", fleet.on ? zoomFade : any ? ["case", isHl, 1, dimBus] : 1);
@@ -3054,6 +3059,7 @@ map.on("contextmenu", (e) => { if (canDropPin()) { e.preventDefault?.(); closeSt
   ["touchend", "touchcancel"].forEach((ev) => cont.addEventListener(ev, () => clearTimeout(timer), { passive: true }));
 }
 map.on("click", (e) => {
+  cancelNearMe(); // (a tap on the map while "Finding your location…" shows: the rider has other plans)
   if (!map.getLayer("route-lines")) return;
   if (Date.now() - pinDroppedAt < 700) return; // the end of a press-and-hold isn't also a tap
   if (view === "reach" && !routeParam) { // Travel time map: the click is the starting point
@@ -3523,7 +3529,7 @@ function fitVisible() {
   if (start.every((r) => vis.includes(r))) return goHome();
   fitTo(linesData.features.filter((f) => vis.includes(f.properties.route_id)), true);
 }
-function goHome() { map.fitBounds(HOME_BOUNDS, { padding: panelPad(), duration: reduceMotion ? 0 : 600 }); }
+function goHome() { map.easeTo({ ...homeCamera(), duration: reduceMotion ? 0 : 600 }); }
 function routeRow(id) {
   const r = routes[id];
   return `<li class="route-row" data-route="${esc(id)}" style="--rc:${esc(r.color)}">
@@ -3696,8 +3702,14 @@ function restoreAfterStop() {
   hidden = stopFocus.hidden; picking = stopFocus.picking; stopFocus = null;
   buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
 }
+// Closing a stop glides the map back to where it was before the stop was opened (the opposite of the move that
+// opening it made) -- unless the rider moved the map themselves meanwhile, in which case it stays where they put it.
+let stopCam = null;
+map.on("dragstart", (e) => { if (e.originalEvent && stopCam) stopCam.moved = true; });
+map.on("zoomstart", (e) => { if (e.originalEvent && stopCam) stopCam.moved = true; });
 function showStop(id, fly) {
   const s = stopsById[id]; if (!s) return;
+  if (!openStopId && !stopView) stopCam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding: map.getPadding(), moved: false };
   if (openStopId !== id) rememberStopNavigation();
   const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
   const wasOpen = !!openStopId;
@@ -3953,7 +3965,13 @@ function revealStopPanel() {
 }
 function closeStop() {
   openTripEtas = null;
+  const was3D = !!stopView;
   if (stopView) exitStopView();
+  if (openStopId && stopCam) setTimeout(() => { // (after anything that opens next -- another stop, nearby service -- has had its turn)
+    const c = stopCam; if (openStopId || !c) return; stopCam = null;
+    if (c.moved || was3D || (view !== "routes" && !routeParam)) return;
+    map.easeTo({ center: c.center, zoom: c.zoom, bearing: c.bearing, pitch: c.pitch, padding: c.padding, duration: reduceMotion ? 0 : 600 });
+  }, 0);
   document.body.classList.remove("stop-up"); // the stop tray is going: show the alerts button again
   if (!openStopId) return;
   openStopId = null; showAllTimes = false; navCommit();
@@ -4561,7 +4579,7 @@ const earlyFix = (async () => {
 earlyFix.then((f) => { if (f) nearLoading(true); });
 function nearLoading(on) {
   if (!on) { // not needed after all (or closed): put the map back as it was
-    if (nearLoading.active && !openStopId) { stopPanel.hidden = true; document.getElementById("wrap").classList.remove("stop-open"); }
+    if (nearLoading.active && !openStopId) { hideStopPanel(); document.getElementById("wrap").classList.remove("stop-open"); }
     nearLoading.active = false; return;
   }
   if (openStopId || view !== "routes") return;
@@ -4571,12 +4589,22 @@ function nearLoading(on) {
     stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span><div class="sp-titles"><h2 id="sp-title">Service near you</h2></div>
         <button type="button" class="sp-close" aria-label="Close">×</button></div>
       <div class="sp-body"><div class="pop"><p class="finding" role="status"><span class="spin" aria-hidden="true"></span>Finding your location…</p></div></div>`;
-    stopPanel.querySelector(".sp-close").onclick = () => { nearLoading.cancelled = true; nearLoading(false); };
+    stopPanel.querySelector(".sp-close").onclick = cancelNearMe;
     revealStopPanel(); document.getElementById("wrap").classList.add("stop-open");
     snapSheet(stopPanel, "half"); fitStopTray();
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true }); else show();
 }
+// The rider doesn't want "Service near you" this time: one tap on the ×, a swipe down, touching the map, tapping
+// anything in the main tray, or Esc closes "Finding your location…" at once -- and the location, when it comes, just
+// moves the blue dot instead of opening the panel.
+function cancelNearMe() {
+  if (!nearLoading.active || openStopId) return false;
+  nearLoading.cancelled = true; onFix = null; fixHandled = true; nearLoading(false);
+  return true;
+}
+document.addEventListener("pointerdown", (e) => { if (nearLoading.active && e.target.closest?.("#panel")) cancelNearMe(); }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") cancelNearMe(); });
 async function autoStart() {
   if (planState.from || !navigator.geolocation) return;
   autoStarting = true; updatePlanHint();
@@ -4928,7 +4956,8 @@ const dayWord = (o) => (o === 0 ? "today" : o === 1 ? "tomorrow" : weekdayOf(o))
 async function pageTrips(dir) {
   const r = planState.result, off = planState.dayOffset || 0;
   const busOpts = (r?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride"));
-  if (pageBusy || !busOpts.length || !planState.from || !planState.to) return false;
+  // No bus trips shown (none work at the chosen time): search from that time instead of from the first trip.
+  if (pageBusy || (!busOpts.length && !r) || !planState.from || !planState.to) return false;
   pageBusy = true; planState.paging = dir; // any redraw meanwhile keeps the list off to the side
   const ul = document.querySelector("#pl-results .pl-opts");
   ul?.classList.remove("pg-bump-earlier", "pg-bump-later"); ul?.classList.add(`pg-out-${dir}`); // the top card flies off
@@ -4938,10 +4967,10 @@ async function pageTrips(dir) {
   const busOf = (x) => (x?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride"));
   const hasBus = (x) => busOf(x).length > 0;
   const firstLeave = (list) => Math.min(...list.map((o) => o.depart));
-  const cur = firstLeave(busOpts), now = Date.now() / 1000;
+  const cur = busOpts.length ? firstLeave(busOpts) : planDepart(), now = Date.now() / 1000;
   // The bus the first trip shown boards: Later must move on to a different bus, not the same one from another stop.
   const firstBus = (list) => { const o = list.reduce((a, b) => (b.depart < a.depart ? b : a)); return o.legs.find((l) => l.kind === "ride").trip; };
-  const curBus = firstBus(busOpts);
+  const curBus = busOpts.length ? firstBus(busOpts) : null;
   const prefs = loadPrefs(), plan = async (q) => {
     try { return await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, prefs, elev: prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null, ...q }); }
     catch { return null; }
@@ -4951,10 +4980,10 @@ async function pageTrips(dir) {
     if (dir === "later") {
       at = cur + 60; // a minute too late for the first trip shown
       let next = await plan({ depart: at, dayOffset: off });
-      for (let tries = 0; tries < 8; tries++) {
+      for (let tries = 0; tries < 24; tries++) {
         if (hasBus(next) && firstLeave(busOf(next)) > cur && firstBus(busOf(next)) !== curBus) break; // a genuinely later bus
-        if (hasBus(next)) at = Math.max(at + 60, firstLeave(busOf(next)) + 60); // the same bus again: step past it
-        else if (!next?.next) at += 1800; // a gap in service: look half an hour later
+        if (hasBus(next)) { if (tries >= 8) break; at = Math.max(at + 60, firstLeave(busOf(next)) + 60); } // the same bus again: step past it
+        else if (!next?.next) { at += tries < 4 ? 1800 : 3600; if (at > GMTPlanner.dayAt(off).midnight + 27 * 3600) break; } // a gap in service: look later (half-hourly, then hourly)
         else break; // no more buses that day
         next = await plan({ depart: at, dayOffset: off });
       }
@@ -4964,7 +4993,7 @@ async function pageTrips(dir) {
     } else {
       // Search from a little before the first trip shown, further back each time, until an earlier departure turns up;
       // then show from the nearest one, so no trip is skipped.
-      for (const back of [900, 1800, 3600, 7200, 14400]) {
+      for (const back of [900, 1800, 3600, 7200, 14400, 28800]) {
         if (!off && cur - back < now - 3600) { if (back > 900) break; }
         const earlier = busOf(await plan({ depart: cur - back, dayOffset: off })).map((o) => o.depart).filter((t) => t < cur - 30);
         if (earlier.length) { at = Math.max(...earlier) - 30; break; }
@@ -4986,7 +5015,7 @@ async function pageTrips(dir) {
   await shown;
   if (at == null) {
     pageBusy = false; planState.paging = null;
-    bumpPager(dir, dir === "later" ? "No later trips found" : off ? "No earlier trips" : "These are the next trips");
+    bumpPager(dir, dir === "later" ? "No later trips found" : off ? "No earlier trips" : busOpts.length ? "These are the next trips" : "No earlier trips left today");
     return false;
   }
   planState.dayOffset = day; planState.when = day || at > now + 60 ? "at" : "now"; planState.time = hhmmOf(at, day);
@@ -5042,8 +5071,10 @@ function wireTripSwipe() {
 // first trip.
 function peekShow(ul) {
   peekHide(true);
-  const first = ul.querySelector(".pl-opt"), h = first ? Math.min(first.offsetHeight, 140) : 60;
-  ul.insertAdjacentHTML("beforebegin", `<div class="pg-peek" aria-hidden="true" style="top:${ul.offsetTop}px;height:${h}px"><span class="pk-l">${ICON.chevron}Earlier trips</span><span class="pk-r">Later trips${ICON.chevron}</span></div>`);
+  // Halfway down the part of the tray that's showing (wherever the list is scrolled to), kept within the list.
+  const sc = ul.closest(".scroll"), sr = sc ? sc.getBoundingClientRect() : ul.getBoundingClientRect(), ur = ul.getBoundingClientRect();
+  const box = ul.parentElement.getBoundingClientRect(), mid = Math.max(ur.top + 20, Math.min(ur.bottom - 20, (sr.top + sr.bottom) / 2));
+  ul.insertAdjacentHTML("beforebegin", `<div class="pg-peek" aria-hidden="true" style="top:${Math.round(mid - box.top - 20)}px;height:40px"><span class="pk-l">${ICON.chevron}Earlier trips</span><span class="pk-r">Later trips${ICON.chevron}</span></div>`);
 }
 function peekAt(dx) {
   const pk = document.querySelector(".pg-peek"); if (!pk) return;
@@ -5204,8 +5235,23 @@ function bikeBusIntro(o) {
 }
 // No bus trips left on the chosen day: say so plainly, with when buses run again for this trip and a button to see
 // that day's trips -- never mixing in another day's buses or suggesting an overnight wait.
+// Earlier / Later from the time chosen, for when no bus trip works at that time (some routes, like Route 4, don't run
+// all day): finds the nearest trips before or after it.
+function noTripPager() {
+  return `<div class="pl-pager pl-pager-none">
+      <button type="button" data-page="earlier" aria-label="Earlier trips">${ICON.chevron}<span>Earlier trips</span></button>
+      <span class="pl-pager-at">${planState.dayOffset ? esc(weekdayOf(planState.dayOffset).slice(0, 3)) + " " : ""}${clock(planDepart())}</span>
+      <button type="button" data-page="later" aria-label="Later trips"><span>Later trips</span>${ICON.chevron}</button></div>`;
+}
 function noMoreBusesHtml(r) {
-  if (r.walkFaster && !r.options.length) return `<div class="pl-nomore" role="status"><strong>Walking is faster than any bus for this trip${planState.dayOffset ? " at that time" : " right now"}.</strong></div>`;
+  if (r.walkFaster && !r.options.length) {
+    // Only say walking is faster when walking there is a sensible choice (a short trip); otherwise the bus trips at
+    // that time are just poor ones (a long wait for a route that isn't running yet), so offer earlier and later trips.
+    const walkMins = planState.from && planState.to ? (meters(planState.from.c, planState.to.c) * WALK.detour) / WALK.mps / 60 : Infinity;
+    if (walkMins <= 40) return `<div class="pl-nomore" role="status"><strong>Walking is faster than any bus for this trip${planState.dayOffset ? " at that time" : " right now"}.</strong></div>`;
+    const at = planState.when === "now" && !planState.dayOffset ? "right now" : `at ${clock(planDepart())}`;
+    return `<div class="pl-nomore" role="status"><strong>No good bus trips ${at}.</strong> Some routes don’t run all day.${r.arriveBy ? "" : noTripPager()}</div>`;
+  }
   if (r.options.length || r.error || r.arriveBy) return "";
   const today = !planState.dayOffset, dayName = planState.dayOffset === 1 ? "Tomorrow" : planState.dayOffset ? weekdayOf(planState.dayOffset, true) : "that day";
   const head = today ? "No more buses today for this trip." : `No buses on ${esc(dayName)} for this trip at that time.`;
@@ -6310,6 +6356,7 @@ function settleTray(el, up, far) {
   if (sheetState !== was) haptic(); // a light tap as it settles at its new height
 }
 function stopSwipe(el, up, far) {
+  if (!up && cancelNearMe()) return haptic(); // "Finding your location…": a swipe down closes it
   const was = el.dataset.snap || "half";
   if (up) { snapSheet(el, "open"); if (was !== "open") haptic(); return; }
   haptic();
@@ -6351,6 +6398,7 @@ new MutationObserver(() => { if (!fitStopTray.q) fitStopTray.q = requestAnimatio
 //    tray in the middle of being typed in is left alone.
 //  - Everywhere: moving the map, or tapping anywhere outside it, closes the service alerts list.
 function stepAside() {
+  cancelNearMe(); // moving the map: the rider is looking for themselves
   const ab = document.querySelector(".ab-list:not([hidden])");
   if (ab) { ab.setAttribute("hidden", ""); document.querySelector(".ab-btn")?.setAttribute("aria-expanded", "false"); }
   if (!isPhone() || document.activeElement?.matches?.("input")) return;
