@@ -82,6 +82,7 @@ feed's link, tick **Test only**, and view it at `.../system-map/?preview=1`. The
 | `public/live.js` | Live buses, departures and alerts, read from the relay. |
 | `public/bus3d.js`, `public/bus3d-layer.js`, `public/vendor/three/` | The 3D buses (desktop only). three.js is a fixed copy (MIT license). |
 | `public/embed-card.html` | The start card shown on ridegmt.com before the map opens. |
+| `public/manifest.webmanifest`, `public/icon-*.png`, `public/apple-touch-icon.png` | Lets riders add the map to their phone's home screen, where it opens like an app (no address bar). The icons are made from `gmt-logo.png`. |
 | `scripts/build-data.mjs` | Turns the GTFS, `route-info.json`, `amenities.csv` and ridership into `public/data/`. |
 | `scripts/preview-basemap.mjs` | Downloads the start card's basemap picture during each build. |
 | `src/worker.js` | The live-data relay (reference copy of the Cloudflare Worker). |
