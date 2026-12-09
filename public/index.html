@@ -56,6 +56,9 @@
   .status { font-size: .8rem; color: var(--muted); margin: 0; }
   .status.problem { color: var(--warn); }
   .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .pl-next { display: none; }
+  @media (max-width: 640px) { #panel.collapsed .pl-next:not([hidden]) { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: .86rem; font-weight: 700; color: var(--live); }
+    #panel.collapsed .pl-next .chip { font-size: .74rem; } }
   @media (max-width: 640px) { body[data-view=plan] #panel .status-row { display: none; } }
   .switch { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
   .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -198,10 +201,10 @@
   .pl-pager-at { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .74rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
   @media (min-width: 641px) and (max-width: 1100px) { .pl-pager button { padding: 3px 8px 3px 4px; font-size: .72rem; } .pl-pager button[data-page=later] { padding: 3px 4px 3px 8px; } .pl-pager svg { width: 13px; height: 13px; } }
   /* Paging is a deck of cards: the list flies off to the side with a slight tilt, and the next one rises from underneath. */
-  .pl-opts { transform-origin: 50% 120%; transition: transform .26s cubic-bezier(.3,.6,.3,1), opacity .26s ease; }
+  .pl-opts { transform-origin: 50% 120%; transition: transform .18s cubic-bezier(.3,.6,.3,1), opacity .18s ease; }
   .pl-opts.pg-out-later { transform: translateX(-115%) rotate(-7deg); opacity: 0; } .pl-opts.pg-out-earlier { transform: translateX(115%) rotate(7deg); opacity: 0; }
   .pl-opts.pg-held { transition: none; }
-  .pl-opts.pg-in { animation: pgDeckIn .32s cubic-bezier(.2,.7,.3,1); }
+  .pl-opts.pg-in { animation: pgDeckIn .24s cubic-bezier(.2,.7,.3,1); }
   @keyframes pgDeckIn { from { transform: translateY(14px) scale(.93); opacity: .25; } 70% { opacity: 1; } to { transform: none; opacity: 1; } }
   .pl-pagenote { margin: 0 0 8px; padding: 7px 10px; border-radius: 4px; background: #eef5f0; color: var(--live); font-size: .8rem; font-weight: 700; }
   .pl-opts.pg-bump-later { animation: pgBumpL .35s ease; } .pl-opts.pg-bump-earlier { animation: pgBumpE .35s ease; }
@@ -504,6 +507,9 @@
   #tl-clock { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(255,255,255,.94); border-radius: 4px; padding: 6px 14px;
     box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); text-align: center; pointer-events: none; }
   #tl-clock strong { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; } #tl-clock span { font-size: .74rem; color: var(--muted); }
+  /* Small pill buttons: a bigger invisible touch area (about 44px tall) so they're easy to hit with cold hands or gloves. */
+  .pl-pager button, .pl-cshare, .sp-save, .pl-reset button, .saved-trip, .dir-btn, .pl-sort button, .tl-speed button { position: relative; }
+  .pl-pager button::after, .pl-cshare::after, .sp-save::after, .pl-reset button::after, .saved-trip::after, .dir-btn::after { content: ""; position: absolute; inset: -9px -4px; }
   /* Saved stops */
   .sp-save { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px; padding: 2px 10px 2px 7px;
     font: inherit; font-size: .74rem; font-weight: 700; color: var(--muted); cursor: pointer; }
@@ -513,6 +519,17 @@
   .saved-h { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .saved-h svg { width: 13px; height: 13px; fill: #f2b01e; stroke: #c48a00; }
   .saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .pl-recent { margin: 4px 0 10px; } .pl-recent-h { margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .pl-again { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin-bottom: 6px; padding: 6px 10px; text-align: left; border: 1px solid var(--line);
+    border-radius: 4px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
+  .pl-again:hover { background: var(--hover); } .pl-again svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+  .pl-again span { display: grid; min-width: 0; } .pl-again strong { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl-again small { font-size: .74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved li { position: relative; }
+  .saved-trip { position: absolute; top: 7px; right: 8px; display: inline-flex; align-items: center; gap: 3px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px;
+    padding: 2px 8px 2px 6px; font: inherit; font-size: .72rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
+  .saved-trip:hover { background: var(--hover); } .saved-trip svg { width: 13px; height: 13px; }
+  .saved-stop .saved-name { padding-right: 104px; }
   .saved-stop { width: 100%; display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 8px 10px; font: inherit; cursor: pointer; }
   .saved-stop:hover { background: var(--hover); }
   .saved-name { font-size: .86rem; font-weight: 700; color: var(--ink); }
@@ -785,6 +802,7 @@ let freqData;
 const isPhone = () => innerWidth <= 640;
 let sheetOpen = !isPhone(), sheetState = "collapsed"; // phone sheet: collapsed or open (three-quarters of the screen)
 let freqPeriod = "peak", freqTiers = new Set([1, 2, 3, 4]), showAllTimes = false;
+let stopMore = false; // phones: a stop first shows its next 3 departures; "More" shows the rest and the stop's details
 const FREQ_PERIODS = [
   { id: "peak", label: "Weekday rush hour", short: "Rush hour", note: "weekdays 7–9 AM and 4–6 PM" },
   { id: "mid", label: "Weekday midday", short: "Midday", note: "weekdays 9 AM–3 PM" },
@@ -963,6 +981,15 @@ async function copyText(text) {
   document.body.appendChild(ta); ta.select();
   let ok = false; try { ok = document.execCommand("copy"); } catch {}
   ta.remove(); return ok;
+}
+// The message sent with a shared trip, e.g.
+//   "Bus trip to University Mall, tomorrow: Route 1 from Battery Street at Cherry Street. Leave 8:58 AM, arrive 9:27 AM."
+function shareTripText(o) {
+  const t = tripTimes(o), off = planState.dayOffset || 0, rides = o.legs.filter((l) => l.kind === "ride");
+  const day = off === 0 ? "today" : off === 1 ? "tomorrow" : weekdayOf(off);
+  const from = !planState.from || /^(My location|Shared starting point|Point on map)$/.test(planState.from.label) ? "" : ` ${planState.from.label}`;
+  const take = rides.map((l) => `Route ${l.short || routes[l.route]?.short_name || ""}`.trim()).filter((x, i, a) => a.indexOf(x) === i);
+  return `Bus trip to ${planState.to?.label || "my destination"}, ${day}: ${take.join(" then ")}${from ? ` from${from}` : ""}. Leave ${clock(t.start)}, arrive ${clock(t.end)}.`;
 }
 // A short link to one trip, for someone else:  …/system-map/?go=s805943~s4255578~12081529
 //   start ~ destination ~ date and leave time (MMDDHHMM). A bus stop is "s" + its stop ID; any other place is
@@ -1853,6 +1880,7 @@ const HOVER_LABELS = {
 geolocate.on("geolocate", (e) => {
   const here = [e.coords.longitude, e.coords.latitude];
   if (view === "plan") { planState.from = { c: here, label: "My location" }; buildSystemPanel(); planTrip(); return; }
+  if (Date.now() < (openNearMe.quietUntil || 0)) return; // already showing it (opened on it, see openNearMe)
   setTimeout(() => showNearby(here, "Service near you", null), 400); // after the map moves to the rider
 });
 // "Service near you": nearby stops with one closest stop per route and direction.
@@ -2073,6 +2101,7 @@ function defaultHidden() {
 // Full-page tab: open where the embedded map was (once the map and its data are ready).
 Promise.all([dataReady, mapLoaded]).then(() => setTimeout(async () => {
   if (!(await openSharedTrip())) await restoreViewState();
+  openNearMe();
   history.replaceState(appState(), "", location.href); appNav.ready = true; // from here on, each new view is a Back step
 }, 300));
 // Embedded (e.g. on ridegmt.com): tell the page the map is working. The embed code there switches to a backup map
@@ -2979,6 +3008,7 @@ function tick(force) {
   if (routeParam) refreshRouteArrivals();
   if (openStopId) refreshPopup();
   if (view === "routes" && !routeParam) renderSavedStops();
+  updateNextLine();
   if (view === "plan" && planState.result?.options?.length) checkLive(true);
   // Non-vehicle overlays should not generate uncaught promise rejections.
   Promise.resolve().then(() => refreshDetours()).catch((err) => console.warn("GMT detour refresh failed:", err));
@@ -3221,7 +3251,7 @@ function buildSystemPanel() {
     </div>`;
   panel(`
     <header>${toggleBtn("Routes")}<h1>${view === "frequency" ? "Local route weekday frequency" : view === "plan" ? "Plan a trip" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>
-      ${statusRow()}
+      ${view === "plan" ? `<p class="pl-next" id="pl-next" hidden></p>` : ""}${statusRow()}
       <div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
         <button type="button" data-view="plan" aria-pressed="${view === "plan"}">Trip planner</button>
@@ -3519,7 +3549,7 @@ function showStop(id, fly) {
   if (openStopId !== id) rememberStopNavigation();
   const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
   const wasOpen = !!openStopId;
-  openStopId = id; hideTip(); dismissHints(); showAllTimes = false; riderOpen = false; navCommit();
+  openStopId = id; hideTip(); dismissHints(); showAllTimes = false; stopMore = false; riderOpen = false; navCommit();
   openPopup?.remove();
   highlight([]); // clear the previous selection while today's service is checked
   // Only highlight routes with trips serving this stop on the Vermont service date.
@@ -3573,17 +3603,29 @@ stopPanel.addEventListener("click", (e) => { // (the stop panel keeps its clicks
   if (box) { box.outerHTML = savedStopsHtml(); renderSavedStops(); }
   else if (view === "routes" && !routeParam && on) { document.querySelector("#panel .scroll")?.insertAdjacentHTML("afterbegin", savedStopsHtml()); renderSavedStops(); }
 });
+// "Trip from here" on a saved stop: the planner, starting there, with the destination box ready for typing.
+function tripFrom(id) {
+  const st = stopsById[id]; if (!st) return;
+  planState.from = { c: st.coords, label: st.name };
+  if (planState.to && planState.to.label === st.name) planState.to = null;
+  planState.result = null; planState.alt = null;
+  setView("plan"); buildSystemPanel();
+  if (planState.to) { planTrip(); return; }
+  setTimeout(() => document.getElementById("pl-to")?.focus(), 60); // (on phones this also raises the tray for typing)
+}
 function savedStopsHtml() {
   const list = savedStops(); if (!list.length || routeParam) return `<section id="saved-stops" hidden></section>`;
   return `<section id="saved-stops" class="saved" aria-label="Saved stops"><h2 class="saved-h">${ICON.star}Saved stops</h2><ul>${list.map((id) =>
     `<li><button type="button" class="saved-stop" data-open-stop="${esc(id)}"><span class="saved-name">${esc(stopsById[id].name)}</span>
-      <span class="saved-next" data-next-for="${esc(id)}">${savedNext.get(id) || `<span class="saved-none">Loading…</span>`}</span></button></li>`).join("")}</ul></section>`;
+      <span class="saved-next" data-next-for="${esc(id)}">${savedNext.get(id) || `<span class="saved-none">Loading…</span>`}</span></button>
+      <button type="button" class="saved-trip" data-trip-from="${esc(id)}" aria-label="Plan a trip from ${esc(stopsById[id].name)}">${ICON.directions}Trip from here</button></li>`).join("")}</ul></section>`;
 }
 const savedNext = new Map(); // stop -> last shown departures (so a redraw never flashes "Loading…")
 let savedSeq = 0;
 async function renderSavedStops() {
   const list = savedStops(); if (!list.length || !document.getElementById("saved-stops")) return;
   document.querySelectorAll("[data-open-stop]").forEach((b) => (b.onclick = () => showStop(b.dataset.openStop, true)));
+  document.querySelectorAll("[data-trip-from]").forEach((b) => (b.onclick = () => tripFrom(b.dataset.tripFrom)));
   const seq = ++savedSeq;
   await Promise.all(list.map(async (id) => {
     let html;
@@ -3831,6 +3873,7 @@ async function refreshPopup(announce) {
   body.scrollTop = scrollTop;
   if (focusKey) refocus(body, focusKey);
   body.querySelector("#see-all")?.addEventListener("click", () => { showAllTimes = !showAllTimes; if (isPhone()) snapSheet(stopPanel, "open"); refreshPopup(); });
+  body.querySelector("#sp-more")?.addEventListener("click", () => { stopMore = true; refreshPopup(); });
   wireRidership(body, stopsById[id]);
   if (announce && Array.isArray(arrivals)) {
     const s = stopsById[id];
@@ -3857,7 +3900,8 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   if (arrivals === null) body = `<p class="none">Loading arrivals…</p>`;
   else if (arrivals === "error") body = `<p class="none">Arrival times are unavailable right now.</p>`;
   else if (!arrivals.length) body = `<p class="none">No more buses scheduled at this stop today.</p>`;
-  else body = `<ol aria-labelledby="next-h">${arrivals.map((a) => `<li class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}" role="button" tabindex="0" aria-expanded="false" title="Show this trip's times at each stop"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
+  const short = isPhone() && !stopMore && Array.isArray(arrivals) && arrivals.length > 0; // phones: just the next 3 at first
+  if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}" role="button" tabindex="0" aria-expanded="false" title="Show this trip's times at each stop"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
       <span>${esc(a.headsign ? "To " + a.headsign : "")}</span>
       <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small></span></li>`).join("")}</ol>`;
 
@@ -3905,6 +3949,8 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
     (closedBy.length && a.routes.some((r) => closedBy.includes(r)) && (a.effect === "DETOUR" || detourAlertIds().has(a.id))) // the detour that closes it
   )) : "";
   const dirBtn = s.stop_id && !String(s.stop_id).startsWith("temp:") ? `<div class="stop-dir"><button type="button" class="dir-btn" data-dir-stop="${esc(s.stop_id)}">${ICON.directions}Directions to this stop</button></div>` : "";
+  if (short) return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}
+    <button type="button" id="sp-more" class="see-all">More times and stop details</button></div>`;
   return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
     ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Within a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
 }
@@ -4314,6 +4360,22 @@ function typingStart() {
   const el = document.getElementById("pl-from");
   return !!el && (document.activeElement === el || (!!el.value.trim() && el.value !== planState.from?.label));
 }
+// Phones: when this browser already allows location and the map was opened plainly (no shared trip, saved view,
+// route or tab in the link), open on the next buses near the rider -- most phone visits are "when's my bus?".
+// Never asks for permission by itself; anyone more than about 5 miles from a GMT stop just gets the normal map.
+async function openNearMe() {
+  const q = new URLSearchParams(location.search);
+  if (!isPhone() || routeParam || view !== "routes" || openStopId || ["s", "go", "view", "to", "stop"].some((k) => q.has(k)) || !navigator.geolocation) return;
+  let st; try { st = (await navigator.permissions?.query({ name: "geolocation" }))?.state; } catch {}
+  if (st !== "granted") return;
+  navigator.geolocation.getCurrentPosition((p) => {
+    const here = [p.coords.longitude, p.coords.latitude], near = nearestStop(here, 8000);
+    if (!near || view !== "routes" || openStopId || sheetState === "open") return; // far away, or the rider has moved on
+    openNearMe.quietUntil = Date.now() + 15000; // the blue dot comes from the location button; the panel from here
+    try { geolocate.trigger(); } catch {}
+    showNearby(here, "Service near you", null);
+  }, () => {}, { timeout: 8000, maximumAge: 120000 });
+}
 async function autoStart() {
   if (planState.from || !navigator.geolocation) return;
   autoStarting = true; updatePlanHint();
@@ -4385,6 +4447,7 @@ function plannerHtml() {
     </div>
 
     ${planState.from || planState.to ? `<div class="pl-reset"><button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
+    <div id="pl-recent">${recentTripsHtml()}</div>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
       <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
@@ -4403,6 +4466,7 @@ function plannerHtml() {
   </div>`;
 }
 function wirePlanner() {
+  document.querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => againTrip(+b.dataset.again)));
   planCombobox("from"); planCombobox("to");
   document.getElementById("pl-me").onclick = () => {
     if (!navigator.geolocation) return;
@@ -4655,13 +4719,16 @@ async function pageTrips(dir) {
   pageBusy = true; planState.paging = dir; // any redraw meanwhile keeps the list off to the side
   const ul = document.querySelector("#pl-results .pl-opts");
   ul?.classList.remove("pg-bump-earlier", "pg-bump-later"); ul?.classList.add(`pg-out-${dir}`); // the top card flies off
-  const shown = wait(240);
+  const shown = wait(160);
   // Search times use the planner's own "leave by" time for each trip (o.depart), never the times shown on the cards
   // (those use street walking times, which can differ by a minute or two and would find the very same bus again).
   const busOf = (x) => (x?.options || []).filter((o) => o.legs.some((l) => l.kind === "ride"));
   const hasBus = (x) => busOf(x).length > 0;
   const firstLeave = (list) => Math.min(...list.map((o) => o.depart));
   const cur = firstLeave(busOpts), now = Date.now() / 1000;
+  // The bus the first trip shown boards: Later must move on to a different bus, not the same one from another stop.
+  const firstBus = (list) => { const o = list.reduce((a, b) => (b.depart < a.depart ? b : a)); return o.legs.find((l) => l.kind === "ride").trip; };
+  const curBus = firstBus(busOpts);
   const prefs = loadPrefs(), plan = async (q) => {
     try { return await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, prefs, elev: prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null, ...q }); }
     catch { return null; }
@@ -4672,13 +4739,13 @@ async function pageTrips(dir) {
       at = cur + 60; // a minute too late for the first trip shown
       let next = await plan({ depart: at, dayOffset: off });
       for (let tries = 0; tries < 8; tries++) {
-        if (hasBus(next) && firstLeave(busOf(next)) > cur) break; // a genuinely later departure
+        if (hasBus(next) && firstLeave(busOf(next)) > cur && firstBus(busOf(next)) !== curBus) break; // a genuinely later bus
         if (hasBus(next)) at = Math.max(at + 60, firstLeave(busOf(next)) + 60); // the same bus again: step past it
         else if (!next?.next) at += 1800; // a gap in service: look half an hour later
         else break; // no more buses that day
         next = await plan({ depart: at, dayOffset: off });
       }
-      if (hasBus(next) && firstLeave(busOf(next)) > cur) at = Math.max(at, firstLeave(busOf(next)) - 30);
+      if (hasBus(next) && firstLeave(busOf(next)) > cur && firstBus(busOf(next)) !== curBus) at = Math.max(at, firstLeave(busOf(next)) - 30);
       else if (next?.next) { day = next.next.dayOffset; at = next.next.depart - 60; note = `No more trips ${off ? "on " + weekdayOf(off) : "today"}. Showing ${dayWord(day)}’s trips.`; }
       else at = null;
     } else {
@@ -4717,6 +4784,7 @@ async function pageTrips(dir) {
   planState.pageInAt = performance.now(); // the next card rises from underneath (see planResultsHtml)
   try { await planTrip(); } finally { pageBusy = false; planState.paging = null; }
   navCommit?.();
+  const queued = pageTrips.next; pageTrips.next = null; if (queued) setTimeout(() => pageTrips(queued), 60);
   return true;
 }
 // Nothing more that way: a small shake and a short note where the times are.
@@ -4734,30 +4802,32 @@ function wireTripSwipe() {
   ul.addEventListener("touchmove", (e) => {
     if (!s) return;
     const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
-    if (s.side == null) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; s.side = Math.abs(dx) > Math.abs(dy) * 1.3; }
+    if (s.side == null) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s.side = Math.abs(dx) > Math.abs(dy) * 1.1; s.t = performance.now(); }
     if (!s.side) { s = null; return; } // an up-down scroll: leave it alone
     e.preventDefault(); s.dx = dx;
     ul.style.transition = "none"; ul.style.transform = `translateX(${dx}px) rotate(${dx / 45}deg)`; ul.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 900));
   }, { passive: false });
   const end = () => {
-    if (!s) return; const dx = s.dx, side = s.side; s = null;
-    const go = side && Math.abs(dx) >= 60 && !pageBusy;
-    if (go) ul.classList.add(dx < 0 ? "pg-out-later" : "pg-out-earlier"); // carries on from where the finger let go
+    if (!s) return; const dx = s.dx, side = s.side, ms = performance.now() - (s.t || 0); s = null;
+    // A short drag or a quick flick both count (easy with cold hands or gloves).
+    const go = side && (Math.abs(dx) >= 40 || (Math.abs(dx) >= 18 && Math.abs(dx) / Math.max(ms, 1) > 0.3));
+    if (go && !pageBusy) ul.classList.add(dx < 0 ? "pg-out-later" : "pg-out-earlier"); // carries on from where the finger let go
     ul.style.transition = ""; ul.style.transform = ""; ul.style.opacity = "";
     if (!go) return;
     const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; // the swipe isn't a tap on a card
     ul.addEventListener("click", block, true); setTimeout(() => ul.removeEventListener("click", block, true), 400);
-    pageTrips(dx < 0 ? "later" : "earlier");
+    const dir = dx < 0 ? "later" : "earlier";
+    if (pageBusy) pageTrips.next = dir; else pageTrips(dir); // a swipe during a page turn runs right after it
   };
   ul.addEventListener("touchend", end); ul.addEventListener("touchcancel", end);
 }
-// The first time trips show on a phone, the list nudges sideways once, so riders see it can be swiped.
-// The list of trips nudges sideways (the deck can be flipped): each time a new trip is planned, and when the phone tray
-// is pulled up on a planned trip. Never twice within a few seconds.
+// The list of trips nudges sideways once for each new start and destination (so riders see the deck can be flipped),
+// not again while they page through earlier and later trips.
 function swipeHint() {
-  if (reduceMotion || (isPhone() && sheetState === "collapsed") || Date.now() - (swipeHint.at || 0) < 4000) return;
+  const pair = planState.from && planState.to ? JSON.stringify([planState.from.c, planState.to.c]) : null;
+  if (reduceMotion || !pair || pair === swipeHint.pair || (isPhone() && sheetState === "collapsed")) return; // once per trip
   if (!document.querySelector("#pl-results .pl-pager")) return;
-  swipeHint.at = Date.now();
+  swipeHint.pair = pair;
   setTimeout(() => { // the list as it is by then (it's redrawn as walking times arrive)
     const ul = document.querySelector("#pl-results .pl-opts"); if (!ul) return;
     ul.classList.add("pg-hint"); setTimeout(() => ul.classList.remove("pg-hint"), 1500);
@@ -4765,6 +4835,7 @@ function swipeHint() {
 }
 async function planTrip(force) {
   const out = () => document.getElementById("pl-results");
+  if (planState.to) document.getElementById("pl-recent")?.replaceChildren(); // recent trips give way once there's a destination
   drawPlan();
   if (!planState.from || !planState.to) { if (force && out()) out().innerHTML = `<p class="none">Choose where you’re starting and where you’re going.</p>`; return; }
   const paging = planState.paging; // a page turn: the list stays off to the side until the new trips are in
@@ -4792,8 +4863,10 @@ async function planTrip(force) {
   if (out()) { out().innerHTML = planResultsHtml(); wirePlanResults(); }
   // A new trip (not a page turn or a live refresh): bring the trips into view and nudge them, so nobody has to scroll.
   const searchKey = JSON.stringify([planState.from.c, planState.to.c, planState.when, planState.time, planState.dayOffset, loadPrefs()]);
-  if (!paging && searchKey !== planTrip.shown && out()?.querySelector(".pl-opts")) {
-    planTrip.shown = searchKey; swipeHint.at = 0;
+  if (paging) planTrip.shown = searchKey; // (a page turn is not a new trip: no scrolling or nudge after it)
+  else if (searchKey !== planTrip.shown && out()?.querySelector(".pl-opts")) {
+    planTrip.shown = searchKey;
+    if ((planState.result?.options || []).some((o) => o.legs.some((l) => l.kind === "ride"))) rememberTrip();
     setTimeout(() => { scrollToTrips(); swipeHint(); }, isPhone() ? 380 : 120); // (once the tray settles)
   }
   // The trip drawn on the map is the one at the top of the list (the list is sorted by the chosen preference).
@@ -4898,6 +4971,28 @@ function noMoreBusesHtml(r) {
   return `<div class="pl-nomore" role="status"><strong>${head}</strong> Buses run again ${when}: the first trip leaves at <strong>${clock(r.next.depart)}</strong>.
     <button type="button" class="pl-nextday" data-next-day="${r.next.dayOffset}" data-next-time="${new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(r.next.depart * 1000))}">Show ${esc(weekdayOf(r.next.dayOffset))}’s trips</button></div>`;
 }
+// Recent trips (this device): shown in the planner while no destination is chosen, one tap to plan again.
+// A trip that started from "My location" starts from wherever the rider is now.
+const TRIPS_KEY = "gmt-recent-trips";
+const recentTrips = () => { try { return (JSON.parse(localStorage.getItem(TRIPS_KEY) || "[]") || []).slice(0, 3); } catch { return []; } };
+function rememberTrip() {
+  const f = planState.from, t = planState.to; if (!f || !t) return;
+  const mine = /^(My location|Shared starting point)$/.test(f.label);
+  const trip = { f: mine ? null : { c: f.c, label: f.label }, t: { c: t.c, label: t.label } };
+  const same = (x) => x.t.label === trip.t.label && (x.f?.label || null) === (trip.f?.label || null);
+  try { localStorage.setItem(TRIPS_KEY, JSON.stringify([trip, ...recentTrips().filter((x) => !same(x))].slice(0, 3))); } catch {}
+}
+function recentTripsHtml() {
+  const list = recentTrips(); if (!list.length || planState.to) return "";
+  return `<div class="pl-recent"><p class="pl-recent-h">Recent trips</p>${list.map((x, i) =>
+    `<button type="button" class="pl-again" data-again="${i}">${ICON.clock}<span><strong>${esc(x.t.label)}</strong><small>from ${x.f ? esc(x.f.label) : "your location"}</small></span></button>`).join("")}</div>`;
+}
+function againTrip(i) {
+  const x = recentTrips()[i]; if (!x) return;
+  planState.alt = null; planState.result = null;
+  if (x.f) { planState.from = x.f; planState.to = x.t; buildSystemPanel(); planTrip(); }
+  else { if (planState.from?.label !== "My location") planState.from = null; goDirections(x.t); } // from wherever you are now
+}
 function planResultsHtml() {
   const r = planState.result;
   if (!r) return "";
@@ -4991,7 +5086,7 @@ function planResultsHtml() {
   // (walking times arriving) picks the animation up where it was, so it never jumps.
   const since = performance.now() - (planState.pageInAt || -1e9);
   if (planState.paging) planState.pageInAt = performance.now();
-  const pageIn = planState.paging ? ` pg-held pg-out-${planState.paging}"` : since < 320 && !reduceMotion ? ` pg-in" style="animation-delay:-${Math.round(since)}ms"` : `"`;
+  const pageIn = planState.paging ? ` pg-held pg-out-${planState.paging}"` : since < 240 && !reduceMotion ? ` pg-in" style="animation-delay:-${Math.round(since)}ms"` : `"`;
   const pageNote = planState.pageNote ? `<p class="pl-pagenote" role="status">${esc(planState.pageNote)}</p>` : ""; // right above the trips, where the eye is
   const dayNote = planState.pageNote ? "" : planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>
@@ -5163,7 +5258,21 @@ function fitLines(root = document) {
   });
 }
 addEventListener("resize", () => fitLines());
+// Phones: with the tray pulled down, its header still says when to leave for the trip on the map:
+// "[1] Leave in 6 min · arrive 8:42 AM". Updated with the live times.
+function updateNextLine() {
+  const el = document.getElementById("pl-next"); if (!el) return;
+  const o = view === "plan" && planState.result && !planState.alt ? selectedOption?.() : null;
+  const rides = o ? o.legs.filter((l) => l.kind === "ride") : [];
+  if (!rides.length) { el.hidden = true; return; }
+  const t = tripTimes(o), mins = Math.round((t.start - Date.now() / 1000) / 60);
+  const leave = planState.dayOffset ? `${dayWord(planState.dayOffset).replace(/^./, (c) => c.toUpperCase())}, leave ${clock(t.start)}`
+    : mins <= 0 ? "Leave now" : mins < 90 ? `Leave in ${mins} min` : `Leave at ${clock(t.start)}`;
+  el.innerHTML = `${rides.map((l) => chip(routes[l.route] || { short_name: l.short, color: l.color })).join("")}<span>${esc(leave)} · arrive ${clock(t.end)}</span>`;
+  el.hidden = false;
+}
 function wirePlanResults() {
+  queueMicrotask(updateNextLine);
   requestAnimationFrame(() => fitLines(document.getElementById("pl-results") || document));
   document.querySelectorAll(".pl-nextday").forEach((b) => (b.onclick = () => { // see the next day's trips, from its first one
     planState.dayOffset = +b.dataset.nextDay; planState.when = "at"; planState.time = b.dataset.nextTime;
@@ -5172,13 +5281,14 @@ function wirePlanResults() {
   document.querySelectorAll("[data-share]").forEach((b) => (b.onclick = async (e) => { // the phone's share sheet, or copy the link
     e.stopPropagation();
     const o = planState.result?.options?.[+b.dataset.share]; if (!o) return;
-    const url = shareTripUrl(+b.dataset.share), title = `Bus trip: ${planState.from?.label === "My location" ? "Shared starting point" : planState.from?.label || "Start"} to ${planState.to?.label || "destination"}`;
-    if (navigator.share && mobileOS()) { try { await navigator.share({ title, text: `${title}, leaving ${clock(tripTimes(o).start)}`, url }); } catch {} return; }
+    const url = shareTripUrl(+b.dataset.share);
+    if (navigator.share && mobileOS()) { try { await navigator.share({ title: "GMT bus trip", text: shareTripText(o), url }); } catch {} return; }
     const label = b.querySelector("span");
     label.textContent = (await copyText(url)) ? "Link copied" : "Couldn’t copy";
     setTimeout(() => { if (label.isConnected) label.textContent = "Share"; }, 2500);
   }));
   document.querySelectorAll("[data-page]").forEach((b) => (b.onclick = () => pageTrips(b.dataset.page)));
+
   wireTripSwipe();
   document.querySelectorAll(".pl-sort [data-sort]").forEach((b) => (b.onclick = () => {
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...loadPrefs(), sort: b.dataset.sort })); } catch {}
@@ -5584,7 +5694,7 @@ function searchBox(withRoutes, stopIds) {
   const stopPool = (stopIds ? stopIds.map((id) => stopsById[id]) : Object.values(stopsById)).filter(Boolean);
   const routePool = withRoutes ? Object.values(routes) : [];
   queueMicrotask(() => wireSearch(routePool, stopPool));
-  const ph = withRoutes ? "Search routes, stops or places" : "Search a stop or an address";
+  const ph = withRoutes ? "Search a place, stop or route" : "Search a stop or an address";
   return `<div class="search">${ICON.search}<label for="q" class="sr-only">${ph}</label>
     <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list" placeholder="${ph}" autocomplete="off" spellcheck="false">
     <ul id="q-list" role="listbox" aria-label="Search results" hidden></ul></div>`;
@@ -5645,7 +5755,10 @@ function wireSearch(routePool, stopPool) {
   function choose(i) {
     const it = items[i]; if (!it) return;
     input.value = ""; close(); input.blur();
-    if (it.type === "place") { showNearby(it.c, `Near ${it.label}`, null, { label: it.label }); return; }
+    if (it.type === "place") { // a place: straight to directions there, from your location if allowed (like Google Maps)
+      if (routeParam) showNearby(it.c, `Near ${it.label}`, null, { label: it.label }); else goDirections({ c: it.c, label: it.label });
+      return;
+    }
     if (it.type === "stop") {
       const st = stopsById[it.id];
       if (!routeParam) {
