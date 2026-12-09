@@ -404,14 +404,14 @@
     box-shadow: 0 1px 4px rgba(20,30,25,.2); pointer-events: none; }
   #plan-hint svg { width: 15px; height: 15px; flex: none; color: var(--gmt); vertical-align: -3px; } #plan-hint span svg { width: 13px; height: 13px; }
   #plan-hint[hidden] { display: none; }
-  .pl-reset { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: -2px 0 6px; }
+  .pl-reset { display: flex; justify-content: flex-end; align-items: center; gap: 16px; margin: 12px 0 4px; padding-top: 10px; border-top: 1px solid var(--line); }
   .pl-opts-btn { margin-right: auto; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #c9d3cc !important; border-radius: 999px; background: #fff !important;
     padding: 3px 10px 3px 8px !important; font-weight: 700; color: var(--ink) !important; }
   .pl-opts-btn[aria-expanded=true] { background: var(--chip-bg) !important; } .pl-opts-btn svg { width: 14px; height: 14px; }
   .pl-prefs[hidden] { display: none; }
   .pl-reset button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .76rem; font-weight: 700; color: var(--muted); cursor: pointer; }
-  .pl-reset button:hover { color: var(--ink); text-decoration: underline; } .pl-reset svg { width: 13px; height: 13px; }
-  @media (max-width: 640px) { .pl-reset { margin: 6px 0 10px; } .pl-reset button { padding: 6px 4px; font-size: .8rem; } } /* clear of the swap button, easy to tap */
+  .pl-reset button:hover { color: var(--ink); text-decoration: underline; } .pl-reset .pl-opts-btn:hover { text-decoration: none; background: var(--hover) !important; } .pl-reset svg { width: 13px; height: 13px; }
+  @media (max-width: 640px) { .pl-reset { margin: 12px 0 4px; } .pl-reset button { padding: 6px 4px; font-size: .8rem; } } /* clear of the swap button, easy to tap */
   @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .74rem; border-radius: 10px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
   /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
      pushes the tray past the screen's edges. 16px boxes on touch screens prevent that. */
@@ -710,7 +710,8 @@
     #alert-banner .ab-btn .ab-text, #alert-banner .ab-btn svg:last-child { display: none; } /* phones: just the warning symbol */
     #alert-banner .ab-btn { padding: 7px 9px; }
     #alert-banner .ab-list { position: fixed; left: 10px; right: 10px; top: calc(52px + env(safe-area-inset-top, 0px)); box-sizing: border-box; width: auto; max-height: 60vh; } /* full screen width, under the button */
-    #panel, #stop-panel { transition: height .22s ease; touch-action: none; }
+    #panel, #stop-panel { transition: height .22s ease, transform .22s ease; touch-action: none; }
+    #stop-panel.leaving { transform: translateY(105%); pointer-events: none; } /* below the screen: it slides up as it opens, down as it closes */
     #panel.dragging, #stop-panel.dragging { transition: none; }
     #panel .scroll, .sp-body { touch-action: pan-y; }
     /* Stop and "service near" panel below its top step: swipes move the tray only (no content scrolling at the same time,
@@ -870,6 +871,39 @@ const FREQ_PERIODS = [
 try { basemap = BASEMAPS.find((b) => b.id === localStorage.getItem("gmt-basemap")) || basemap; } catch {}
 
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Haptics: a small buzz on phones when something settles or happens, so a rider can feel it worked without looking.
+// Three kinds, used sparingly:
+//   "tick"    -- a light tap: the tray settles at a new height, the trips flip to earlier/later, a switch or choice changes
+//   "success" -- two taps: a stop saved, a link copied, trips found, a pin dropped
+//   "warn"    -- three taps: nothing more that way, no trips found, location not found
+// Android uses the phone's vibration. iPhones (iOS 18 and later) have no vibration for web pages, but give a tap
+// when a page flips an on/off switch, so a hidden switch is flipped instead. Only after a touch (never with a mouse
+// or keyboard), and the phone's own vibration/haptics setting still applies. Inside some browsers' embeds on
+// ridegmt.com, Android may not allow vibration; it always works with the map opened on its own or from the home screen.
+let lastTouch = false;
+addEventListener("pointerdown", (e) => { lastTouch = e.pointerType === "touch"; }, true);
+addEventListener("touchstart", () => { lastTouch = true; }, { capture: true, passive: true });
+const iosHaptics = !("vibrate" in navigator) && (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+const HAPTIC = { tick: [10], success: [12, 70, 18], warn: [22, 60, 22, 60, 22], press: [24] };
+let lastHaptic = 0;
+function iosTap() {
+  try {
+    const label = document.createElement("label"), box = document.createElement("input");
+    box.type = "checkbox"; box.setAttribute("switch", ""); box.tabIndex = -1;
+    label.setAttribute("aria-hidden", "true"); label.style.display = "none";
+    const quiet = (e) => e.stopPropagation(); // nothing else on the page hears this click
+    label.addEventListener("click", quiet); label.addEventListener("change", quiet);
+    label.appendChild(box); document.head.appendChild(label); label.click(); label.remove();
+  } catch {}
+}
+function haptic(kind = "tick") {
+  if (!lastTouch) return;
+  const now = performance.now(); if (now - lastHaptic < 60) return; // one action, one buzz
+  lastHaptic = now;
+  const p = HAPTIC[kind] || HAPTIC.tick;
+  if (iosHaptics) { const taps = Math.ceil(p.length / 2); for (let i = 0; i < taps; i++) i ? setTimeout(iosTap, i * 110) : iosTap(); return; }
+  try { navigator.vibrate?.(p); } catch {}
+}
 const isSunday = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short" }).format(new Date()) === "Sun";
 // Keep fitted routes clear of the panel: beside it on desktop, above the bottom sheet on phones.
 const panelPad = () => isPhone()
@@ -1843,7 +1877,7 @@ function withMyLocation(apply, fail) {
   navigator.geolocation?.getCurrentPosition((p) => { if (onFix === apply) { onFix = null; apply([p.coords.longitude, p.coords.latitude]); } },
     () => { if (onFix === apply) { onFix = null; fail?.(); } }, { timeout: 10000, maximumAge: 60000 });
 }
-geolocate.on("error", () => { if (onFix) { onFix = null; document.getElementById("announce").textContent = "Couldn’t get your location."; const b = document.getElementById("pl-from"); if (b && !b.value) b.placeholder = "Choose starting point"; } });
+geolocate.on("error", () => { if (onFix) { onFix = null; haptic("warn"); document.getElementById("announce").textContent = "Couldn’t get your location."; const b = document.getElementById("pl-from"); if (b && !b.value) b.placeholder = "Choose starting point"; } });
 map.addControl(geolocate, "top-right");
 // "?" in the top-left corner: Helpful hints. Shows a label beside every map button; click ? again to hide them.
 map.addControl({
@@ -2024,7 +2058,7 @@ async function showNearby(here, title, onlyRoutes, place) {
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
     <div class="sp-body"><div class="pop">
       <div id="near-list">${near.length ? "<p class='none'>Loading upcoming arrivals…</p>" : `<p class="none">No GMT stops are within about a 10-minute walk of this location.</p>`}</div></div></div>`;
-  stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open"); map.resize();
+  revealStopPanel(); document.getElementById("wrap").classList.add("stop-open"); map.resize();
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
@@ -2693,9 +2727,10 @@ function wireTimelapse() {
     buildSystemPanel(); await startTimelapse(); if (was || !reduceMotion) tlPlay(true);
   }));
   document.querySelectorAll("[data-tl-speed]").forEach((b) => (b.onclick = () => {
+    haptic();
     tl.speed = +b.dataset.tlSpeed; document.querySelectorAll("[data-tl-speed]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
   }));
-  const play = document.getElementById("tl-play"); if (play) play.onclick = () => tlPlay(!tl.playing);
+  const play = document.getElementById("tl-play"); if (play) play.onclick = () => { haptic(); tlPlay(!tl.playing); };
   const range = document.getElementById("tl-range");
   if (range) range.oninput = () => { tl.t = +range.value * 60; tlRender(); };
   tlRender();
@@ -2978,7 +3013,7 @@ map.on("contextmenu", (e) => { if (canDropPin()) { e.preventDefault?.(); closeSt
     clearTimeout(timer); start = null;
     if (e.touches.length !== 1 || !canDropPin()) return;
     const r = cont.getBoundingClientRect(); start = [e.touches[0].clientX - r.left, e.touches[0].clientY - r.top];
-    timer = setTimeout(() => { const ll = map.unproject(start); navigator.vibrate?.(15); closeStop(); dropPin([ll.lng, ll.lat]); }, 550);
+    timer = setTimeout(() => { const ll = map.unproject(start); haptic("press"); closeStop(); dropPin([ll.lng, ll.lat]); }, 550);
   }, { passive: true });
   cont.addEventListener("touchmove", (e) => {
     if (!start) return; const r = cont.getBoundingClientRect(), t = e.touches[0];
@@ -3353,8 +3388,9 @@ function buildSystemPanel() {
   document.querySelectorAll(".viewtoggle button").forEach((b) => b.onclick = () =>
     setView(b.dataset.view === "maps" ? (desktopTools() ? lastMap : "frequency") : b.dataset.view));
   document.querySelectorAll(".mapswitch button").forEach((b) => b.onclick = () => setView(b.dataset.map));
-  document.querySelectorAll("[data-period]").forEach((b) => b.onclick = () => { freqPeriod = b.dataset.period; buildSystemPanel(); applyFreq(); });
+  document.querySelectorAll("[data-period]").forEach((b) => b.onclick = () => { haptic(); freqPeriod = b.dataset.period; buildSystemPanel(); applyFreq(); });
   document.querySelectorAll("[data-tier]").forEach((b) => b.onclick = () => {
+    haptic();
     const t = +b.dataset.tier;
     freqTiers.has(t) ? freqTiers.delete(t) : freqTiers.add(t);
     if (!freqTiers.size) FREQ.forEach((x) => freqTiers.add(x.tier)); // never leave the map empty
@@ -3381,7 +3417,7 @@ function buildSystemPanel() {
   buildSystemPanel.sync = () => { syncRows(); syncGroups(); syncCount(); };
   const scroll = document.querySelector(".scroll");
   scroll.addEventListener("change", (e) => {
-    if (e.target.dataset.route || e.target.dataset.groupCb) stopFocus = null; // the rider's own choice: keep it after the stop closes
+    if (e.target.dataset.route || e.target.dataset.groupCb) { stopFocus = null; haptic(); } // the rider's own choice: keep it after the stop closes
     const id = e.target.dataset.route;
     if (id) {
       if (!picking) {
@@ -3407,8 +3443,8 @@ function buildSystemPanel() {
     if (isPhone() && sheetState === "open") snapSheet(document.getElementById("panel"), "half");
     buildSystemPanel.sync(); applyFilters(); refreshBuses(); fitVisible();
   });
-  document.getElementById("show-all").onclick = () => { stopFocus = null; hidden = new Set(); picking = false; buildSystemPanel.sync(); applyFilters(); refreshBuses(); goHome(); };
-  document.getElementById("hide-all").onclick = () => { stopFocus = null; hidden = new Set(Object.keys(routes)); picking = true; buildSystemPanel.sync(); applyFilters(); refreshBuses(); };
+  document.getElementById("show-all").onclick = () => { haptic(); stopFocus = null; hidden = new Set(); picking = false; buildSystemPanel.sync(); applyFilters(); refreshBuses(); goHome(); };
+  document.getElementById("hide-all").onclick = () => { haptic(); stopFocus = null; hidden = new Set(Object.keys(routes)); picking = true; buildSystemPanel.sync(); applyFilters(); refreshBuses(); };
   scroll.addEventListener("click", (e) => {
     const t = e.target.closest(".group-toggle"); if (!t) return;
     const open = t.getAttribute("aria-expanded") !== "true";
@@ -3651,7 +3687,7 @@ function showStop(id, fly) {
         <div class="sp-actions">${String(id).startsWith("temp:") ? "" : `<button type="button" class="dir-btn" data-dir-stop="${esc(id)}">${ICON.directions}Directions</button>`}${saveStopBtn(id)}</div></div>
       <button type="button" class="sp-close" aria-label="Close stop details">×</button></div>
     <div class="sp-body"><div class="pop"><h3 class="sp-sub">Next departures</h3><p class="none">Loading arrivals…</p></div></div>`;
-  stopPanel.hidden = false;
+  revealStopPanel();
   document.getElementById("wrap").classList.add("stop-open");
   map.resize(); // the map narrows to make room for the docked stop panel
   wireStopNavigation();
@@ -3682,7 +3718,7 @@ stopPanel.addEventListener("click", (e) => { // (the stop panel keeps its clicks
   if (list.includes(id)) list = list.filter((x) => x !== id);
   else { list = [id, ...list].slice(0, SAVED_MAX); }
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch {}
-  const on = list.includes(id); b.setAttribute("aria-pressed", String(on)); b.querySelector("span").textContent = on ? "Saved" : "Save stop";
+  const on = list.includes(id); haptic(on ? "success" : "tick"); b.setAttribute("aria-pressed", String(on)); b.querySelector("span").textContent = on ? "Saved" : "Save stop";
   document.getElementById("announce").textContent = on ? `${stopsById[id]?.name} saved. It's at the top of the Routes list.` : `${stopsById[id]?.name} removed from your saved stops.`;
   const box = document.getElementById("saved-stops");
   if (box) { box.outerHTML = savedStopsHtml(); renderSavedStops(); }
@@ -3737,7 +3773,7 @@ async function showTempStop(tempId, rid) {
       <h2 id="sp-title" tabindex="-1">${esc(t.name)}</h2><button type="button" class="sp-close" aria-label="Close">×</button></div>
     <div class="sp-body"><div class="pop"><p class="temp-tag">${ICON.warn}Temporary stop for the ${chip(routes[t.route])} detour</p>
       <h3 class="sp-sub">Next departures</h3><div id="temp-times"><p class="none">Loading…</p></div></div></div>`;
-  stopPanel.hidden = false;
+  revealStopPanel();
   document.getElementById("wrap").classList.add("stop-open"); map.resize();
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); };
@@ -3867,13 +3903,29 @@ function scrollWithin(el, mode = "nearest") {
   else if (r.top < b.top) box.scrollTop = top;
   else if (r.bottom > b.bottom) box.scrollTop = top - box.clientHeight + r.height;
 }
+// Phones: the stop tray slides down as it closes (it's emptied once it's out of sight), and slides up as it opens.
+function hideStopPanel() {
+  clearTimeout(hideStopPanel.t);
+  const done = () => { stopPanel.classList.remove("leaving"); stopPanel.removeAttribute("inert"); stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = ""; };
+  if (!isPhone() || reduceMotion || stopPanel.hidden) return done();
+  stopPanel.classList.add("leaving"); stopPanel.setAttribute("inert", "");
+  hideStopPanel.t = setTimeout(() => { if (!openStopId) done(); }, 230);
+}
+function revealStopPanel() {
+  clearTimeout(hideStopPanel.t);
+  const was = stopPanel.hidden; stopPanel.removeAttribute("inert"); stopPanel.hidden = false;
+  if (!was || !isPhone() || reduceMotion) { stopPanel.classList.remove("leaving"); return; } // (reopened while sliding away: it slides back up)
+  // Starts just below the screen at its final height (no growing or shrinking on the way), then slides up.
+  stopPanel.classList.add("dragging", "leaving"); void stopPanel.offsetHeight;
+  requestAnimationFrame(() => requestAnimationFrame(() => { stopPanel.classList.remove("dragging"); void stopPanel.offsetHeight; stopPanel.classList.remove("leaving"); }));
+}
 function closeStop() {
   openTripEtas = null;
   if (stopView) exitStopView();
   document.body.classList.remove("stop-up"); // the stop tray is going: show the alerts button again
   if (!openStopId) return;
   openStopId = null; showAllTimes = false; navCommit();
-  stopPanel.hidden = true; stopPanel.innerHTML = ""; stopPanel.style.height = "";
+  hideStopPanel();
   document.getElementById("wrap").classList.remove("stop-open");
   map.resize();
   hlBase = null; highlight([]);
@@ -4488,7 +4540,7 @@ function nearLoading(on) {
         <button type="button" class="sp-close" aria-label="Close">×</button></div>
       <div class="sp-body"><div class="pop"><p class="finding" role="status"><span class="spin" aria-hidden="true"></span>Finding your location…</p></div></div>`;
     stopPanel.querySelector(".sp-close").onclick = () => { nearLoading.cancelled = true; nearLoading(false); };
-    stopPanel.hidden = false; document.getElementById("wrap").classList.add("stop-open");
+    revealStopPanel(); document.getElementById("wrap").classList.add("stop-open");
     snapSheet(stopPanel, "compact");
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true }); else show();
@@ -4567,7 +4619,6 @@ function plannerHtml() {
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
 
-    ${planState.from || planState.to ? `<div class="pl-reset">${planState.from && planState.to ? `<button type="button" id="pl-opts-btn" class="pl-opts-btn" aria-expanded="${planOptsOpen}" aria-controls="pl-prefs">${ICON.sliders}Trip options${prefsOn() ? `<span class="pl-recent-n">${prefsOn()}</span>` : ""}</button>` : ""}<button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
     <div id="pl-recent">${recentTripsHtml()}</div>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
@@ -4579,6 +4630,7 @@ function plannerHtml() {
       <span class="pl-timesel" id="pl-timesel" role="group" aria-label="${planState.when === "by" ? "Arrival time" : "Departure time"}" ${planState.when === "now" ? "hidden" : ""}>${timeSelects(planState.time)}</span>
     </div>
     <div id="pl-cal" class="pl-cal" hidden></div>
+    ${planState.from || planState.to ? `<div class="pl-reset">${planState.from && planState.to ? `<button type="button" id="pl-opts-btn" class="pl-opts-btn" aria-expanded="${planOptsOpen}" aria-controls="pl-prefs">${ICON.sliders}Trip options${prefsOn() ? `<span class="pl-recent-n">${prefsOn()}</span>` : ""}</button>` : ""}<button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
     <div class="pl-prefs" id="pl-prefs" role="group" aria-label="Trip options" ${planState.from && planState.to && !planOptsOpen ? "hidden" : ""}>
       <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Wheelchair-accessible stops</label>
       <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus</label>
@@ -4588,16 +4640,16 @@ function plannerHtml() {
 }
 function wirePlanner() {
   const ob = document.getElementById("pl-opts-btn");
-  if (ob) ob.onclick = () => { planOptsOpen = !planOptsOpen; ob.setAttribute("aria-expanded", String(planOptsOpen)); document.getElementById("pl-prefs").hidden = !planOptsOpen; };
+  if (ob) ob.onclick = () => { haptic(); planOptsOpen = !planOptsOpen; ob.setAttribute("aria-expanded", String(planOptsOpen)); document.getElementById("pl-prefs").hidden = !planOptsOpen; };
   wireRecentTrips();
   planCombobox("from"); planCombobox("to");
   document.getElementById("pl-me").onclick = () => {
     if (!navigator.geolocation) return;
     const box = document.getElementById("pl-from"); box.value = ""; box.placeholder = "Finding your location…";
     withMyLocation((c) => { planState.from = { c, label: "My location" }; buildSystemPanel(); planTrip(); zoomToStart(c); },
-      () => { const b = document.getElementById("pl-from"); if (b) b.placeholder = "Choose starting point"; document.getElementById("announce").textContent = "Couldn’t get your location."; });
+      () => { haptic("warn"); const b = document.getElementById("pl-from"); if (b) b.placeholder = "Choose starting point"; document.getElementById("announce").textContent = "Couldn’t get your location."; });
   };
-  document.getElementById("pl-swap").onclick = () => { [planState.from, planState.to] = [planState.to, planState.from]; buildSystemPanel(); planTrip(); };
+  document.getElementById("pl-swap").onclick = () => { haptic(); [planState.from, planState.to] = [planState.to, planState.from]; buildSystemPanel(); planTrip(); };
   document.getElementById("pl-day").onchange = (e) => {
     if (e.target.value === "more") { e.target.value = String(planState.dayOffset); openPlanCalendar(); return; }
     planState.dayOffset = +e.target.value;
@@ -4635,8 +4687,8 @@ function wirePlanner() {
     document.getElementById("announce").textContent = "Trip cleared.";
   });
   const optCount = () => { const b = document.getElementById("pl-opts-btn"); if (!b) return; b.querySelector(".pl-recent-n")?.remove(); if (prefsOn()) b.insertAdjacentHTML("beforeend", `<span class="pl-recent-n">${prefsOn()}</span>`); };
-  document.getElementById("pl-acc").onchange = (e) => { savePrefs({ ...loadPrefs(), accessible: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
-  document.getElementById("pl-bike").onchange = (e) => { savePrefs({ ...loadPrefs(), bike: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
+  document.getElementById("pl-acc").onchange = (e) => { haptic(); savePrefs({ ...loadPrefs(), accessible: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
+  document.getElementById("pl-bike").onchange = (e) => { haptic(); savePrefs({ ...loadPrefs(), bike: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
   wirePlanResults();
 }
 // Address search: GMT stops (instant) plus places and addresses from Mapbox's geocoder.
@@ -4697,7 +4749,7 @@ function planCombobox(which) {
   };
   const choose = (i) => {
     const it = items[i]; if (!it) return;
-    planState[which] = { c: it.c, label: it.label }; input.value = it.label; close();
+    planState[which] = { c: it.c, label: it.label }; input.value = it.label; close(); haptic();
     const other = document.getElementById(which === "from" ? "pl-to" : "pl-from");
     if (other && !planState[which === "from" ? "to" : "from"]) other.focus(); // next box straight away (keyboard stays up)
     else input.blur();
@@ -4918,6 +4970,7 @@ async function pageTrips(dir) {
 }
 // Nothing more that way: a small shake and a short note where the times are.
 function bumpPager(dir, note) {
+  lastHaptic = 0; haptic("warn"); // (right after the swipe's own tap)
   const ul = document.querySelector("#pl-results .pl-opts"), at = document.querySelector(".pl-pager-at");
   ul?.classList.remove("pg-out-earlier", "pg-out-later", "pg-bump-earlier", "pg-bump-later"); void ul?.offsetWidth; ul?.classList.add(`pg-bump-${dir}`);
   if (at) { const was = at.textContent; at.textContent = note; setTimeout(() => { if (at.isConnected) at.textContent = was; }, 2200); }
@@ -4945,7 +4998,7 @@ function wireTripSwipe() {
     if (!go) return;
     const block = (ev) => { ev.stopPropagation(); ev.preventDefault(); }; // the swipe isn't a tap on a card
     ul.addEventListener("click", block, true); setTimeout(() => ul.removeEventListener("click", block, true), 400);
-    const dir = dx < 0 ? "later" : "earlier";
+    const dir = dx < 0 ? "later" : "earlier"; haptic(); // felt as the card goes
     if (pageBusy) pageTrips.next = dir; else pageTrips(dir); // a swipe during a page turn runs right after it
   };
   ul.addEventListener("touchend", end); ul.addEventListener("touchcancel", end);
@@ -4955,6 +5008,7 @@ function wireTripSwipe() {
 function swipeHint() {
   const pair = planState.from && planState.to ? JSON.stringify([planState.from.c, planState.to.c]) : null;
   if (reduceMotion || !pair || pair === swipeHint.pair || (isPhone() && sheetState === "collapsed")) return; // once per trip
+  if (!matchMedia("(pointer: coarse)").matches) return; // a mouse or trackpad can't swipe: no nudge (the Earlier / Later buttons are there)
   if (!document.querySelector("#pl-results .pl-pager")) return;
   swipeHint.pair = pair;
   setTimeout(() => { // the list as it is by then (it's redrawn as walking times arrive)
@@ -4994,6 +5048,10 @@ async function planTrip(force) {
   if (out()) { setPlanResults(out()); }
   // A new trip (not a page turn or a live refresh): bring the trips into view and nudge them, so nobody has to scroll.
   const searchKey = JSON.stringify([planState.from.c, planState.to.c, planState.when, planState.time, planState.dayOffset, loadPrefs()]);
+  if (!paging && searchKey !== planTrip.felt) { // a new search the rider asked for: feel whether it found buses
+    planTrip.felt = searchKey;
+    haptic((planState.result?.options || []).some((o) => o.legs.some((l) => l.kind === "ride")) ? "success" : "warn");
+  }
   if (paging) planTrip.shown = searchKey; // (a page turn is not a new trip: no scrolling or nudge after it)
   else if (searchKey !== planTrip.shown && out()?.querySelector(".pl-opts")) {
     planTrip.shown = searchKey;
@@ -5139,6 +5197,7 @@ function wireRecentTrips() {
     if (open) { m.querySelector("button")?.focus({ preventScroll: true }); m.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" }); }
   }));
   document.querySelectorAll("[data-forget]").forEach((b) => (b.onclick = () => {
+    haptic();
     const k = b.dataset.forget;
     try { localStorage.setItem(TRIPS_KEY, JSON.stringify(k === "all" ? [] : recentTrips().filter((_, i) => i !== +k))); } catch {}
     if (k === "all") recentOpen = false;
@@ -5456,13 +5515,15 @@ function wirePlanResults() {
     const url = shareTripUrl(+b.dataset.share);
     if (navigator.share && mobileOS()) { try { await navigator.share({ title: "GMT bus trip", text: shareTripText(o), url }); } catch {} return; }
     const label = b.querySelector("span");
-    label.textContent = (await copyText(url)) ? "Link copied" : "Couldn’t copy";
+    const ok = await copyText(url); haptic(ok ? "success" : "warn");
+    label.textContent = ok ? "Link copied" : "Couldn’t copy";
     setTimeout(() => { if (label.isConnected) label.textContent = "Share"; }, 2500);
   }));
-  document.querySelectorAll("[data-page]").forEach((b) => (b.onclick = () => pageTrips(b.dataset.page)));
+  document.querySelectorAll("[data-page]").forEach((b) => (b.onclick = () => { haptic(); pageTrips(b.dataset.page); }));
 
   wireTripSwipe();
   document.querySelectorAll(".pl-sort [data-sort]").forEach((b) => (b.onclick = () => {
+    haptic();
     try { localStorage.setItem(PREFS_KEY, JSON.stringify({ ...loadPrefs(), sort: b.dataset.sort })); } catch {}
     // Different preferences use different searches (not merely different sorting).
     // In particular, Least walking uses a multi-criteria search that retains
@@ -6081,11 +6142,15 @@ document.addEventListener("click", (e) => {
   a.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent("Problem with the GMT system map")}&body=${encodeURIComponent(body)}`;
 });
 function panel(html, fill) {
-  const el = document.getElementById("panel"); el.innerHTML = html;
+  const el = document.getElementById("panel");
+  // Phones: a tray at its smallest size is as tall as its top bar, which changes with the new contents -- hold the
+  // current height while they're swapped, so the tray slides from there instead of jumping first.
+  if (isPhone() && el.classList.contains("collapsed") && !el.style.height) { el.classList.add("dragging"); el.style.height = el.offsetHeight + "px"; void el.offsetHeight; el.classList.remove("dragging"); }
+  el.innerHTML = html;
   const sc = [...el.querySelectorAll(".scroll")].pop(); if (sc) sc.insertAdjacentHTML("beforeend", reportFooter());
   el.classList.toggle("fit", !fill);
   const t = document.getElementById("toggle");
-  if (t) t.onclick = () => { if (el._dragged) return; setSheet(!sheetOpen); };
+  if (t) t.onclick = () => { if (el._dragged) return; setSheet(!sheetOpen); haptic(); };
   wireLiveToggle();
   document.getElementById("q")?.addEventListener("focus", () => { if (isPhone()) setSheet(true); });
   setSheet(sheetOpen, true); // redrawing the list keeps the tray at the height it was (half stays half)
@@ -6109,17 +6174,38 @@ function snapSheet(el, state) {
   // Phones: a tray raised to its top step covers the alerts button's corner, so hide the button until it comes down.
   document.body.classList.toggle(el.id === "panel" ? "tray-up" : "stop-up", state === "open");
   if (el.id === "stop-panel" && state !== "open") { const b = el.querySelector(".sp-body"); if (b) b.scrollTop = 0; } // content scrolls only at the top step
-  el.classList.toggle("collapsed", state === "collapsed");
+  setCollapsed(el, state === "collapsed");
   // open = bottom three-quarters (the top quarter stays map). The trip planner opens to nearly the full screen, so the
   // From/To boxes sit at the top and their suggestions show above the phone's keyboard instead of under it.
   const full = el.id === "panel" && view === "plan" && !routeParam;
   // half = halfway up the screen: a chosen trip on the map above, its details in the tray below.
   const halfH = el.id === "panel" && view === "plan" && planState.result && el._fitH ? el._fitH : Math.round(H * 0.5); // (see fitTrayToTrips)
-  el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? halfH + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
+  if (state !== "collapsed") el.style.height = state === "open" ? Math.round(full ? H - 8 : H * 0.75) + "px" : state === "half" ? halfH + "px" : state === "compact" ? Math.round(Math.min(180, H * 0.25)) + "px" : "";
   el.classList.toggle("plan-full", full && state === "open");
   const t = el.querySelector("#toggle"); if (t) { t.setAttribute("aria-expanded", String(state !== "collapsed")); t.setAttribute("aria-label", state === "collapsed" ? "Expand the panel" : "Collapse the panel"); }
   if (state !== "collapsed") dismissHints();
   if (el.id === "panel") { updatePlanHint(); if (state !== "collapsed" && view === "plan" && planState.result) swipeHint(); }
+}
+// The smallest tray size fits just its top bar, a height the browser can't slide to or from on its own (it would jump).
+// So it slides by measured heights: going down, the tray slides to the top bar's height and only then hides the rest;
+// coming up, it starts from the height it's at and slides to the new one.
+function setCollapsed(el, on) {
+  clearTimeout(el._collapseT);
+  const was = el.classList.contains("collapsed"), busy = el.classList.contains("dragging");
+  if (on === was && !(on && el.style.height)) return;
+  if (!on) { // coming up: fix the current height first, so the slide starts from there
+    const from = el.offsetHeight; if (!busy) el.classList.add("dragging");
+    el.classList.remove("collapsed"); el.style.height = from + "px"; void el.offsetHeight;
+    if (!busy) el.classList.remove("dragging");
+    return;
+  }
+  const from = el.offsetHeight; el.classList.add("dragging");
+  el.classList.add("collapsed"); el.style.height = ""; const to = el.offsetHeight; // the top bar's height
+  if (reduceMotion || busy || Math.abs(from - to) < 2) { if (!busy) el.classList.remove("dragging"); return; }
+  if (!was) el.classList.remove("collapsed"); // (already small, just a new top bar: stays small while it adjusts)
+  el.style.height = from + "px"; void el.offsetHeight;
+  el.classList.remove("dragging"); el.style.height = to + "px";
+  el._collapseT = setTimeout(() => { if ((el.dataset.snap || "") === "collapsed") { el.classList.add("dragging"); el.classList.add("collapsed"); el.style.height = ""; void el.offsetHeight; el.classList.remove("dragging"); } }, 240);
 }
 // Drag the top of a sheet up or down; it settles at the nearest height. Dragging the stop sheet low closes it.
 let start_focusedSearch = false, startH = 0;
@@ -6127,7 +6213,7 @@ function draggable(el, handleSel) {
   let start = null;
   el.addEventListener("pointerdown", (e) => {
     if (!isPhone() || !e.target.closest(handleSel)) return;
-    if (e.target.closest("input, a, button, [role=option], .sp-close, .viewtoggle")) return;
+    if (e.target.closest("input, a, button:not(#toggle), [role=option], .sp-close, .viewtoggle")) return; // (the grip bar is a button too: a tap opens or closes, a drag moves)
     start = { y: e.clientY, h: el.offsetHeight, moved: false, t: performance.now() };
     start_focusedSearch = document.activeElement?.id === "q";
   });
@@ -6157,12 +6243,15 @@ function draggable(el, handleSel) {
 // and from there closes it.
 function settleTray(el, up, far) {
   if (el.id === "stop-panel") return stopSwipe(el, up, far);
-  const steps = ["collapsed", "half", "open"], i = Math.max(0, steps.indexOf(sheetState));
+  const steps = ["collapsed", "half", "open"], i = Math.max(0, steps.indexOf(sheetState)), was = sheetState;
   snapSheet(el, far ? (up ? "open" : "collapsed") : steps[Math.max(0, Math.min(2, i + (up ? 1 : -1)))]);
+  if (sheetState !== was) haptic(); // a light tap as it settles at its new height
 }
 function stopSwipe(el, up, far) {
-  if (up) return snapSheet(el, "open");
-  if ((el.dataset.snap || "half") === "compact") {
+  const was = el.dataset.snap || "half";
+  if (up) { snapSheet(el, "open"); if (was !== "open") haptic(); return; }
+  haptic();
+  if (was === "compact") {
     const near = openStopId?.startsWith("near:"); stopNav = []; closeStop();
     if (near) map.getSource("near")?.setData({ type: "FeatureCollection", features: [] });
     return;
