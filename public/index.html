@@ -46,6 +46,9 @@
     font-feature-settings: "tnum" 1; /* times and counts line up in columns */
     -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   }
+  .skip { position: absolute; left: 8px; top: -60px; z-index: 50; background: #fff; color: var(--gmt); font-weight: 700; padding: 10px 14px; border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); } .skip:focus { top: 8px; }
+  #panel:focus { outline: none; }
   html, body { margin: 0; height: 100%; color: var(--ink); background: #fff; } /* (also what shows behind the phone's bars in the home-screen app) */
   #wrap { position: relative; height: 100%; min-height: 460px; overflow: hidden; }
   #map { position: absolute; top: 0; bottom: 0; left: var(--panel-w); right: 0; }
@@ -316,7 +319,7 @@
   .at-group { padding: 6px 0; border-top: 1px solid var(--line); } .at-group:first-child { border-top: 0; }
   .at-head { margin: 0 0 4px; font-size: .8rem; font-weight: 600; display: flex; align-items: center; gap: 6px; }
   .at-times { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 9px; font-size: .78rem; font-variant-numeric: tabular-nums; }
-  .at-times .past { color: #b3bcb6; } .at-times .next { font-weight: 700; } .at-times .live { color: var(--live); }
+  .at-times .past { color: #69736d; text-decoration: line-through; } .at-times .next { font-weight: 700; } .at-times .live { color: var(--live); }
   .svc dd .span-line { display: block; font-size: .76rem; color: var(--muted); }
   .freq-intro { font-size: .86rem; line-height: 1.45; margin: 0 0 12px; }
   .freq-legend ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
@@ -464,6 +467,7 @@
   .ab-list .alerts { margin: 8px 0; }
   .alert { border-left: 4px solid #ea580c; background: #fff7ef; border-radius: 3px; padding: 8px 10px; font-size: .8rem; }
   .al-click { cursor: pointer; } .al-click:hover { background: #ffefe0; }
+  .al-show { border: 0; background: none; padding: 0; font: inherit; color: #7c2d12; font-weight: 700; text-decoration: underline; cursor: pointer; }
   .al-head { display: flex; gap: 6px; align-items: flex-start; margin: 0; color: #7c2d12; line-height: 1.35; }
   .al-head svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: #ea580c; }
   .al-routes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; } .al-routes span { font-size: .72rem; font-weight: 700; color: #9a3412; margin-left: 4px; }
@@ -602,6 +606,8 @@
   .pop ol { list-style: none; margin: 0 0 10px; padding: 0; }
   .pop ol li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); font-size: .86rem; }
   .pop ol li:first-child { border-top: 0; }
+  .pop ol li.dep-li { display: block; padding: 0; }
+  .pop ol li.dep-li > .dep-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; }
   .pop .when { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .pop .when small { display: block; font-weight: 400; font-size: .7rem; color: var(--muted); }
   .pop .when.live small { color: var(--live); }
@@ -749,9 +755,10 @@
 </style>
 </head>
 <body>
-<div id="wrap">
+<div id="wrap" role="main">
+  <a href="#panel" class="skip">Skip the map: go to routes, stops and the trip planner</a>
   <div id="map" role="region" aria-label="Map of Green Mountain Transit routes, stops and live buses. The panel lists the same routes and stops for keyboard and screen reader use."></div>
-  <aside id="panel" aria-label="Routes and stops"></aside>
+  <aside id="panel" aria-label="Routes and stops" tabindex="-1"></aside>
   <aside id="stop-panel" aria-label="Stop details" hidden></aside>
   <div id="tip" role="tooltip" hidden></div>
   <div id="announce" class="sr-only" aria-live="polite"></div>
@@ -789,6 +796,7 @@ let routes = {}, groups = [], routeStops = {}, stopsById = {}, linesData, stopsD
 let hidden = new Set(), highlighted = [], liveCounts = {}, lastBuses = { type: "FeatureCollection", features: [] };
 let busStatusText = "Loading buses…", busStatusProblem = false;
 function setBusStatus(message, problem = false) {
+  if (problem !== busStatusProblem) { const a = document.getElementById("announce"); if (a) a.textContent = message; } // say it only when it changes for the worse or better
   busStatusText = message; busStatusProblem = problem;
   document.querySelectorAll(".status-row .status").forEach(el => {
     el.textContent = message; el.classList.toggle("problem", problem);
@@ -1115,7 +1123,7 @@ async function restoreViewState(raw = new URLSearchParams(location.search).get("
         await planTrip();
         const byKey = pl.k ? (planState.result?.options || []).findIndex((o) => tripKey(o) === pl.k) : -1; // a shared trip: the same buses
         planState.selected = byKey >= 0 ? byKey : Math.min(pl.s || 0, Math.max(0, (planState.result?.options?.length || 1) - 1)); planState.expanded = !!pl.e; planState.alt = pl.a || null;
-        const el = document.getElementById("pl-results"); if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); }
+        const el = document.getElementById("pl-results"); if (el) { setPlanResults(el); }
         drawPlan(false); fetchWalks(selectedOption());
       }
     }
@@ -3797,7 +3805,7 @@ async function tripEtasHtml(row) {
   const cont = await continuation(t, rid);
   const endNote = cont ? `the bus ${esc(continuesText(cont))}` : "end of the line";
   const rows = t.st.slice(i).map(([sid, sec], k, arr) => `<li class="${k === 0 ? "here" : k === arr.length - 1 ? "end" : ""}"><span class="te-time">${clock(base + sec + delay)}</span><span>${esc(stopsById[sid]?.name || "Stop")}${k === arr.length - 1 ? ` <em>∙ ${endNote}</em>` : ""}</span></li>`).join("");
-  return `<li class="trip-etas-row"><p class="te-note">${live ? "Live times" : "Scheduled times"} for this trip:</p><ol class="trip-etas" style="--rc:${esc(routes[rid]?.color || "#0b6b3a")}">${rows}</ol></li>`;
+  return `<div class="trip-etas-row"><p class="te-note">${live ? "Live times" : "Scheduled times"} for this trip:</p><ol class="trip-etas" style="--rc:${esc(routes[rid]?.color || "#0b6b3a")}">${rows}</ol></div>`;
 }
 // Listened for on the stop panel itself: the panel stops clicks from reaching the page (see stopPanel listeners).
 stopPanel.addEventListener("click", (e) => { // service alerts inside a stop's panel: show the affected routes
@@ -3956,8 +3964,8 @@ function allTimesHtml(list) {
   return `<div class="alltimes" tabindex="0" aria-label="All of today’s times at this stop">${[...groups.values()].map((l) => {
     const r = routes[l[0].route_id] || {}, n = nextIdx(l);
     return `<div class="at-group"><p class="at-head">${chip(r)} ${esc(l[0].headsign ? "To " + l[0].headsign : r.long_name)}</p>
-      <p class="at-times">${l.map((a, i) => `<span class="${a.past ? "past" : ""}${i === n ? " next" : ""}${a.live && !a.past ? " live" : ""}">${clock(a.time)}</span>`).join("")}</p></div>`;
-  }).join("")}</div><p class="src">Gray: already left. Green: live.</p>`;
+      <p class="at-times">${l.map((a, i) => `<span class="${a.past ? "past" : ""}${i === n ? " next" : ""}${a.live && !a.past ? " live" : ""}">${clock(a.time)}${a.past ? `<span class="sr-only"> (left)</span>` : a.live ? `<span class="sr-only"> (live)</span>` : ""}</span>`).join("")}</p></div>`;
+  }).join("")}</div><p class="src">Crossed out: already left. Green: live.</p>`;
 }
 function stopHtml(s, arrivals, allTimes, feedLive) {
 
@@ -3966,9 +3974,9 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   else if (arrivals === "error") body = `<p class="none">Arrival times are unavailable right now.</p>`;
   else if (!arrivals.length) body = `<p class="none">No more buses scheduled at this stop today.</p>`;
   const short = isPhone() && !stopMore && Array.isArray(arrivals) && arrivals.length > 0; // phones: just the next 3 at first
-  if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}" role="button" tabindex="0" aria-expanded="false" title="Show this trip's times at each stop"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
+  if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-li"><div class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}" role="button" tabindex="0" aria-expanded="false" title="Show this trip's times at each stop"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
       <span>${esc(a.headsign ? "To " + a.headsign : "")}</span>
-      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small></span></li>`).join("")}</ol>`;
+      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small></span></div></li>`).join("")}</ol>`;
 
   const feats = [];
   if (s.ada_pad === "yes") feats.push(["wheelchair", "ADA boarding pad"]);
@@ -4257,10 +4265,10 @@ function alertsHtml(list) {
   if (!list.length) return "";
   return `<ul class="alerts" aria-label="Service alerts">${list.map((a) => {
     const end = a.periods.map((p) => p[1]).filter(Boolean).sort((x, y) => x - y)[0];
-    return `<li class="alert ${a.routes.length ? "al-click" : ""}" ${a.routes.length ? `tabindex="0" role="button" data-routes="${esc(a.routes.join(","))}" title="Show on the map"` : ""}><p class="al-head">${ICON.warn}<strong>${esc(a.header || EFFECT_TEXT[a.effect] || "Service alert")}</strong></p>
+    return `<li class="alert ${a.routes.length ? "al-click" : ""}" ${a.routes.length ? `data-routes="${esc(a.routes.join(","))}" title="Show on the map"` : ""}><p class="al-head">${ICON.warn}<strong>${esc(a.header || EFFECT_TEXT[a.effect] || "Service alert")}</strong></p>
       ${a.routes.length ? `<p class="al-routes">${a.routes.map((r) => chip(routes[r])).join("")}${EFFECT_TEXT[a.effect] ? `<span>${EFFECT_TEXT[a.effect]}</span>` : ""}</p>` : ""}
       ${a.description ? `<p class="al-desc">${esc(a.description)}</p>` : ""}
-      <p class="al-meta">${end ? `Until ${new Date(end * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}` : "Until further notice"}${a.url ? ` ∙ <a href="${esc(a.url)}" target="_blank" rel="noopener">More info ↗</a>` : ""}</p></li>`;
+      <p class="al-meta">${end ? `Until ${new Date(end * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}` : "Until further notice"}${a.url ? ` ∙ <a href="${esc(a.url)}" target="_blank" rel="noopener">More info ↗</a>` : ""}${a.routes.length ? ` ∙ <button type="button" class="al-show">Show on map</button>` : ""}</p></li>`;
   }).join("")}</ul>`;
 }
 // Click an alert: zoom to its detour on the affected route(s), or to the route(s) if there's no detour.
@@ -4410,7 +4418,7 @@ addEventListener("popstate", async (e) => {
       const want = st.t != null;
       if (want !== !!planState.expanded || (want && planState.selected !== st.t)) {
         planState.expanded = want; if (want) planState.selected = st.t;
-        const el = document.getElementById("pl-results"); if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); }
+        const el = document.getElementById("pl-results"); if (el) { setPlanResults(el); }
         drawPlan(false); applyFilters();
       }
     }
@@ -4559,7 +4567,7 @@ function plannerHtml() {
       <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Wheelchair-accessible stops</label>
       <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus</label>
     </div>
-    <div id="pl-results" aria-live="polite">${planResultsHtml()}</div>
+    <div id="pl-results">${planResultsHtml()}</div>
   </div>`;
 }
 function wirePlanner() {
@@ -4749,6 +4757,12 @@ function dayLabel(o) {
   const { ymd } = GMTPlanner.dayAt(o), d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8), 12));
   return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
+// Esc closes the date calendar and puts focus back on the day menu (no getting stuck in it).
+document.addEventListener("keydown", (e) => {
+  const cal = document.getElementById("pl-cal");
+  if (e.key !== "Escape" || !cal || cal.hidden || !cal.contains(document.activeElement)) return;
+  cal.hidden = true; document.getElementById("pl-day")?.focus();
+});
 function openPlanCalendar() {
   const el = document.getElementById("pl-cal"); if (!el) return;
   const today = GMTPlanner.dayAt(0).ymd, t = new Date(Date.UTC(+today.slice(0, 4), +today.slice(4, 6) - 1, +today.slice(6, 8), 12));
@@ -4944,7 +4958,7 @@ async function planTrip(force) {
       ? await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, arriveBy: planDepart(), prefs, dayOffset: planState.dayOffset || 0, elev })
       : await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, depart: planDepart(), prefs, dayOffset: planState.dayOffset || 0, elev });
     planState.alt = null; fetchAlternatives();
-    drivingMiles(planState.from.c, planState.to.c).then(() => { const el = document.getElementById("pl-results"); if (el && planState.result) { el.innerHTML = planResultsHtml(); wirePlanResults(); } });
+    drivingMiles(planState.from.c, planState.to.c).then(() => { const el = document.getElementById("pl-results"); if (el && planState.result) { setPlanResults(el); } });
   } catch (err) { planState.result = { options: [], error: true }; }
   planState.selected = 0; planState.expanded = false; planState.live = {}; lastLivePlan = Date.now();
   // Phones: once a start and finish are both set (typed, tapped on the map or chosen from the list), lower the tray to
@@ -4956,18 +4970,21 @@ async function planTrip(force) {
     snapSheet(document.getElementById("panel"), "half");
   }
   planState.paging = null;
-  if (out()) { out().innerHTML = planResultsHtml(); wirePlanResults(); }
+  if (out()) { setPlanResults(out()); }
   // A new trip (not a page turn or a live refresh): bring the trips into view and nudge them, so nobody has to scroll.
   const searchKey = JSON.stringify([planState.from.c, planState.to.c, planState.when, planState.time, planState.dayOffset, loadPrefs()]);
   if (paging) planTrip.shown = searchKey; // (a page turn is not a new trip: no scrolling or nudge after it)
   else if (searchKey !== planTrip.shown && out()?.querySelector(".pl-opts")) {
     planTrip.shown = searchKey;
+    try { const o = selectedOption(), n = (planState.result?.options || []).filter((x) => x.legs.some((l) => l.kind === "ride")).length;
+      const t = o && o.legs.some((l) => l.kind === "ride") ? tripTimes(o) : null;
+      document.getElementById("announce").textContent = n ? `${n} bus trip${n === 1 ? "" : "s"} found. First: leave ${clock(t?.start ?? o.depart)}, arrive ${clock(t?.end ?? o.arrive)}.` : "No bus trips found for that time."; } catch {}
     if ((planState.result?.options || []).some((o) => o.legs.some((l) => l.kind === "ride"))) rememberTrip();
     setTimeout(() => { fitTrayToTrips(); setTimeout(() => { scrollToTrips(); swipeHint(); }, isPhone() ? 260 : 0); }, isPhone() ? 380 : 120); // (once the tray settles)
   }
   // The trip drawn on the map is the one at the top of the list (the list is sorted by the chosen preference).
   const top = out()?.querySelector(".pl-card[data-opt]");
-  if (top && +top.dataset.opt !== planState.selected) { planState.selected = +top.dataset.opt; out().innerHTML = planResultsHtml(); wirePlanResults(); }
+  if (top && +top.dataset.opt !== planState.selected) { planState.selected = +top.dataset.opt; setPlanResults(out()); }
   drawPlan(true); applyFilters(); checkLive(); fetchWalks(selectedOption());
 }
 // Check the first bus of the shown trips against Swiftly's live predictions (one stop each).
@@ -4990,7 +5007,7 @@ async function checkLive() {
   const keep = r.options.findIndex((o) => key(o) === key(prev));
   planState.selected = keep >= 0 ? keep : 0;
   const el = document.getElementById("pl-results"), sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
-  if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); if (sc) sc.scrollTop = y; }
+  if (el) { setPlanResults(el); if (sc) sc.scrollTop = y; }
   if (!planState.alt) drawPlan(false);
 }
 // How long a step really takes: a ride by its times; a walk or bike ride by the street directions once they've loaded
@@ -5395,6 +5412,15 @@ function updateNextLine() {
   el.innerHTML = `${rides.map((l) => chip(routes[l.route] || { short_name: l.short, color: l.color })).join("")}<span>${esc(leave)} · arrive ${clock(t.end)}</span>`;
   el.hidden = false;
 }
+// Redraw the trip list (new trips, live times, walking times arriving) without losing the rider's place: whatever
+// had keyboard or screen-reader focus (a trip, Share, Earlier/Later, a sort button) gets it back afterwards.
+const KEEP_ATTRS = ["data-opt", "data-alt", "data-share", "data-page", "data-sort", "data-again"];
+function setPlanResults(el) {
+  if (!el) return;
+  const a = document.activeElement, keep = a && el.contains(a) ? KEEP_ATTRS.find((k) => a.hasAttribute(k)) : null, val = keep && a.getAttribute(keep);
+  el.innerHTML = planResultsHtml(); wirePlanResults();
+  if (keep) el.querySelector(`[${keep}="${CSS.escape(val)}"]`)?.focus({ preventScroll: true });
+}
 function wirePlanResults() {
   queueMicrotask(updateNextLine);
   requestAnimationFrame(() => fitLines(document.getElementById("pl-results") || document));
@@ -5422,12 +5448,12 @@ function wirePlanResults() {
     planState.selected = 0; planState.expanded = false;
     planState.alt = null;
     if (planState.from && planState.to) planTrip(true);
-    else { const el = document.getElementById("pl-results"); if (el) { el.innerHTML = planResultsHtml(); wirePlanResults(); } }
+    else { const el = document.getElementById("pl-results"); if (el) { setPlanResults(el); } }
   }));
   document.querySelectorAll("[data-alt]").forEach((b) => (b.onclick = () => {
     if (isPhone()) snapSheet(document.getElementById("panel"), "half");
     planState.alt = planState.alt === b.dataset.alt ? null : b.dataset.alt;
-    document.getElementById("pl-results").innerHTML = planResultsHtml(); wirePlanResults(); drawPlan(true);
+    setPlanResults(document.getElementById("pl-results")); drawPlan(true);
     showInTray(".pl-opt.open");
   }));
   document.querySelectorAll(".pl-why").forEach((b) => (b.onclick = (e) => {
@@ -5447,7 +5473,7 @@ function wirePlanResults() {
     const n = +b.dataset.opt;
     planState.expanded = !(planState.expanded && planState.selected === n && !planState.alt); // a second click closes it
     planState.selected = n; planState.alt = null; navCommit();
-    document.getElementById("pl-results").innerHTML = planResultsHtml(); wirePlanResults();
+    setPlanResults(document.getElementById("pl-results"));
     drawPlan(true); applyFilters(); fetchWalks(selectedOption());
     showInTray(".pl-opt.open"); // the chosen trip's details at the top of the tray
   });
@@ -5533,7 +5559,7 @@ async function fetchWalks(o) {
   if (selectedOption() === o) {
     drawPlan(false);
     const el = document.getElementById("pl-results"), sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
-    if (el && planState.result) { el.innerHTML = planResultsHtml(); wirePlanResults(); if (sc) sc.scrollTop = y; }
+    if (el && planState.result) { setPlanResults(el); if (sc) sc.scrollTop = y; }
   }
 }
 // "Walk the whole way" / "Bike the whole way": Mapbox walking and cycling directions for the whole trip.
@@ -5544,7 +5570,7 @@ async function fetchAlternatives() {
   const key = altKey(); if (altInfo.has(key)) return;
   const out = {}; altInfo.set(key, out);
   await Promise.all(["walk", "bike"].map(async (k) => { const r = await streetRoute(k, planState.from.c, planState.to.c); if (r) out[k] = r; }));
-  if (altKey() === key) { const el = document.getElementById("pl-results"); if (el && planState.result) { el.innerHTML = planResultsHtml(); wirePlanResults(); drawPlan(false); } }
+  if (altKey() === key) { const el = document.getElementById("pl-results"); if (el && planState.result) { setPlanResults(el); drawPlan(false); } }
 }
 // ---------- climbing on bike routes (Mapbox elevation tiles) ----------
 // Elevation comes from Mapbox's Terrain-RGB tiles (zoom 14, about 10 m per pixel), decoded in the browser.
@@ -5587,7 +5613,7 @@ function bikeClimbHtml(o) {
     climbCache.set(key, "pending");
     Promise.all([climb(whole.coords), ...bikeLegs.map((l) => climb(walkInfo.get(walkKey(l))?.coords || [l.from, l.to]))]).then(([all, ...parts]) => {
       climbCache.set(key, all == null || parts.some((x) => x == null) ? "none" : { all, combo: parts.reduce((a, b) => a + b, 0) });
-      const el = document.getElementById("pl-results"); if (el && planState.result) { el.innerHTML = planResultsHtml(); wirePlanResults(); }
+      const el = document.getElementById("pl-results"); if (el && planState.result) { setPlanResults(el); }
     });
     return "";
   }
@@ -6204,7 +6230,7 @@ addEventListener("resize", () => {
   if (openStopId && !stopPanel.classList.contains("dragging")) snapSheet(stopPanel, stopPanel.dataset.snap || "half");
 });
 // Status line (how many buses are running, when last updated). Live buses are always on.
-const statusRow = () => `<div class="status-row"><p class="status${busStatusProblem ? " problem" : ""}" id="status" aria-live="polite">${esc(busStatusText)}</p></div>`;
+const statusRow = () => `<div class="status-row"><p class="status${busStatusProblem ? " problem" : ""}" id="status">${esc(busStatusText)}</p></div>`;
 function wireLiveToggle() {} // (the live-buses switch was removed; kept so existing calls stay harmless)
 try { localStorage.removeItem("gmt-live-buses"); } catch {} // forget any old "off" setting
 const toggleBtn = (label) => `<button id="toggle" aria-expanded="true"><span class="grip" aria-hidden="true"></span><span class="t-label">${label}</span><span class="sr-only">Show the list</span></button>`;
