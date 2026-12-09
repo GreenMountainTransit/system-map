@@ -446,6 +446,7 @@
   .toast { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 5; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 4px;
     font-size: .82rem; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); transition: opacity .6s ease; max-width: 90%; text-align: center; }
   .toast.out { opacity: 0; }
+  [hidden] { display: none !important; } body.undoing #plan-hint { visibility: hidden; } /* anything switched off stays off, whatever its own display style says */
   .toast.undo { display: flex; align-items: center; gap: 14px; text-align: left; }
   .toast button { border: 0; background: none; color: #9fe0bb; font: inherit; font-weight: 700; padding: 6px 2px; margin: -6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .map-clear { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px;
@@ -1880,9 +1881,12 @@ function exitStopView(pullBack) {
 function toast(text, undo) {
   document.querySelectorAll(".toast.undo").forEach((x) => x.remove()); // one Undo at a time
   const t = document.createElement("div"); t.className = "toast" + (undo ? " undo" : ""); t.setAttribute("role", "status"); t.textContent = text;
-  if (undo) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Undo"; b.onclick = () => { haptic(); t.remove(); undo(); }; t.append(b); }
+  if (undo) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Undo"; b.onclick = () => { haptic(); t.remove(); document.body.classList.remove("undoing"); undo(); }; t.append(b); }
   document.getElementById("map").appendChild(t);
-  const life = undo ? 7000 : 4500; setTimeout(() => t.classList.add("out"), life); setTimeout(() => t.remove(), life + 700);
+  const life = undo ? 7000 : 4500; setTimeout(() => t.classList.add("out"), life);
+  // (an Undo message sits where the map's hint goes: the hint waits until it's gone)
+  if (undo) document.body.classList.add("undoing");
+  setTimeout(() => { t.remove(); if (!document.querySelector(".toast.undo")) document.body.classList.remove("undoing"); }, life + 700);
 }
 // Your location: the blue dot with its accuracy circle and a cone showing which way the phone is facing (like Google
 // Maps). The dot keeps updating as you move; the map follows until you move it yourself, and always stays north up.
@@ -3556,6 +3560,9 @@ function setView(v) {
   if (v === "frequency" || v === "reach" || v === "timelapse") lastMap = v;
   if (v === view) return;
   view = v;
+  if (v !== "routes" && pickingSpot) { // "Choose a location" belongs to the route map: leaving it turns it off
+    setPickingSpot(false); if (openStopId?.startsWith("near:")) closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] });
+  }
   if (v === "plan" && !routeParam) autoStart();
   queueMicrotask(updatePlanHint);
   // Phones: the Trip planner opens halfway up, so the map stays in view above it.
