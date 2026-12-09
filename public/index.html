@@ -223,7 +223,13 @@
   @keyframes pgBumpE { 30% { transform: translateX(14px); } 60% { transform: translateX(-5px); } }
   .pl-opts.pg-hint { animation: pgHint 1.3s ease; }
   @keyframes pgHint { 18% { transform: translateX(-46px); } 36% { transform: translateX(0); } 52% { transform: translateX(-18px); } 68%, 100% { transform: none; } }
-  #pl-results { overflow-x: clip; }
+  #pl-results { overflow-x: clip; position: relative; }
+  #pl-results .pl-opts { position: relative; z-index: 1; } /* (the cards slide over the labels below) */
+  /* Mid-swipe: "Earlier trips" or "Later trips", faded, in the gap the cards leave behind. */
+  .pg-peek { position: absolute; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    font-size: .74rem; font-weight: 600; color: var(--faint); }
+  .pg-peek span { opacity: 0; transition: opacity .12s ease; padding: 0 4px; } .pg-peek svg { width: 12px; height: 12px; vertical-align: -2px; }
+  .pg-peek .pk-l svg { transform: rotate(90deg); } .pg-peek .pk-r svg { transform: rotate(-90deg); }
   #pl-results .src { margin: 10px 0 0; font-size: .74rem; color: var(--muted); }
    
    
@@ -4984,13 +4990,16 @@ function wireTripSwipe() {
   ul.addEventListener("touchmove", (e) => {
     if (!s) return;
     const dx = e.touches[0].clientX - s.x, dy = e.touches[0].clientY - s.y;
-    if (s.side == null) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s.side = Math.abs(dx) > Math.abs(dy) * 1.1; s.t = performance.now(); }
+    if (s.side == null) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; s.side = Math.abs(dx) > Math.abs(dy) * 1.1; s.t = performance.now();
+      if (s.side) peekShow(ul);
+    }
     if (!s.side) { s = null; return; } // an up-down scroll: leave it alone
-    e.preventDefault(); s.dx = dx;
+    e.preventDefault(); s.dx = dx; peekAt(dx);
     ul.style.transition = "none"; ul.style.transform = `translateX(${dx}px) rotate(${dx / 45}deg)`; ul.style.opacity = String(1 - Math.min(0.35, Math.abs(dx) / 900));
   }, { passive: false });
   const end = () => {
-    if (!s) return; const dx = s.dx, side = s.side, ms = performance.now() - (s.t || 0); s = null;
+    if (!s) return; const dx = s.dx, side = s.side, ms = performance.now() - (s.t || 0); s = null; peekHide();
     // A short drag or a quick flick both count (easy with cold hands or gloves).
     const go = side && (Math.abs(dx) >= 40 || (Math.abs(dx) >= 18 && Math.abs(dx) / Math.max(ms, 1) > 0.3));
     if (go && !pageBusy) ul.classList.add(dx < 0 ? "pg-out-later" : "pg-out-earlier"); // carries on from where the finger let go
@@ -5002,6 +5011,21 @@ function wireTripSwipe() {
     if (pageBusy) pageTrips.next = dir; else pageTrips(dir); // a swipe during a page turn runs right after it
   };
   ul.addEventListener("touchend", end); ul.addEventListener("touchcancel", end);
+}
+// The faded "Earlier trips" / "Later trips" labels that show in the gap as the trips are dragged aside, beside the
+// first trip.
+function peekShow(ul) {
+  peekHide(true);
+  const first = ul.querySelector(".pl-opt"), h = first ? Math.min(first.offsetHeight, 140) : 60;
+  ul.insertAdjacentHTML("beforebegin", `<div class="pg-peek" aria-hidden="true" style="top:${ul.offsetTop}px;height:${h}px"><span class="pk-l">${ICON.chevron}Earlier trips</span><span class="pk-r">Later trips${ICON.chevron}</span></div>`);
+}
+function peekAt(dx) {
+  const pk = document.querySelector(".pg-peek"); if (!pk) return;
+  const a = Math.max(0, Math.min(1, (Math.abs(dx) - 14) / 46)) * 0.85;
+  pk.querySelector(".pk-l").style.opacity = dx > 0 ? a : 0; pk.querySelector(".pk-r").style.opacity = dx < 0 ? a : 0;
+}
+function peekHide(now) {
+  document.querySelectorAll(".pg-peek").forEach((pk) => { if (now) return pk.remove(); pk.querySelectorAll("span").forEach((x) => (x.style.opacity = 0)); setTimeout(() => pk.remove(), 160); });
 }
 // The list of trips nudges sideways once for each new start and destination (so riders see the deck can be flipped),
 // not again while they page through earlier and later trips.
@@ -5086,9 +5110,10 @@ async function checkLive() {
   planState.result = r;
   const keep = r.options.findIndex((o) => key(o) === key(prev));
   planState.selected = keep >= 0 ? keep : 0;
+  const moved = keep < 0; // the chosen trip's bus has gone: the next one is shown, and the map zooms to it
   const el = document.getElementById("pl-results"), sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
   if (el) { setPlanResults(el); if (sc) sc.scrollTop = y; }
-  if (!planState.alt) drawPlan(false);
+  if (!planState.alt) drawPlan(moved);
 }
 // How long a step really takes: a ride by its times; a walk or bike ride by the street directions once they've loaded
 // (the planner's first estimate is a quick straight-line one, which can be well off where streets wind or climb).
@@ -5572,8 +5597,8 @@ function fitTrayToTrips() {
   if (!isPhone() || !sc || !first || !top || view !== "plan") return;
   const H = document.getElementById("wrap").clientHeight;
   const need = (sc.getBoundingClientRect().top - el.getBoundingClientRect().top) + (first.getBoundingClientRect().bottom - top.getBoundingClientRect().top) + 20;
-  el._fitH = Math.round(Math.max(H * 0.5, Math.min(H * 0.68, need)));
-  if (sheetState === "half") snapSheet(el, "half");
+  const was = el._fitH; el._fitH = Math.round(Math.max(H * 0.5, Math.min(H * 0.68, need)));
+  if (sheetState === "half") { snapSheet(el, "half"); if (Math.abs((was || H * 0.5) - el._fitH) > 4) drawPlan(true); } // a taller tray: zoom the trip again so none of it hides behind
 }
 function scrollToTrips() {
   const sc = document.querySelector("#panel .scroll"), first = document.querySelector("#pl-results .pl-opt");
@@ -5783,7 +5808,11 @@ function drawPlan(fit) {
     geo.features.forEach((ft) => (ft.geometry.type === "Point" ? [ft.geometry.coordinates] : ft.geometry.coordinates).forEach((c) => b.extend(c)));
     // Extra room at the top: the START/FINISH pins stand about 55 px above their points.
     const H = document.getElementById("wrap").clientHeight;
-    const base = isPhone() ? { top: 70, left: 30, right: 30, bottom: (sheetState === "half" ? document.getElementById("panel").offsetHeight || Math.round(H * 0.5) : document.querySelector("#panel header")?.offsetHeight || 140) + 30 } : panelPad();
+    // Phones: room for the tray at the height it's going to (not the height it's sliding from). With the tray raised to
+    // the top, fit the trip above the middle height, where it will be once the tray comes down.
+    const panelEl = document.getElementById("panel"), mid = panelEl._fitH || Math.round(H * 0.5);
+    const trayH = sheetState === "collapsed" ? document.querySelector("#panel header")?.offsetHeight || 140 : sheetState === "half" ? parseFloat(panelEl.style.height) || panelEl.offsetHeight || mid : mid;
+    const base = isPhone() ? { top: 70, left: 30, right: 30, bottom: trayH + 30 } : panelPad();
     const pad = { ...base, top: (base.top || 0) + 60, left: (base.left || 0) + 20, right: (base.right || 0) + 20 };
     const onePoint = geo.features.every((ft) => ft.geometry.type === "Point") && !(planState.from && planState.to);
     map.fitBounds(b, { padding: pad, maxZoom: onePoint ? PLAN_POINT_ZOOM : 16.5, duration: reduceMotion ? 0 : 700 });
@@ -6165,6 +6194,9 @@ function setSheet(open, keepHeight) {
   snapSheet(el, isPhone() ? (open ? (keepHeight && sheetState === "half" ? "half" : "open") : "collapsed") : "open");
   if (t) { t.setAttribute("aria-expanded", String(open)); t.querySelector(".sr-only").textContent = open ? "Hide the list" : "Show the list"; }
 }
+// The highest step the main tray goes to: the trip planner with no trips yet stays at half height (the map stays
+// visible for choosing places), so there a swipe up scrolls the form instead of trying to raise the tray.
+const trayTop = () => (view === "plan" && !routeParam && !planState.result && !document.activeElement?.matches?.("#panel input") ? "half" : "open");
 function snapSheet(el, state) {
   if (!isPhone()) { el.style.height = ""; el.classList.remove("collapsed"); return; }
   const H = document.getElementById("wrap").clientHeight;
@@ -6213,7 +6245,9 @@ function draggable(el, handleSel) {
   let start = null;
   el.addEventListener("pointerdown", (e) => {
     if (!isPhone() || !e.target.closest(handleSel)) return;
-    if (e.target.closest("input, a, button:not(#toggle), [role=option], .sp-close, .viewtoggle")) return; // (the grip bar is a button too: a tap opens or closes, a drag moves)
+    // A drag can start anywhere on the top bar -- the grip, the title, the tabs, the search box (a tap still works as a
+    // tap). Not in a box being typed in, a list of suggestions or the close button.
+    if (e.target.closest("input:focus, textarea:focus, [role=option], .sp-close")) return;
     start = { y: e.clientY, h: el.offsetHeight, moved: false, t: performance.now() };
     start_focusedSearch = document.activeElement?.id === "q";
   });
@@ -6286,7 +6320,7 @@ function swipeAnywhere(el, handleSel, scrollSel) {
   let t = null;
   el.addEventListener("touchstart", (e) => {
     if (!isPhone() || e.touches.length !== 1 || e.target.closest(handleSel)) return; // the top bar has its own drag
-    if (e.target.closest("input, textarea, select, [role=option], .pl-list, .rd-line")) return;
+    if (e.target.closest("input:focus, textarea:focus, [role=option], .pl-list, .rd-line")) return; // (checkboxes, buttons and boxes not being typed in are fine to start a swipe on)
     t = { x: e.touches[0].clientX, y: e.touches[0].clientY, y0: e.touches[0].clientY, h: el.offsetHeight, sc: e.target.closest(scrollSel), take: null, t0: performance.now(), sc0: e.target.closest(scrollSel)?.scrollTop || 0 };
   }, { passive: true });
   el.addEventListener("touchmove", (e) => {
@@ -6305,7 +6339,7 @@ function swipeAnywhere(el, handleSel, scrollSel) {
       // Main tray: below its top step, swiping up raises it (the list scrolls once it's all the way up, as in Google
       // Maps); swiping down lowers it once the list is back at the top.
       t.take = el.id === "stop-panel" ? (el.dataset.snap !== "open" || (dy < 0 && listAtTop))
-        : dy < 0 ? listAtTop : collapsed || sheetState !== "open" || !t.sc || t.sc.scrollHeight <= t.sc.clientHeight;
+        : dy < 0 ? listAtTop : collapsed || sheetState !== trayTop() || !t.sc || t.sc.scrollHeight <= t.sc.clientHeight;
       if (!t.take) { t.fling = true; return; } // the list scrolls; a hard fling still moves the tray (see end)
       el.classList.remove("collapsed"); el.classList.add("dragging");
     }
