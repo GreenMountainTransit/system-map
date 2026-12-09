@@ -10,7 +10,9 @@
 (function () {
   const WALK_MPS = 1.25;          // walking speed, meters per second (about 2.8 mph)
   const DETOUR = 1.3;             // streets aren't straight lines: straight-line distance x 1.3
-  const ACCESS_M = 800;           // farthest walk to the first stop / from the last stop (about 10 minutes)
+  const ACCESS_M = 870;           // farthest walk to the first stop / from the last stop: about 15 minutes along streets
+                                  // (straight-line meters; x 1.3 for streets / 1.25 m per second). Shown to riders as
+                                  // "Walks up to 15 min" in index.html -- change both together.
   const TRANSFER_M = 600;         // farthest walk between stops when transferring (about 8 min): allows cross-stop
                                   // transfers such as at UVM Medical Center without suggesting long transfer walks
   const TRANSFER_BUFFER = 120;    // at least 2 minutes to change buses
