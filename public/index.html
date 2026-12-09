@@ -446,6 +446,12 @@
   .toast { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); z-index: 5; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 4px;
     font-size: .82rem; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); transition: opacity .6s ease; max-width: 90%; text-align: center; }
   .toast.out { opacity: 0; }
+  .toast.undo { display: flex; align-items: center; gap: 14px; text-align: left; }
+  .toast button { border: 0; background: none; color: #9fe0bb; font: inherit; font-weight: 700; padding: 6px 2px; margin: -6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .map-clear { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px;
+    background: #fff; color: var(--ink); border: 0; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer;
+    box-shadow: 0 1px 3px rgba(20,30,25,.18), 0 0 0 1px rgba(20,30,25,.08); }
+  .map-clear svg { width: 14px; height: 14px; }
   .fs-hint { position: absolute; z-index: 21; transform: translateY(-50%); background: var(--ink); color: #fff; font-size: .8rem; font-weight: 600;
     padding: 7px 11px; border-radius: 4px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); animation: fs-in .35s ease both; transition: opacity .6s ease; }
   .fs-hint::after { content: ""; position: absolute; right: -6px; top: 50%; transform: translateY(-50%); border: 6px solid transparent; border-right: 0; border-left-color: var(--ink); }
@@ -615,6 +621,11 @@
   .mapboxgl-popup-content { font-family: inherit; padding: 14px 16px 12px; border-radius: 4px; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); }
   .mapboxgl-popup-close-button { font-size: 20px; width: 28px; height: 28px; right: 4px; top: 4px; color: var(--muted); }
   .pop { min-width: 240px; }
+  /* A clicked bus's label: smaller and see-through, so the map shows through as it rides along with the bus. */
+  .bus-pop .mapboxgl-popup-content { padding: 7px 28px 6px 10px; background: rgba(255,255,255,.8); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .bus-pop .mapboxgl-popup-tip { display: none; }
+  .bus-pop .pop { min-width: 0; } .bus-pop .pop h2 { font-size: .82rem; margin: 0 0 1px; } .bus-pop .pop .sub { font-size: .7rem; margin: 0; }
+  .bus-pop .mapboxgl-popup-close-button { width: 26px; height: 26px; font-size: 1rem; top: 1px; right: 1px; }
   .pop h2 { font-size: 1rem; margin: 0 26px 2px 0; line-height: 1.3; }
   .pop .sub { font-size: .78rem; color: var(--muted); margin: 0 0 10px; }
   .pop .sub .tp { color: var(--ink); font-weight: 600; }
@@ -1866,10 +1877,12 @@ function exitStopView(pullBack) {
   const bar = document.getElementById("follow-bar"); if (bar && !followState) bar.hidden = true;
 }
 
-function toast(text) {
-  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = text;
+function toast(text, undo) {
+  document.querySelectorAll(".toast.undo").forEach((x) => x.remove()); // one Undo at a time
+  const t = document.createElement("div"); t.className = "toast" + (undo ? " undo" : ""); t.setAttribute("role", "status"); t.textContent = text;
+  if (undo) { const b = document.createElement("button"); b.type = "button"; b.textContent = "Undo"; b.onclick = () => { haptic(); t.remove(); undo(); }; t.append(b); }
   document.getElementById("map").appendChild(t);
-  setTimeout(() => t.classList.add("out"), 4500); setTimeout(() => t.remove(), 5200);
+  const life = undo ? 7000 : 4500; setTimeout(() => t.classList.add("out"), life); setTimeout(() => t.remove(), life + 700);
 }
 // Your location: the blue dot with its accuracy circle and a cone showing which way the phone is facing (like Google
 // Maps). The dot keeps updating as you move; the map follows until you move it yourself, and always stays north up.
@@ -1888,7 +1901,7 @@ function withMyLocation(apply, fail) {
   navigator.geolocation?.getCurrentPosition((p) => { if (onFix === apply) { onFix = null; apply([p.coords.longitude, p.coords.latitude]); } },
     () => { if (onFix === apply) { onFix = null; fail?.(); } }, { timeout: 10000, maximumAge: 60000 });
 }
-geolocate.on("error", () => { if (onFix) { onFix = null; haptic("warn"); document.getElementById("announce").textContent = "Couldn’t get your location."; const b = document.getElementById("pl-from"); if (b && !b.value) b.placeholder = "Choose starting point"; } });
+geolocate.on("error", () => { if (nearLoading.active) nearLoading(false); if (onFix) { onFix = null; haptic("warn"); document.getElementById("announce").textContent = "Couldn’t get your location."; const b = document.getElementById("pl-from"); if (b && !b.value) b.placeholder = "Choose starting point"; } });
 map.addControl(geolocate, "top-right");
 // "?" in the top-left corner: Helpful hints. Shows a label beside every map button; click ? again to hide them.
 map.addControl({
@@ -2026,7 +2039,7 @@ function nearCamera(here, near) {
 // without pulling the map back (Mapbox does this itself when the rider drags the map).
 function releaseLocationLock() {
   try {
-    if (geolocate._watchState !== "ACTIVE_LOCK") return;
+    if (geolocate._watchState !== "ACTIVE_LOCK" && geolocate._watchState !== "WAITING_ACTIVE") return; // (following, or about to)
     geolocate._watchState = "BACKGROUND";
     geolocate._geolocateButton?.classList.add("mapboxgl-ctrl-geolocate-background");
     geolocate._geolocateButton?.classList.remove("mapboxgl-ctrl-geolocate-active");
@@ -2042,7 +2055,8 @@ const meters = (a, b) => { const k = Math.cos((a[1] * Math.PI) / 180); return Ma
 // trip planner's destination, like Google Maps).
 let nearPlace = null; // the open "Service near…" panel's place: { label } (searched), { pinned } (dropped pin) or null (you)
 async function showNearby(here, title, onlyRoutes, place) {
-  nearPlace = place || null; stopCam = null; // (nearby service has its own view; closing it doesn't go back to before a stop)
+  nearPlace = place || null; nearLoading.active = false; // ("Finding your location…" is replaced by the real thing)
+  if (!openStopId && !stopView) rememberPanelView(); // closing it glides back to the view from before (the opening view, at launch)
   // Service-near-you always means the entire GMT network, not the previously selected routes.
   if (!routeParam) { // remember the route list as it is, to put back when this panel closes (see restoreAfterStop)
     if (!stopFocus) stopFocus = { hidden: new Set(hidden), picking };
@@ -2343,7 +2357,7 @@ map.on("styledata", () => {
 setInterval(() => {
   if (!document.hidden && Object.keys(routes).length && !map.getLayer("buses")) {
     if (ensureBusLayer() && map.getSource("buses")) {
-      map.getSource("buses").setData(lastBuses);
+      map.getSource("buses").setData(lastBuses); syncBusLabel(true);
       if (map.getLayer("route-lines")) applyFilters();
     }
   }
@@ -3073,19 +3087,13 @@ map.on("click", (e) => {
     return;
   }
   if (Date.now() - followDragged < 400) return; // the end of a look-around drag isn't a click
-  if (view === "plan" && !routeParam) { // clicking the map fills in whichever is missing (From, then To); with both set, starts over
-    const c = [e.lngLat.lng, e.lngLat.lat], near = nearestStop(c, 400);
-    const place = { c, label: near ? `Near ${near.name}` : "Point on map" };
-    const startOver = planState.from && planState.to, first = !planState.from || startOver;
-    if (startOver) { planState.from = place; planState.to = null; planState.result = null; }
-    else if (!planState.from) planState.from = place; // e.g. after "Directions to here": the destination stays
-    else planState.to = place;
-    // Show the pin right away (before any trip is found), and zoom in a little toward it -- not far.
-    map.getSource("plan")?.setData(planGeo());
-    if (first && !planState.to) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, PLAN_POINT_ZOOM), duration: reduceMotion ? 0 : 500 });
-    updatePlanHint();
-    buildSystemPanel();
-    planTrip(); // (with both points set, planTrip lowers the phone tray to halfway and zooms to the trip)
+  if (view === "plan" && !routeParam) { // clicking the map fills in whichever is missing (From, then To)
+    // A planned trip stays put: tapping or double-tapping the map (to zoom) never changes or clears it. To start
+    // again, use Clear trip, or press and hold the map for "Directions from / to here".
+    if (planState.from && planState.to) return;
+    // Wait a moment before acting on a tap, so the first tap of a double-tap (to zoom) doesn't set a point.
+    clearTimeout(planTap.t); const z0 = map.getZoom();
+    planTap.t = setTimeout(() => { if (Math.abs(map.getZoom() - z0) < 0.05 && view === "plan" && !(planState.from && planState.to)) planTap(e); }, 320);
     return;
   }
   const b = isPhone() ? 12 : 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
@@ -3137,13 +3145,53 @@ map.on("click", (e) => {
       <p style="margin:0 0 4px;font-size:.86rem">${waitText(h)}</p>
       <p class="sub">${many ? `Routes ${esc(p.routes)} combined` : `Route ${esc(p.routes)}`} ∙ ${per.note}</p></div>`;
   }
-  openPopup = new mapboxgl.Popup({ offset: 12, maxWidth: "min(330px, 92vw)" }).setLngLat(e.lngLat).setHTML(html).addTo(map);
+  const isBus = f.layer.id === "buses", busId = isBus ? String(p.id) : null;
+  // A bus's label is small and see-through, and rides along with the bus as it moves (see syncBusLabel).
+  const at = isBus ? bus2D.shown.get(busId) || f.geometry.coordinates : e.lngLat;
+  openPopup = new mapboxgl.Popup({ offset: isBus ? 16 : 12, maxWidth: isBus ? "min(250px, 80vw)" : "min(330px, 92vw)", className: isBus ? "bus-pop" : "" }).setLngLat(at).setHTML(html).addTo(map);
+  openPopup._busId = busId;
   if (f.layer.id === "buses" && busFocus) { // closing the bus's popup (its ×) also lets the bus go -- unless another bus's popup replaced it
     const mine = openPopup; mine.on("close", () => setTimeout(() => { if (openPopup === mine || !openPopup?.isOpen()) restoreBusFocus(); }, 0));
   }
   openPopup.on("close", () => setTimeout(unhover, 0)); // back to all routes (or the open stop's)
   openPopup.getElement().querySelector("[data-solo]")?.addEventListener("click", (ev) => { openPopup.remove(); focusRoute(ev.target.dataset.solo); });
 });
+
+// Clear trip: start over (no start, no destination, no trips) -- with Undo for a few seconds, and Back also brings it back.
+function clearTrip() {
+  const before = tripOf();
+  planState.from = null; planState.to = null; planState.result = null; planState.alt = null; planState.expanded = false; planTrip.lastPair = null;
+  map.getSource("plan")?.setData(planGeo()); applyFilters(); buildSystemPanel(); updatePlanHint(); navCommit();
+  if (isPhone()) snapSheet(document.getElementById("panel"), "half");
+  document.getElementById("announce").textContent = "Trip cleared.";
+  if (before?.f && before?.t) toast("Trip cleared", () => restoreTrip(before));
+  syncMapClear();
+}
+// Phones, with the tray down and a trip planned: Clear trip also sits at the top of the map (where the tray's own
+// button can't be seen). With the tray up, it's only in the tray.
+function syncMapClear() {
+  let b = document.getElementById("map-clear");
+  const on = isPhone() && view === "plan" && !routeParam && !!(planState.from && planState.to) && sheetState === "collapsed";
+  if (!b && !on) return;
+  if (!b) { b = document.createElement("button"); b.type = "button"; b.id = "map-clear"; b.className = "map-clear"; b.innerHTML = `${ICON.close}Clear trip`; b.onclick = () => { haptic(); clearTrip(); }; document.getElementById("map").appendChild(b); }
+  b.hidden = !on;
+}
+// A (single) tap on the map in the trip planner: it becomes whichever of From / To is missing.
+function planTap(e) {
+  const c = [e.lngLat.lng, e.lngLat.lat], near = nearestStop(c, 400);
+  const place = { c, label: near ? `Near ${near.name}` : "Point on map" };
+  const first = !planState.from;
+  if (!planState.from) planState.from = place; // e.g. after "Directions to here": the destination stays
+  else planState.to = place;
+  // Show the pin right away (before any trip is found), and zoom in a little toward it -- not far.
+  map.getSource("plan")?.setData(planGeo());
+  if (first && !planState.to) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, PLAN_POINT_ZOOM), duration: reduceMotion ? 0 : 500 });
+  updatePlanHint();
+  buildSystemPanel();
+  planTrip(); // (with both points set, planTrip lowers the phone tray to halfway and zooms to the trip)
+}
+map.on("dblclick", () => clearTimeout(planTap.t));
+map.on("zoomstart", () => clearTimeout(planTap.t));
 
 // ---------- live data ----------
 let lastTick = 0;
@@ -3224,7 +3272,15 @@ function bus2DFrame(now) {
     features.push({ ...f, geometry: { ...f.geometry, coordinates: c } });
   }
   map.getSource("buses")?.setData({ type: "FeatureCollection", features });
+  syncBusLabel();
   if (moving && !reduceMotion) bus2D.raf = requestAnimationFrame(bus2DFrame);
+}
+// Keeps a clicked bus's label with the bus as it moves.
+function syncBusLabel(fromData) { // (fromData: the buses were just drawn at their reported spots, not mid-glide)
+  const id = openPopup?._busId; if (!id || !openPopup.isOpen()) return;
+  const reported = lastBuses.features.find((f) => String(f.properties.id) === id)?.geometry.coordinates;
+  const c = fromData ? reported : bus2D.shown.get(id) || reported;
+  if (c) openPopup.setLngLat(c);
 }
 function updateBus2D(data) {
   const now = performance.now();
@@ -3273,7 +3329,7 @@ document.addEventListener("visibilitychange", () => {
       target.from = [...target.to];
       target.started = performance.now() - BUS_2D_GLIDE_MS;
     }
-    if (map.getSource("buses")) map.getSource("buses").setData(lastBuses);
+    if (map.getSource("buses")) { map.getSource("buses").setData(lastBuses); syncBusLabel(true); }
   }
 });
 
@@ -3351,7 +3407,7 @@ async function refreshBuses() {
     stopBus2DAnimation();
     lastBuses = { type: "FeatureCollection", features: [] };
     liveCounts = {};
-    map.getSource("buses")?.setData(lastBuses);
+    map.getSource("buses")?.setData(lastBuses); syncBusLabel(true);
     document.querySelectorAll("[data-live]").forEach((el) => { el.innerHTML = ""; });
     if (status) {
       setBusStatus("Live bus locations unavailable · scheduled service remains available", true);
@@ -3702,14 +3758,15 @@ function restoreAfterStop() {
   hidden = stopFocus.hidden; picking = stopFocus.picking; stopFocus = null;
   buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
 }
-// Closing a stop glides the map back to where it was before the stop was opened (the opposite of the move that
+// Closing a stop (or nearby service) glides the map back to where it was before it was opened (the opposite of the move that
 // opening it made) -- unless the rider moved the map themselves meanwhile, in which case it stays where they put it.
 let stopCam = null;
 map.on("dragstart", (e) => { if (e.originalEvent && stopCam) stopCam.moved = true; });
 map.on("zoomstart", (e) => { if (e.originalEvent && stopCam) stopCam.moved = true; });
+function rememberPanelView() { stopCam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding: map.getPadding(), moved: false }; }
 function showStop(id, fly) {
   const s = stopsById[id]; if (!s) return;
-  if (!openStopId && !stopView) stopCam = { center: map.getCenter(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding: map.getPadding(), moved: false };
+  if (!openStopId && !stopView) rememberPanelView();
   if (openStopId !== id) rememberStopNavigation();
   const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
   const wasOpen = !!openStopId;
@@ -4501,17 +4558,33 @@ function appState() {
   // The route list's own choice -- not a temporary one made by an open stop or a clicked bus.
   const base = busFocus?.hidden || stopFocus?.hidden || hidden;
   return { gmt: 1, v: view, s: openStopId && !near && !openStopId.startsWith("temp:") ? openStopId : null, n: near,
-    h: view === "routes" ? [...base].sort() : null, t: view === "plan" && planState.expanded && !planState.alt ? planState.selected : null };
+    h: view === "routes" ? [...base].sort() : null, t: view === "plan" && planState.expanded && !planState.alt ? planState.selected : null,
+    p: view === "plan" ? tripOf() : null };
+}
+// The trip as it stands (start, destination, time), for Back and for Undo.
+function tripOf() {
+  if (!planState.from && !planState.to) return null;
+  const pl = (x) => (x ? JSON.parse(JSON.stringify(x)) : null);
+  return { f: pl(planState.from), t: pl(planState.to), w: planState.when, tm: planState.time, d: planState.dayOffset || 0 };
+}
+function restoreTrip(p) {
+  planState.from = p?.f || null; planState.to = p?.t || null;
+  if (p?.w) { planState.when = p.w; planState.time = p.tm || planState.time; planState.dayOffset = p.d || 0; }
+  planState.result = null; planState.alt = null; planState.expanded = false; planTrip.lastPair = null;
+  buildSystemPanel(); map.getSource("plan")?.setData(planGeo()); updatePlanHint();
+  if (planState.from && planState.to) planTrip();
 }
 function navCommit() { // several changes in one action make one step
   if (!appNav.ready || appNav.restoring || appNav.queued) return;
   appNav.queued = true;
   queueMicrotask(() => {
     appNav.queued = false; if (appNav.restoring) return;
-    const st = appState(); if (JSON.stringify(st) === JSON.stringify(history.state)) return;
+    const st = appState(), prev = history.state; if (JSON.stringify(st) === JSON.stringify(prev)) return;
     const u = new URL(location.href); st.v !== "routes" ? u.searchParams.set("view", st.v) : u.searchParams.delete("view");
     u.searchParams.delete("s"); // (a view carried over from the page that opened this one; it's in place now)
-    history.pushState(st, "", u);
+    // Earlier / Later trips only change the time: that updates the current step rather than adding one per page.
+    const noTime = (x) => JSON.stringify({ ...x, p: x?.p ? { ...x.p, w: 0, tm: 0, d: 0 } : x?.p });
+    if (prev?.gmt && st.p && prev.p && noTime(st) === noTime(prev)) history.replaceState(st, "", u); else history.pushState(st, "", u);
   });
 }
 addEventListener("popstate", async (e) => {
@@ -4528,6 +4601,10 @@ addEventListener("popstate", async (e) => {
     else if (st.n) { if (openStopId !== "near:" + st.n.c.join(",")) await showNearby(st.n.c, st.n.title, null, st.n.place); }
     else if (openStopId) { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); }
     suppressStopNav = false;
+    if (st.v === "plan" && "p" in st) { // Back (or Forward) to a different trip -- including one that was cleared
+      const key = (f, t) => JSON.stringify([f?.c || null, t?.c || null]);
+      if (key(st.p?.f, st.p?.t) !== key(planState.from, planState.to)) restoreTrip(st.p);
+    }
     if (st.v === "plan" && planState.result) {
       const want = st.t != null;
       if (want !== !!planState.expanded || (want && planState.selected !== st.t)) {
@@ -4557,7 +4634,7 @@ async function openNearMe() {
     if (!p || nearLoading.cancelled) return nearLoading(false);
     const here = [p.coords.longitude, p.coords.latitude], near = nearestStop(here, 8000);
     if (!near || view !== "routes" || openStopId || sheetState === "open") return nearLoading(false); // far away, or the rider has moved on
-    nearLoading.active = false; // (the nearby panel takes its place)
+    // ("Finding your location…" stays up -- and closable -- until the nearby panel actually takes its place)
     // The blue dot (location button), then the nearby panel once it has a fix -- after which moving the map is the
     // rider's: the dot keeps updating without pulling the map back.
     onFix = (c) => showNearby(c, "Service near you", null);
@@ -4601,6 +4678,7 @@ function nearLoading(on) {
 function cancelNearMe() {
   if (!nearLoading.active || openStopId) return false;
   nearLoading.cancelled = true; onFix = null; fixHandled = true; nearLoading(false);
+  releaseLocationLock(); // (the location, when it arrives, shows the blue dot without moving the map)
   return true;
 }
 document.addEventListener("pointerdown", (e) => { if (nearLoading.active && e.target.closest?.("#panel")) cancelNearMe(); }, true);
@@ -4726,7 +4804,10 @@ function wirePlanner() {
     input.value = ""; x.hidden = true;
     map.getSource("plan")?.setData(planGeo());
     const res = document.getElementById("pl-results"); if (res) res.innerHTML = "";
-    input.focus();
+    planTrip.lastPair = null; navCommit(); updatePlanHint(); syncMapClear();
+    // Phones: no keyboard -- the box is just empty, with the map in view to tap a place (or tap the box to type).
+    if (isPhone()) { haptic(); x.blur(); snapSheet(document.getElementById("panel"), "half"); document.getElementById("announce").textContent = which === "from" ? "Starting point cleared." : "Destination cleared."; }
+    else input.focus();
   }));
   ["from", "to"].forEach((w) => document.getElementById("pl-" + w).addEventListener("input", (e) => { document.querySelector(`.pl-x[data-clear="${w}"]`).hidden = !e.target.value; }));
   document.getElementById("pl-when").onchange = (e) => {
@@ -4740,12 +4821,7 @@ function wirePlanner() {
 
   const savePrefs = (pr) => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(pr)); } catch {} };
 
-  document.getElementById("pl-reset")?.addEventListener("click", () => { // start over: no start, no destination, no trips
-    planState.from = null; planState.to = null; planState.result = null; planState.alt = null; planState.expanded = false; planTrip.lastPair = null;
-    map.getSource("plan")?.setData(planGeo()); applyFilters(); buildSystemPanel();
-    if (isPhone()) snapSheet(document.getElementById("panel"), "half");
-    document.getElementById("announce").textContent = "Trip cleared.";
-  });
+  document.getElementById("pl-reset")?.addEventListener("click", clearTrip);
   const optCount = () => { const b = document.getElementById("pl-opts-btn"); if (!b) return; b.querySelector(".pl-recent-n")?.remove(); if (prefsOn()) b.insertAdjacentHTML("beforeend", `<span class="pl-recent-n">${prefsOn()}</span>`); };
   document.getElementById("pl-acc").onchange = (e) => { haptic(); savePrefs({ ...loadPrefs(), accessible: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
   document.getElementById("pl-bike").onchange = (e) => { haptic(); savePrefs({ ...loadPrefs(), bike: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
@@ -5098,6 +5174,7 @@ function swipeHint() {
   }, 900);
 }
 async function planTrip(force) {
+  if (!planState.paging) navCommit(); // (each new start / destination is a step Back can return to)
   const out = () => document.getElementById("pl-results");
   if (planState.to) document.getElementById("pl-recent")?.replaceChildren(); // recent trips give way once there's a destination
   drawPlan();
@@ -6270,7 +6347,7 @@ function setSheet(open, keepHeight) {
 // visible for choosing places), so there a swipe up scrolls the form instead of trying to raise the tray.
 const trayTop = () => (view === "plan" && !routeParam && !planState.result && !document.activeElement?.matches?.("#panel input") ? "half" : "open");
 function snapSheet(el, state) {
-  if (!isPhone()) { el.style.height = ""; el.classList.remove("collapsed"); return; }
+  if (!isPhone()) { el.style.height = ""; el.classList.remove("collapsed"); if (el.id === "panel") syncMapClear(); return; }
   const H = document.getElementById("wrap").clientHeight;
   if (el.id === "panel" && state === "open" && view === "plan" && !routeParam && !planState.result && !document.activeElement?.matches?.("#panel input")) state = "half"; // no trips yet: the form fits in half
   if (el.id === "panel") { sheetState = state; sheetOpen = state !== "collapsed"; }
@@ -6288,7 +6365,7 @@ function snapSheet(el, state) {
   el.classList.toggle("plan-full", full && state === "open");
   const t = el.querySelector("#toggle"); if (t) { t.setAttribute("aria-expanded", String(state !== "collapsed")); t.setAttribute("aria-label", state === "collapsed" ? "Expand the panel" : "Collapse the panel"); }
   if (state !== "collapsed") dismissHints();
-  if (el.id === "panel") { updatePlanHint(); if (state !== "collapsed" && view === "plan" && planState.result) swipeHint(); }
+  if (el.id === "panel") { updatePlanHint(); syncMapClear(); if (state !== "collapsed" && view === "plan" && planState.result) swipeHint(); }
 }
 // The smallest tray size fits just its top bar, a height the browser can't slide to or from on its own (it would jump).
 // So it slides by measured heights: going down, the tray slides to the top bar's height and only then hides the rest;
