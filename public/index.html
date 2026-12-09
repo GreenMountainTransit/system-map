@@ -404,7 +404,11 @@
     box-shadow: 0 1px 4px rgba(20,30,25,.2); pointer-events: none; }
   #plan-hint svg { width: 15px; height: 15px; flex: none; color: var(--gmt); vertical-align: -3px; } #plan-hint span svg { width: 13px; height: 13px; }
   #plan-hint[hidden] { display: none; }
-  .pl-reset { display: flex; justify-content: flex-end; margin: -2px 0 6px; }
+  .pl-reset { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin: -2px 0 6px; }
+  .pl-opts-btn { margin-right: auto; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #c9d3cc !important; border-radius: 999px; background: #fff !important;
+    padding: 3px 10px 3px 8px !important; font-weight: 700; color: var(--ink) !important; }
+  .pl-opts-btn[aria-expanded=true] { background: var(--chip-bg) !important; } .pl-opts-btn svg { width: 14px; height: 14px; }
+  .pl-prefs[hidden] { display: none; }
   .pl-reset button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .76rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .pl-reset button:hover { color: var(--ink); text-decoration: underline; } .pl-reset svg { width: 13px; height: 13px; }
   @media (max-width: 640px) { .pl-reset { margin: 6px 0 10px; } .pl-reset button { padding: 6px 4px; font-size: .8rem; } } /* clear of the swap button, easy to tap */
@@ -494,6 +498,7 @@
   .temp-tag { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: .8rem; color: #7c2d12; background: #fff7ef; border-radius: 4px; padding: 7px 9px; }
   .temp-tag svg { width: 16px; height: 16px; color: #ea580c; flex: none; }
   .rwarn { display: inline-flex; vertical-align: -2px; margin-left: 5px; color: #ea580c; } .rwarn svg { width: 14px; height: 14px; }
+  .route-row label .rwarn { grid-column: 1; grid-row: 2; justify-self: center; margin: 3px 0 0; } /* centered under the route's badge */
   #route-alerts .alerts { margin: 10px 0 0; }
   .rc { padding: 4px 16px 16px; font-size: .86rem; }
   .rc-intro { margin: 8px 0; color: var(--muted); line-height: 1.45; }
@@ -535,7 +540,7 @@
   .saved-h { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
   .saved-h svg { width: 13px; height: 13px; fill: #f2b01e; stroke: #c48a00; }
   .saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .pl-recent { margin: 0 0 6px; }
+  .pl-recent { margin: 10px 0 8px; } .pl-recent:empty { display: none; }
   .pl-recent-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px 4px 8px; border: 1px solid #c9d3cc; border-radius: 999px; background: #fff;
     font: inherit; font-size: .8rem; font-weight: 700; color: var(--ink); cursor: pointer; position: relative; margin-bottom: 6px; }
   .pl-recent-btn:hover { background: var(--hover); } .pl-recent-btn svg { width: 15px; height: 15px; color: var(--muted); }
@@ -562,10 +567,13 @@
   .pl-again span { display: grid; min-width: 0; } .pl-again strong { font-size: .86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pl-again small { font-size: .74rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .saved li { position: relative; }
-  .saved-trip { position: absolute; top: 7px; right: 8px; display: inline-flex; align-items: center; gap: 3px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px;
+  .saved li { border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 8px 10px; }
+  .saved li .saved-stop { border: 0; padding: 0; background: none; }
+  .saved li:hover { background: var(--hover); }
+  .saved-trip { display: inline-flex; margin-top: 8px; align-items: center; gap: 3px; border: 1px solid #c9d3cc; background: #fff; border-radius: 999px;
     padding: 2px 8px 2px 6px; font: inherit; font-size: .72rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
   .saved-trip:hover { background: var(--hover); } .saved-trip svg { width: 13px; height: 13px; }
-  .saved-stop .saved-name { padding-right: 104px; }
+  .saved-stop .saved-name { padding-right: 0; }
   .saved-stop { width: 100%; display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 8px 10px; font: inherit; cursor: pointer; }
   .saved-stop:hover { background: var(--hover); }
   .saved-name { font-size: .86rem; font-weight: 700; color: var(--ink); }
@@ -630,9 +638,10 @@
   .mapboxgl-ctrl.basemaps button[aria-pressed=true], .mapboxgl-ctrl.basemaps button[aria-pressed=true]:hover { background: var(--gmt); color: #fff; font-weight: 600; }
   .mapboxgl-ctrl.basemaps button { width: auto; height: auto; }
 
-  .legend-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 12px; padding: 9px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: .78rem; color: var(--muted); }
+  .legend-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: .78rem; color: var(--muted); }
   .legend-bar span { flex: 1; }
-  .legend-bar button { background: none; border: 0; padding: 4px 0; font-size: .8rem; font-weight: 600; color: var(--gmt); cursor: pointer; }
+  .legend-bar button { background: none; border: 0; padding: 4px 0; font-size: .72rem; font-weight: 600; color: var(--gmt); cursor: pointer; position: relative; }
+  .legend-bar button::after { content: ""; position: absolute; inset: -8px -4px; } /* (small, but easy to tap) */
   .legend-hint { margin: 8px 16px 2px; font-size: .74rem; color: var(--faint); }
   .pop-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 8px; }
   .pop-actions button, .pop-actions a { background: none; border: 0; padding: 0; font: inherit; font-size: .82rem; font-weight: 600; color: var(--gmt); text-decoration: none; cursor: pointer; }
@@ -1965,10 +1974,10 @@ let nearPlace = null; // the open "Service near…" panel's place: { label } (se
 async function showNearby(here, title, onlyRoutes, place) {
   nearPlace = place || null;
   // Service-near-you always means the entire GMT network, not the previously selected routes.
-  if (!routeParam) {
-    hidden.clear(); picking = false; stopFocus = null; highlighted = [];
+  if (!routeParam) { // remember the route list as it is, to put back when this panel closes (see restoreAfterStop)
+    if (!stopFocus) stopFocus = { hidden: new Set(hidden), picking };
+    highlighted = [];
     if (view !== "routes") setView("routes");
-    buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
   }
   if (place?.label && !routeParam) planState.to = { c: here, label: place.label };
   rememberStopNavigation();
@@ -2003,6 +2012,10 @@ async function showNearby(here, title, onlyRoutes, place) {
   }
   const near = [...nearByStop.values()].sort((a, b) => a.m - b.m).slice(0, maxStops);
   const routeIds = [...new Set(near.flatMap(o => o.services.map(e => e.rid)))];
+  if (!routeParam) { // the map's usual routes, plus any nearby route that's normally hidden (a Neighborhood Special, say)
+    hidden = new Set([...defaultHidden()].filter((x) => !routeIds.includes(x))); picking = false;
+    buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
+  }
   const nearbyKey = "near:" + here.join(",");
   openStopId = nearbyKey; navCommit();
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
@@ -3310,7 +3323,6 @@ function buildSystemPanel() {
       ${savedStopsHtml()}
       <div class="legend-bar"><span id="vis-count" aria-live="polite"></span>
         <button type="button" id="show-all">Show all</button><button type="button" id="hide-all">Hide all</button></div>
-      <p class="legend-hint">Tap a route to show just that route. Tap others to add them.</p>
       ${byGroup.map((g) => `
       <section class="group" data-group="${esc(g.id)}">
         <div class="group-head">
@@ -4535,6 +4547,10 @@ async function goDirections(place) {
 // ---------- trip planner ----------
 const PLAN_LAYERS = ["plan-casing", "plan-ride", "plan-bike", "plan-walk", "plan-stops", "plan-ends", "plan-ends-letter", "plan-badges", "plan-xfer", "plan-ends-label"];
 const selectedOption = () => planState.result?.options?.[planState.selected] || null;
+// Wheelchair-accessible stops and bike-to-the-bus: shown with the form until a trip is planned, then folded into a
+// "Trip options" button beside "Clear trip" (with a count when any is on), so the trips get the room.
+let planOptsOpen = false;
+const prefsOn = () => { const p = loadPrefs(); return (p.accessible ? 1 : 0) + (p.bike ? 1 : 0); };
 function plannerHtml() {
   const v = (p) => esc(p?.label || "");
   return `<div class="scroll planner">
@@ -4551,7 +4567,7 @@ function plannerHtml() {
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
 
-    ${planState.from || planState.to ? `<div class="pl-reset"><button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
+    ${planState.from || planState.to ? `<div class="pl-reset">${planState.from && planState.to ? `<button type="button" id="pl-opts-btn" class="pl-opts-btn" aria-expanded="${planOptsOpen}" aria-controls="pl-prefs">${ICON.sliders}Trip options${prefsOn() ? `<span class="pl-recent-n">${prefsOn()}</span>` : ""}</button>` : ""}<button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
     <div id="pl-recent">${recentTripsHtml()}</div>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
@@ -4563,7 +4579,7 @@ function plannerHtml() {
       <span class="pl-timesel" id="pl-timesel" role="group" aria-label="${planState.when === "by" ? "Arrival time" : "Departure time"}" ${planState.when === "now" ? "hidden" : ""}>${timeSelects(planState.time)}</span>
     </div>
     <div id="pl-cal" class="pl-cal" hidden></div>
-    <div class="pl-prefs" role="group" aria-label="Trip preferences">
+    <div class="pl-prefs" id="pl-prefs" role="group" aria-label="Trip options" ${planState.from && planState.to && !planOptsOpen ? "hidden" : ""}>
       <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Wheelchair-accessible stops</label>
       <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus</label>
     </div>
@@ -4571,6 +4587,8 @@ function plannerHtml() {
   </div>`;
 }
 function wirePlanner() {
+  const ob = document.getElementById("pl-opts-btn");
+  if (ob) ob.onclick = () => { planOptsOpen = !planOptsOpen; ob.setAttribute("aria-expanded", String(planOptsOpen)); document.getElementById("pl-prefs").hidden = !planOptsOpen; };
   wireRecentTrips();
   planCombobox("from"); planCombobox("to");
   document.getElementById("pl-me").onclick = () => {
@@ -4616,8 +4634,9 @@ function wirePlanner() {
     if (isPhone()) snapSheet(document.getElementById("panel"), "half");
     document.getElementById("announce").textContent = "Trip cleared.";
   });
-  document.getElementById("pl-acc").onchange = (e) => { savePrefs({ ...loadPrefs(), accessible: e.target.checked }); if (planState.from && planState.to) planTrip(); };
-  document.getElementById("pl-bike").onchange = (e) => { savePrefs({ ...loadPrefs(), bike: e.target.checked }); if (planState.from && planState.to) planTrip(); };
+  const optCount = () => { const b = document.getElementById("pl-opts-btn"); if (!b) return; b.querySelector(".pl-recent-n")?.remove(); if (prefsOn()) b.insertAdjacentHTML("beforeend", `<span class="pl-recent-n">${prefsOn()}</span>`); };
+  document.getElementById("pl-acc").onchange = (e) => { savePrefs({ ...loadPrefs(), accessible: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
+  document.getElementById("pl-bike").onchange = (e) => { savePrefs({ ...loadPrefs(), bike: e.target.checked }); optCount(); if (planState.from && planState.to) planTrip(); };
   wirePlanResults();
 }
 // Address search: GMT stops (instant) plus places and addresses from Mapbox's geocoder.
@@ -4970,12 +4989,15 @@ async function planTrip(force) {
     snapSheet(document.getElementById("panel"), "half");
   }
   planState.paging = null;
+  // A planned trip: fold the trip options away beside "Clear trip" (the planner is redrawn once for that).
+  if (!paging && (!document.getElementById("pl-opts-btn") || (!planOptsOpen && document.getElementById("pl-prefs") && !document.getElementById("pl-prefs").hidden))) buildSystemPanel();
   if (out()) { setPlanResults(out()); }
   // A new trip (not a page turn or a live refresh): bring the trips into view and nudge them, so nobody has to scroll.
   const searchKey = JSON.stringify([planState.from.c, planState.to.c, planState.when, planState.time, planState.dayOffset, loadPrefs()]);
   if (paging) planTrip.shown = searchKey; // (a page turn is not a new trip: no scrolling or nudge after it)
   else if (searchKey !== planTrip.shown && out()?.querySelector(".pl-opts")) {
     planTrip.shown = searchKey;
+    if (!document.getElementById("pl-opts-btn") || (!planOptsOpen && !document.getElementById("pl-prefs")?.hidden)) buildSystemPanel(); // fold the trip options away beside "Clear trip"
     try { const o = selectedOption(), n = (planState.result?.options || []).filter((x) => x.legs.some((l) => l.kind === "ride")).length;
       const t = o && o.legs.some((l) => l.kind === "ride") ? tripTimes(o) : null;
       document.getElementById("announce").textContent = n ? `${n} bus trip${n === 1 ? "" : "s"} found. First: leave ${clock(t?.start ?? o.depart)}, arrive ${clock(t?.end ?? o.arrive)}.` : "No bus trips found for that time."; } catch {}
@@ -5934,9 +5956,7 @@ function wireSearch(routePool, stopPool) {
       const st = stopsById[it.id];
       if (!routeParam) {
         if (view === "frequency") setView("routes");
-        hidden = new Set(Object.keys(routes).filter((x) => !st.routes.includes(x))); picking = true;
-        buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
-        document.getElementById("announce").textContent = `Showing the ${st.routes.length} route${st.routes.length === 1 ? "" : "s"} that serve ${st.name}.`;
+        // (the stop shows just its own routes, and closing it puts the route list back -- see focusStopRoutes)
       }
       showStop(it.id, true);
     }
@@ -6279,6 +6299,7 @@ const ICON = {
   pinch: svg('<path d="M9 11V6.5a1.5 1.5 0 0 1 3 0V11M12 10V5a1.5 1.5 0 0 1 3 0v6M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-4.6-2.2L4 15.5a1.5 1.5 0 0 1 2.3-1.9L9 16"/>'),
   mouse: svg('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  sliders: svg('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   dots: svg('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'),
   star: svg('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>'),
