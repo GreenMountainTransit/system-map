@@ -56,6 +56,7 @@
   .status { font-size: .8rem; color: var(--muted); margin: 0; }
   .status.problem { color: var(--warn); }
   .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  @media (max-width: 640px) { body[data-view=plan] #panel .status-row { display: none; } }
   .switch { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
   .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
   
@@ -878,7 +879,24 @@ function animateBuild() {
 const params0 = new URLSearchParams(location.search);
 const fullPageMode = params0.get("full") === "1"; // opened full page from an embed
 const canFullscreen = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+// Embedded on ridegmt.com, "full screen" asks the page around the map to stretch it over the whole window instead of
+// using the browser's full-screen mode: Chrome drops out of full-screen mode whenever it asks a permission (such as
+// "use your location"), which put riders back in the small embed. Older embed code that doesn't answer gets real
+// full-screen mode as before.
+let pageFull = false;
+const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement) || pageFull;
+const askParentFull = (on) => new Promise((res) => {
+  if (!embedded) return res(false);
+  const done = (ok) => { removeEventListener("message", hear); clearTimeout(t); res(ok); };
+  const hear = (e) => { if (e.source === window.parent && e.data?.type === "gmt-map-expanded" && e.data.on === on) done(true); };
+  addEventListener("message", hear); const t = setTimeout(() => done(false), 400);
+  try { window.parent.postMessage({ type: "gmt-map-expand", on }, "*"); } catch { done(false); }
+});
+addEventListener("message", (e) => { // the page stretched or shrank the map (including by its own Esc key)
+  if (e.source !== window.parent || e.data?.type !== "gmt-map-expanded") return;
+  pageFull = !!e.data.on; document.dispatchEvent(new Event("fullscreenchange"));
+});
+addEventListener("keydown", (e) => { if (pageFull && e.key === "Escape") askParentFull(false); });
 const expandControl = { // full-screen button: added below "Choose a location" in the top-right stack (see below)
   onAdd() {
     const el = document.createElement("div");
@@ -894,6 +912,7 @@ const expandControl = { // full-screen button: added below "Choose a location" i
       el.hidden = !expanded && !canFullscreen && !embedded;
     };
     btn.onclick = async () => {
+      if (pageFull) { askParentFull(false); return; }
       if (isFullscreen()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
       if (fullPageMode) { // close this full-page tab: the original page is still open, exactly as it was
         try { window.opener?.postMessage({ gmtView: saveViewState() }, location.origin); } catch {} // and it picks up this view
@@ -901,6 +920,7 @@ const expandControl = { // full-screen button: added below "Choose a location" i
         setTimeout(() => { if (history.length > 1) history.back(); else location.href = document.referrer || "https://ridegmt.com/"; }, 300); // if it couldn't close
         return;
       }
+      if (embedded && !isPhone() && await askParentFull(true)) return; // stretched over the page: see askParentFull
       if (canFullscreen) {
         try { await (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement); return; } catch {}
       }
@@ -944,18 +964,52 @@ async function copyText(text) {
   let ok = false; try { ok = document.execCommand("copy"); } catch {}
   ta.remove(); return ok;
 }
-// A link to this trip for someone else: the planner with the same start, destination, day and time. A "My location"
-// start goes along as the sender's spot, renamed so it doesn't read as the other person's own location.
+// A short link to one trip, for someone else:  …/system-map/?go=s805943~s4255578~12081529
+//   start ~ destination ~ date and leave time (MMDDHHMM). A bus stop is "s" + its stop ID; any other place is
+//   "p" + longitude,latitude, plus "!" + its name for a searched address or landmark. A "My location" start is sent as
+//   the spot only (it opens as "Near <closest stop>"). Opening it plans the trip from that leave time, so that very trip
+//   is first in the list, opened.
+function placeToken(pl) {
+  const st = Object.values(stopsById).find((x) => x.name === pl.label && Math.abs(x.coords[0] - pl.c[0]) + Math.abs(x.coords[1] - pl.c[1]) < 0.0005);
+  if (st) return "s" + st.stop_id;
+  const named = pl.label && !/^(My location|Shared starting point|Point on map|Near )/.test(pl.label);
+  return `p${pl.c[0].toFixed(4)},${pl.c[1].toFixed(4)}${named ? "!" + encodeURIComponent(pl.label).replace(/%20/g, "+") : ""}`;
+}
 function shareTripUrl(opt) {
-  const st = JSON.parse(decodeURIComponent(escape(atob(saveViewState()))));
-  st.v = "plan"; st.o = null; st.n = null; st.h = [];
-  if (st.pl?.f?.l === "My location") st.pl.f.l = "Shared starting point";
-  const o = planState.result?.options?.[opt];
-  if (st.pl && o) { // that very trip, opened: searched from its own departure time so it's still in the list
-    Object.assign(st.pl, { s: opt, e: 1, a: null, k: tripKey(o) });
-    if (st.pl.w === "now") { st.pl.w = "at"; st.pl.tm = hhmmOf(o.depart, 0); }
+  const o = planState.result?.options?.[opt], off = planState.dayOffset || 0;
+  const ymd = GMTPlanner.dayAt(off).ymd, leave = o ? o.depart - 30 : planDepart();
+  const when = ymd.slice(4, 8) + hhmmOf(leave, off).replace(":", "");
+  return `${location.origin}${location.pathname}?go=${placeToken(planState.from)}~${placeToken(planState.to)}~${when}`;
+}
+function placeFromToken(t) {
+  if (!t) return null;
+  if (t[0] === "s") { const st = stopsById[t.slice(1)]; return st ? { c: st.coords, label: st.name } : null; }
+  if (t[0] !== "p") return null;
+  const [xy, name] = t.slice(1).split("!"), c = xy.split(",").map(Number);
+  if (c.length !== 2 || !c.every(isFinite)) return null;
+  const near = nearestStop(c, 400);
+  return { c, label: name ? decodeURIComponent(name.replace(/\+/g, " ")) : near ? `Near ${near.name}` : "Shared place" };
+}
+// Opening a shared trip link (?go=...).
+async function openSharedTrip() {
+  const go = new URLSearchParams(location.search).get("go"); if (!go || routeParam) return false;
+  const [a, b, w] = go.split("~"), from = placeFromToken(a), to = placeFromToken(b);
+  if (!from || !to) return false;
+  let off = 0, time = null;
+  if (/^\d{8}$/.test(w || "")) {
+    const today = GMTLive.localClock().ymd;
+    for (let i = 0; i < 300; i++) if (GMTLive.shiftYmd(today, i).ymd.slice(4, 8) === w.slice(0, 4)) { off = i; break; } // (a past date: today)
+    time = `${w.slice(4, 6)}:${w.slice(6, 8)}`;
   }
-  return `${location.origin}${location.pathname}?full=1&s=${encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(st)))))}`;
+  planState.from = from; planState.to = to; planState.dayOffset = off;
+  planState.when = time ? "at" : "now"; if (time) planState.time = time;
+  planState.selected = 0; planState.expanded = true; planState.alt = null;
+  if (view !== "plan") setView("plan"); else buildSystemPanel();
+  if (isPhone()) snapSheet(document.getElementById("panel"), "half");
+  await planTrip(true);
+  const card = document.querySelector("#pl-results .pl-card[data-opt]"); // open the shared trip's steps
+  if (card && card.getAttribute("aria-expanded") !== "true") card.click();
+  return true;
 }
 // Wait for a camera move to finish (or the map to finish loading), but never long: live buses keep the map busy,
 // so "idle" alone can take a long time.
@@ -2018,7 +2072,7 @@ function defaultHidden() {
 }
 // Full-page tab: open where the embedded map was (once the map and its data are ready).
 Promise.all([dataReady, mapLoaded]).then(() => setTimeout(async () => {
-  await restoreViewState();
+  if (!(await openSharedTrip())) await restoreViewState();
   history.replaceState(appState(), "", location.href); appNav.ready = true; // from here on, each new view is a Back step
 }, 300));
 // Embedded (e.g. on ridegmt.com): tell the page the map is working. The embed code there switches to a backup map
@@ -2358,7 +2412,8 @@ function applyView() {
   const routesOn = !freq && !plan && !tlV;
   const vis = (on) => (on ? "visible" : "none");
   ["tl-lines", "tl-glow", "tl-dots"].forEach((l) => map.getLayer(l) && map.setLayoutProperty(l, "visibility", vis(tlV)));
-  document.body.classList.toggle("tl-on", tlV); // (the service alerts button steps aside for the time-lapse clock)
+  document.body.classList.toggle("tl-on", tlV);
+  document.body.dataset.view = view; // (phones: the bus count line steps aside in the trip planner, for room) // (the service alerts button steps aside for the time-lapse clock)
   if (tlV) startTimelapse(); else stopTimelapse();
   ["freq-casing", "freq-lines", "freq-low"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(freq)));
   ["route-glow", "route-casing", "route-lines", "route-arrows"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(routesOn)));
@@ -4455,7 +4510,10 @@ function planCombobox(which) {
   };
   const choose = (i) => {
     const it = items[i]; if (!it) return;
-    planState[which] = { c: it.c, label: it.label }; input.value = it.label; close(); input.blur();
+    planState[which] = { c: it.c, label: it.label }; input.value = it.label; close();
+    const other = document.getElementById(which === "from" ? "pl-to" : "pl-from");
+    if (other && !planState[which === "from" ? "to" : "from"]) other.focus(); // next box straight away (keyboard stays up)
+    else input.blur();
     saveRecent(it); planTrip();
   };
   // Empty box: recent places first, then popular stops (no typing needed).
@@ -4653,7 +4711,7 @@ async function pageTrips(dir) {
   }
   planState.dayOffset = day; planState.when = day || at > now + 60 ? "at" : "now"; planState.time = hhmmOf(at, day);
   planState.selected = 0; planState.expanded = false; planState.alt = null;
-  planState.paging = dir; planState.pageNote = note; swipeHint.done = true;
+  planState.paging = dir; planState.pageNote = note;
   const sc = document.querySelector("#panel .scroll"), y = sc?.scrollTop;
   buildSystemPanel(); const sc2 = document.querySelector("#panel .scroll"); if (sc2) sc2.scrollTop = y; // the list stays off to the side meanwhile
   planState.pageInAt = performance.now(); // the next card rises from underneath (see planResultsHtml)
@@ -4694,10 +4752,12 @@ function wireTripSwipe() {
   ul.addEventListener("touchend", end); ul.addEventListener("touchcancel", end);
 }
 // The first time trips show on a phone, the list nudges sideways once, so riders see it can be swiped.
+// The list of trips nudges sideways (the deck can be flipped): each time a new trip is planned, and when the phone tray
+// is pulled up on a planned trip. Never twice within a few seconds.
 function swipeHint() {
-  if (swipeHint.done || !isPhone() || reduceMotion || sheetState === "collapsed") return;
+  if (reduceMotion || (isPhone() && sheetState === "collapsed") || Date.now() - (swipeHint.at || 0) < 4000) return;
   if (!document.querySelector("#pl-results .pl-pager")) return;
-  swipeHint.done = true;
+  swipeHint.at = Date.now();
   setTimeout(() => { // the list as it is by then (it's redrawn as walking times arrive)
     const ul = document.querySelector("#pl-results .pl-opts"); if (!ul) return;
     ul.classList.add("pg-hint"); setTimeout(() => ul.classList.remove("pg-hint"), 1500);
@@ -4730,8 +4790,12 @@ async function planTrip(force) {
   }
   planState.paging = null;
   if (out()) { out().innerHTML = planResultsHtml(); wirePlanResults(); }
-  if (!paging && isPhone() && sheetState !== "collapsed" && out()?.querySelector(".pl-pager")) setTimeout(() => showInTray(".pl-sort"), 350); // phones: the trips, not the form (once the tray settles)
-  if (!paging) queueMicrotask(swipeHint);
+  // A new trip (not a page turn or a live refresh): bring the trips into view and nudge them, so nobody has to scroll.
+  const searchKey = JSON.stringify([planState.from.c, planState.to.c, planState.when, planState.time, planState.dayOffset, loadPrefs()]);
+  if (!paging && searchKey !== planTrip.shown && out()?.querySelector(".pl-opts")) {
+    planTrip.shown = searchKey; swipeHint.at = 0;
+    setTimeout(() => { scrollToTrips(); swipeHint(); }, isPhone() ? 380 : 120); // (once the tray settles)
+  }
   // The trip drawn on the map is the one at the top of the list (the list is sorted by the chosen preference).
   const top = out()?.querySelector(".pl-card[data-opt]");
   if (top && +top.dataset.opt !== planState.selected) { planState.selected = +top.dataset.opt; out().innerHTML = planResultsHtml(); wirePlanResults(); }
@@ -5155,6 +5219,16 @@ function wirePlanResults() {
   });
 }
 // Scroll the tray so an element sits at its top (no manual scrolling to find the trip).
+// Scroll the panel so the trips start at the top (Earlier / Later row, then the cards), unless the first trip is
+// already fully in view. The form is still just above.
+function scrollToTrips() {
+  const sc = document.querySelector("#panel .scroll"), first = document.querySelector("#pl-results .pl-opt");
+  const top = document.querySelector("#pl-results .pl-pager") || document.querySelector("#pl-results .pl-sort") || first;
+  if (!sc || !top || document.activeElement?.matches?.("#panel input")) return;
+  const box = sc.getBoundingClientRect(), f = first?.getBoundingClientRect();
+  if (f && f.top >= box.top && f.bottom <= box.bottom && f.height) return; // nothing hidden
+  sc.scrollTo({ top: Math.max(0, top.getBoundingClientRect().top - box.top + sc.scrollTop - 6), behavior: reduceMotion ? "auto" : "smooth" });
+}
 function showInTray(sel) {
   const el = document.querySelector(sel), sc = document.querySelector("#panel .scroll");
   if (!el || !sc) return;
@@ -5280,10 +5354,10 @@ function altCard(k) { // "Walk" / "Bike" for the whole trip, or "" if not availa
   const a = planState.from && planState.to ? altInfo.get(altKey()) : null, info = a?.[k];
   if (!info || info.secs > 2.5 * 3600) return "";
   const up = k === "bike" && info.climb != null ? Math.round((info.climb * 3.281) / 10) * 10 : null;
-  const note = k === "walk" ? "walking route from Mapbox" : `${up != null ? (up ? `${up} ft of climbing ∙ ` : "no climbing ∙ ") : ""}bike-friendly route from Mapbox: bike paths, bike lanes and quieter streets where available`;
+  const note = k === "walk" ? "" : `${up != null ? (up ? `${up} ft of climbing ∙ ` : "no climbing ∙ ") : ""}bike paths and quieter streets where possible`;
   return `<li class="pl-opt ${planState.alt === k ? "open" : ""}"><button type="button" class="pl-card" data-alt="${k}" aria-expanded="${planState.alt === k}">
       <span class="pl-times"><strong><span class="pl-alt-ico">${k === "walk" ? ICON.walk : ICON.bike}</span>${k === "walk" ? "Walk" : "Bike"}</strong><span>${dur(info.secs)}</span></span>
-      <span class="pl-meta">${(info.meters / 1609).toFixed(1)} mi ∙ ${note}</span>@@BADGE@@</button></li>`;
+      <span class="pl-meta">${(info.meters / 1609).toFixed(1)} mi${note ? ` ∙ ${note}` : ""}</span>@@BADGE@@</button></li>`;
 }
 function altCardsHtml() { return altCard("walk") + altCard("bike"); }
 // A ride on the map: its line in the route's color, with the route number in a badge of that color (so two routes
