@@ -42,7 +42,7 @@
     } else { // profile facing +x (mirrored for the other side)
       g.fillRect(4, -7, 26, 6);                                                                           // brim forward
       g.fillStyle = "#2b2f33"; g.beginPath(); g.arc(10, 6, 2.4, 0, 7); g.fill();                          // eye
-      g.strokeStyle = "#8a4b2a"; g.lineWidth = 2.4; g.beginPath(); g.arc(11, 13, 6, 0.1 * Math.PI, 0.6 * Math.PI); g.stroke(); // smile
+      g.strokeStyle = "#8a4b2a"; g.lineWidth = 2.4; g.lineCap = "round"; g.beginPath(); g.moveTo(8, 15); g.quadraticCurveTo(13, 20.5, 17.5, 13.5); g.stroke(); // smile, turned up toward the front
       g.fillStyle = "#f1c48f"; g.beginPath(); g.arc(19, 9, 4, 0, 7); g.fill();                             // nose
       g.strokeStyle = "#222"; g.lineWidth = 5; g.beginPath(); g.ellipse(30, 40, 7, 16, 0.3, 0, 7); g.stroke(); // wheel ahead of him
       g.strokeStyle = "#3b6fb6"; g.lineWidth = 7; g.beginPath(); g.moveTo(6, 34); g.lineTo(26, 38); g.stroke(); // arm reaching forward
@@ -235,7 +235,7 @@
     let p = b0 + 8; for (const part of parts) { out.set(part, p); p += part.byteLength; }
     return URL.createObjectURL(new Blob([out], { type: "model/gltf-binary" }));
   }
-  const textured = { pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 0.55 } };
+  const textured = { pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0, roughnessFactor: 1 } }; // (fully matte: no white shine across the side windows)
 
   // ---------- the bus ----------
   // glTF is Y-up. Length runs along X with the front at +X; +Z is the right (passenger) side.
