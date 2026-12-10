@@ -377,7 +377,6 @@
   .group-head { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 0 16px; background: #f6f7f6; border-bottom: 1px solid var(--line); }
   .group-toggle { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 11px 0; cursor: pointer;
     font-size: .875rem; font-weight: 700; color: var(--ink); text-align: left; }
-  .group-toggle .count { font-weight: 400; color: var(--faint); }
   .group-toggle svg { width: 14px; height: 14px; margin-left: auto; transition: transform .15s; }
   .group-toggle[aria-expanded=false] svg { transform: rotate(-90deg); }
   .rows { list-style: none; margin: 0; padding: 0 0 6px; }
@@ -505,7 +504,7 @@
       white-space: normal; max-width: min(170px, calc(100vw - 80px)); }
     .fs-hint::after { right: -5px; border-width: 5px; }
   }
-  .gesture-hint { right: auto !important; top: auto !important; bottom: 34px; transform: none !important; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .gesture-hint { right: auto !important; top: auto !important; bottom: 46px; transform: none !important; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; max-width: none !important; width: max-content; }
   .gesture-hint::after { display: none; }
   .gesture-hint svg { width: 16px; height: 16px; }
   .expand-btn.pulse { animation: fs-pulse 1.2s ease-in-out 4; }
@@ -1126,8 +1125,7 @@ const expandControl = { // full-screen button: added below "Choose a location" i
     };
     ["fullscreenchange", "webkitfullscreenchange"].forEach((ev) => document.addEventListener(ev, () => {
       update(); setTimeout(() => map.resize(), 50);
-      // Back from full screen: bring the map back into view on the page (some browsers jump the page when leaving full screen).
-      if (!isFullscreen()) setTimeout(() => document.getElementById("wrap").scrollIntoView({ block: "nearest", inline: "nearest" }), 200);
+      // (The page that embeds the map is never scrolled for the rider: ridegmt.com's tall top banner made it land wrong.)
     }));
     update();
     return el;
@@ -2677,7 +2675,8 @@ function addOverlay() {
     paint: { "text-color": ["get", "tc"] } }, "top");
   add({ id: "plan-xfer", type: "symbol", source: "plan", filter: ["==", ["get", "kind"], "xfer"],
     layout: { "icon-image": "pin-xfer", "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.85, 15, 1.05], "icon-allow-overlap": true, "icon-ignore-placement": true,
-      "text-field": "Transfer", "text-size": 12, "text-anchor": "left", "text-offset": [1.4, 0], "text-allow-overlap": true, "text-ignore-placement": true },
+      "text-field": ["step", ["zoom"], "Transfer", 13, ["format", "Transfer", { "font-scale": 1.05 }, "\n", {}, ["get", "name"], { "font-scale": 0.95 }, "\n", {}, ["get", "time"], { "font-scale": 0.9 }]],
+      "text-size": 12, "text-anchor": "left", "text-justify": "left", "text-offset": [1.4, 0], "text-max-width": 11, "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.85)" : "#fff", "text-halo-width": 2 } }, "top");
   add({ id: "plan-ends-label", type: "symbol", source: "plan", filter: ["==", ["get", "kind"], "none"], // (names: in the From and To boxes)
     layout: { "text-field": ["get", "name"], "text-size": 12.5, "text-anchor": "left", "text-offset": [1.6, -1.6], "text-max-width": 12, "text-allow-overlap": true, "text-ignore-placement": true },
@@ -3584,7 +3583,7 @@ function buildSystemPanel() {
         <div class="group-head">
           <input type="checkbox" data-group-cb="${esc(g.id)}" aria-label="Show all ${esc(g.name)}">
           <button type="button" class="group-toggle" aria-expanded="${!g.collapsed}" aria-controls="rows-${esc(g.id)}">
-            ${esc(g.name)} <span class="count">${g.ids.length}</span>${ICON.chevron}</button>
+            ${esc(g.name)}${ICON.chevron}</button>
         </div>
         <ul class="rows" id="rows-${esc(g.id)}" ${g.collapsed ? "hidden" : ""}>${g.ids.map(routeRow).join("")}</ul>
       </section>`).join("")}
@@ -5713,7 +5712,10 @@ function planResultsHtml() {
   const pageIn = planState.paging ? ` pg-held pg-out-${planState.paging}"` : since < 240 && !reduceMotion ? ` pg-in" style="animation-delay:-${Math.round(since)}ms"` : `"`;
   const pageNote = planState.pageNote ? `<p class="pl-pagenote" role="status">${esc(planState.pageNote)}</p>` : ""; // right above the trips, where the eye is
   const bikeNote = loadPrefs().bike && busEntries.length ? `<p class="pl-bikenote">${ICON.bike}GMT buses have space for two bikes.</p>` : "";
-  return `${noMoreBusesHtml(r)}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>${bikeNote}`;
+  // Bike and bus: when no bus trip beats biking the whole way (by the real bike route's time), say so plainly.
+  const bikeWins = loadPrefs().bike && r.options.length && !busEntries.length && Number.isFinite(altInfo.get(altKey())?.bike?.secs)
+    ? `<div class="pl-nomore" role="status"><strong>Biking the whole way is faster than taking a bus for this trip.</strong></div>` : "";
+  return `${noMoreBusesHtml(r)}${bikeWins}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>${bikeNote}`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
 function accessNote(o) {
@@ -6161,11 +6163,14 @@ function planGeo() {
       f.push({ type: "Feature", properties: rideProps(l.color, l.text, l.short), geometry: { type: "LineString", coordinates: along && along.length >= 2 ? along : l.path } });
       // Where riders change buses: a marked transfer point (not when the same bus simply continues).
       const prevRide = o.legs.slice(0, o.legs.indexOf(l)).reverse().find((x) => x.kind === "ride");
-      if (prevRide && !l.scheduledInterline) f.push({ type: "Feature", properties: { kind: "xfer" }, geometry: { type: "Point", coordinates: l.path[0] } });
+      const board = l.stopList?.[0];
+      if (prevRide && !l.scheduledInterline) f.push({ type: "Feature", properties: { kind: "xfer", name: board?.[0] || l.fromName || "", time: isFinite(board?.[1]) ? clock(board[1]) : "" }, geometry: { type: "Point", coordinates: l.path[0] } });
+      const nextRide = o.legs.slice(o.legs.indexOf(l) + 1).find((x) => x.kind === "ride");
       for (const c of [l.path[0], l.path[l.path.length - 1]]) f.push({ type: "Feature", properties: { kind: "stop", color: l.color }, geometry: { type: "Point", coordinates: c } });
-      // Every stop along the ride, with its name and the bus's time there: shown as the rider zooms in.
+      // Every stop along the ride, with its name and the bus's time there: shown as the rider zooms in. Where riders
+      // change buses, the one Transfer label names the stop (the two buses' own labels there would pile up on it).
       (l.stopList || []).forEach(([name, t, , c], k, all) => {
-        if (!c) return;
+        if (!c || (k === 0 && prevRide) || (k === all.length - 1 && nextRide)) return;
         f.push({ type: "Feature", properties: { kind: k === 0 || k === all.length - 1 ? "tend" : "tstop", color: l.color, name, time: isFinite(t) ? clock(t) : "" },
           geometry: { type: "Point", coordinates: c } });
       });
@@ -6719,7 +6724,9 @@ function fitStopTray() {
   if (!busy) el.classList.remove("dragging");
   // At most 70% of the screen, so the map above stays useful; a longer list runs on past the bottom edge, and one
   // swipe up opens the tray to its top step, where it scrolls.
-  const h = Math.max(110, Math.min(cap, need)), cur = parseFloat(prev) || el.offsetHeight;
+  // Never shorter than the main tray underneath, so it covers it (one tray on screen, not one peeking out behind another).
+  const main = document.getElementById("panel"), under = main && !main.hidden && getComputedStyle(main).display !== "none" ? Math.ceil(main.getBoundingClientRect().height) : 0;
+  const h = Math.min(cap, Math.max(110, under, need)), cur = parseFloat(prev) || el.offsetHeight;
   clearTimeout(el._shrinkT);
   if (Math.abs(cur - h) < 6) { el._fitH = h; return; }
   // Growing happens straight away; shrinking waits a moment, so content that's still loading (a stop's times, say)

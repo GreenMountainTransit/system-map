@@ -26,7 +26,6 @@
   const BIKE_MPS = 4.2;           // cycling speed, about 9.5 mph
   const BIKE_ACCESS_M = 3200;     // bike-friendly mode: cycle up to ~2 miles to the first stop / from the last stop
   const BIKE_SHORT_M = 1000;      // ...but look for trips with a short ride (~5 min) to and from the bus too
-  const BIKE_SAVE_MIN = 5;        // a bus trip has to beat biking the whole way by at least this many minutes
 
   const L = () => globalThis.GMTLive;
   let net = null, netDay = null;
@@ -600,14 +599,10 @@
       result.options = result.options.filter((o) => o.arrive - o.depart < walkAll);
       if (before && !result.options.length) result.walkFaster = true;
     }
-    // Bike and bus: the bus has to be worth bringing the bike for. Bus trips that don't beat biking the whole way by
-    // BIKE_SAVE_MIN are dropped (the page then shows biking the whole way). And of two trips that get there about the
-    // same time, the one with much less biking wins: e.g. a 2 km ride to a bus, versus a 2-minute ride to a bus that
-    // arrives 3 minutes later.
+    // Bike and bus: of two trips that get there about the same time, the one with much less biking wins: e.g. a 2 km
+    // ride to a bus, versus a 2-minute ride to a bus that arrives 3 minutes later. (Whether the bus beats biking the
+    // whole way is judged by the page, with the real bike route's time.)
     if (prefs.bike) {
-      const bikeAll = bikeSecs(meters(from, to)), before = result.options.length;
-      result.options = result.options.filter((o) => o.arrive - o.depart <= bikeAll - BIKE_SAVE_MIN * 60);
-      if (before && !result.options.length) result.bikeFaster = true;
       result.options = result.options.filter((o) => !result.options.some((x) => x !== o && x.rides <= o.rides &&
         x.arrive <= o.arrive + 6 * 60 && x.depart >= o.depart - 10 * 60 && bikeTotal(x) <= bikeTotal(o) - 4 * 60));
     }
@@ -618,6 +613,11 @@
     // an earlier first bus that just waits longer for the same connection. Only the trip with the least waiting shows.
     result.options = result.options.filter((o) => !result.options.some((x) => x !== o && x.rides <= o.rides &&
       x.depart >= o.depart && x.arrive <= o.arrive && (x.depart > o.depart || x.arrive < o.arrive) && effort(x) <= effort(o) + 300));
+    // Fastest: a trip that leaves at the same time (or earlier) but gets there 5+ minutes later is left out, unless
+    // it saves at least 10 minutes of walking -- e.g. the same first bus, then a slower connection with a shorter
+    // walk at the end. (Least walking keeps those: that's what it's for.)
+    if (prefs.sort !== "walk") result.options = result.options.filter((o) => !result.options.some((x) => x !== o && x.rides <= o.rides &&
+      (arriveBy ? x.arrive <= o.arrive + 60 && x.depart >= o.depart + 300 : x.depart >= o.depart - 60 && x.arrive <= o.arrive - 300) && effort(x) <= effort(o) + 600));
     // And trips hours away from the others (a 5:30 PM search shouldn't offer an 8:29 PM bus beside a 6:11 PM one).
     // "Later trips" / "Earlier trips" still reach them.
     if (result.options.length > 1) {
