@@ -20,7 +20,7 @@ Mapbox ─────────────────► the basemap and ad
 - **Live data** goes through the relay (`src/worker.js`, deployed in Cloudflare). It keeps the Swiftly key private
   and makes one Swiftly request for everyone, however many people are using the map.
 - **The ridegmt.com embed** shows a start card first. The map, live data and Mapbox only load once a visitor taps
-  **Open live map** or **Plan a trip**. If the map doesn't load within 5 seconds, the embed switches to Swiftly's map on
+  **Open live map**. If the map doesn't load within 5 seconds, the embed switches to Swiftly's map on
   its own.
 
 ## Everyday edits (no coding)
@@ -33,7 +33,6 @@ minutes. Check progress under the **Actions** tab.
 | Route descriptions, route names, route-list lines, route groups | `route-info.json` | Step-by-step instructions are inside the file. Keep the quotes and commas. |
 | Gas price and driving-cost figures (trip planner) | `route-info.json` → `trip_costs` | Update `gas_price` and `gas_price_as_of` every few months. |
 | Fares (trip planner) | `route-info.json` → `trip_costs` | `bus_fare`, `bus_fare_daily_cap`, `bus_fare_monthly_cap`, `bus_fare_discounted`. |
-| Electric buses (lightning bolt next to the bus number) | `route-info.json` → `electric_buses` | Bus numbers in quotes, separated by commas, e.g. `["5222", "5223"]`. |
 | Stop amenities | `amenities.csv` | Columns: `stop_id, shelter, seating, schedule_box, ada_pad`, each `yes`, `no` or blank. |
 | One stop's amenities, without editing the CSV | `route-info.json` → `amenity_overrides` | |
 | Wording on the ridegmt.com start card | `public/embed-card.html` | |
@@ -80,9 +79,8 @@ feed's link, tick **Test only**, and view it at `.../system-map/?preview=1`. The
 | `public/index.html` | The map: page layout, styles and almost all behavior. |
 | `public/planner.js` | The trip planner and travel-time calculations. |
 | `public/live.js` | Live buses, departures and alerts, read from the relay. |
-| `public/bus3d.js`, `public/bus3d-layer.js`, `public/vendor/three/` | The 3D buses (desktop only). three.js is a fixed copy (MIT license). |
+| `public/bus3d.js`, `public/bus3d-layer.js`, `public/vendor/three/` | The 3D buses: the 3D button on computers, and a hidden extra on phones (turn the phone sideways: the map goes full screen in 3D; tap a bus to ride along). three.js is a fixed copy (MIT license). |
 | `public/embed-card.html` | The start card shown on ridegmt.com before the map opens. |
-| `public/manifest.webmanifest`, `public/icon-*.png`, `public/apple-touch-icon.png` | Lets riders add the map to their phone's home screen, where it opens like an app (no address bar). The icons are made from `gmt-logo.png`. |
 | `scripts/build-data.mjs` | Turns the GTFS, `route-info.json`, `amenities.csv` and ridership into `public/data/`. |
 | `scripts/preview-basemap.mjs` | Downloads the start card's basemap picture during each build. |
 | `src/worker.js` | The live-data relay (reference copy of the Cloudflare Worker). |

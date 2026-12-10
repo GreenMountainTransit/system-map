@@ -22,9 +22,7 @@
     "To add one: put its bus number in quotes, with a comma between numbers, e.g.  \"electric_buses\": [\"5222\", \"5223\"],",
     "To remove one: delete its number (and the comma before it). Use the number shown on the map (\"Bus 5222\")."
   ],
-  "electric_buses": ["4241","4242","4243","4244","4245","5271","5272"],
-  "_how_to_edit_transit_app_link": "The \"On your phone? Get the Transit app\" link at the bottom of the map's panel. Change the address if GMT promotes a different page; leave the quotes empty (\"\") to hide the link.",
-  "transit_app_link": "https://transitapp.com/",
+  "electric_buses": ["5222"],
   "ridership": {
     "layer": "https://services6.arcgis.com/1pxfKKnRqKBsikRV/arcgis/rest/services/Detail_Ridership_V2/FeatureServer/0",
     "dashboard": "https://ridegmt.com/dashboards/"
@@ -32,7 +30,7 @@
   "groups": [
     {
       "id": "local",
-      "name": "Local routes",
+      "name": "Local Routes",
       "default": "on",
       "collapsed": false
     },
@@ -48,7 +46,7 @@
     },
     {
       "id": "sunday",
-      "name": "Sunday circulators",
+      "name": "Sunday Circulators",
       "routes": [
         "756",
         "778"
@@ -58,7 +56,7 @@
     },
     {
       "id": "shopping",
-      "name": "Shopping specials",
+      "name": "Shopping Specials",
       "routes": [
         "16",
         "19",
