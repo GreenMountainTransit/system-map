@@ -73,7 +73,7 @@
   .pl-next { display: none; }
   .pl-next .pn-chips { display: inline-flex; align-items: center; gap: 3px; flex: none; } .pl-next .pn-arrow { color: var(--faint); font-weight: 400; }
   .pl-next .pn-facts { display: flex; flex-wrap: wrap; gap: 0 12px; } .pl-next .pn-facts strong { color: var(--live); } .pl-next .pn-facts span { font-weight: 400; color: var(--muted); }
-  @media (max-width: 640px) { #panel.collapsed .pl-next:not([hidden]) { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: .875rem; font-weight: 700; color: var(--ink); }
+  @media (max-width: 640px) { #panel.collapsed .pl-next:not([hidden]) { cursor: pointer; display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: .875rem; font-weight: 700; color: var(--ink); }
     #panel.collapsed .pl-next .chip { font-size: .75rem; } }
   @media (max-width: 640px) { body[data-view=plan] #panel .status-row { display: none; } }
   .switch { display: inline-flex; align-items: center; gap: 7px; font-size: .75rem; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
@@ -94,6 +94,12 @@
   #back-to-map:hover { background: #d5e9dd; } #back-to-map:active { background: #c3dfcd; }
   #back-to-map svg { width: 16px; height: 16px; }
   body[data-view=plan] #panel .status-row { justify-content: center; text-align: center; }
+  /* Computers: "Back to routes" above, then the title and the live-bus line on the left, like the other views */
+  @media (min-width: 641px) {
+    #panel .dir-head { grid-template-columns: 1fr; justify-items: start; gap: 8px; } #panel .dir-head > span { display: none; }
+    #panel .dir-head h1 { justify-content: flex-start; text-align: left; }
+    body[data-view=plan] #panel .status-row { justify-content: flex-start; text-align: left; }
+  }
   @container (max-width: 330px) {
     .dir-head { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
     .dir-head > span { display: none; } #back-to-map { justify-self: start; }
@@ -6801,6 +6807,12 @@ document.addEventListener("pointerdown", (e) => {
   if (ab) { ab.setAttribute("hidden", ""); document.querySelector(".ab-btn")?.setAttribute("aria-expanded", "false"); }
 }, true);
 draggable(document.getElementById("panel"), "header");
+// Phones: with a trip planned and the tray down to its short summary, a tap anywhere on it brings the trip back up.
+document.getElementById("panel").addEventListener("click", (e) => {
+  if (!isPhone() || sheetState !== "collapsed" || view !== "plan" || !planState.result) return;
+  if (e.target.closest("a, input, select, button:not(#toggle)")) return;
+  haptic(); snapSheet.byRider = true; snapSheet(document.getElementById("panel"), "half"); snapSheet.byRider = false;
+});
 draggable(stopPanel, ".sp-head");
 // Phones: swipe anywhere on a tray, not just its top bar. Down collapses it (once its list is scrolled to the top,
 // so a downward swipe in a scrolled list first scrolls back up); up expands a collapsed tray. Swipes that start
