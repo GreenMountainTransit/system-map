@@ -71,7 +71,9 @@
   .status.problem { color: var(--warn); }
   .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .pl-next { display: none; }
-  @media (max-width: 640px) { #panel.collapsed .pl-next:not([hidden]) { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: .875rem; font-weight: 700; color: var(--live); }
+  .pl-next .pn-chips { display: inline-flex; align-items: center; gap: 3px; flex: none; } .pl-next .pn-arrow { color: var(--faint); font-weight: 400; }
+  .pl-next .pn-facts { display: flex; flex-wrap: wrap; gap: 0 12px; } .pl-next .pn-facts strong { color: var(--live); } .pl-next .pn-facts span { font-weight: 400; color: var(--muted); }
+  @media (max-width: 640px) { #panel.collapsed .pl-next:not([hidden]) { display: flex; align-items: center; gap: 8px; margin: 2px 0 0; font-size: .875rem; font-weight: 700; color: var(--ink); }
     #panel.collapsed .pl-next .chip { font-size: .75rem; } }
   @media (max-width: 640px) { body[data-view=plan] #panel .status-row { display: none; } }
   .switch { display: inline-flex; align-items: center; gap: 7px; font-size: .75rem; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; flex: none; }
@@ -184,7 +186,7 @@
   .pl-cal-grid button.on { background: var(--gmt); color: #fff; } .pl-cal-grid span.off { color: #b6bdb8; }
   .pl-cal-note { margin: 6px 0 0; font-size: .75rem; color: var(--faint); }
   .pl-daynote { margin: 10px 0 0; font-size: .75rem; color: var(--faint); }
-  .pl-prefs { margin-top: 10px; display: grid; gap: 8px; }
+  .pl-prefs { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 22px; } /* side by side */
   .pl-sort { display: flex; border: 1px solid #c9d3cc; border-radius: 4px; overflow: hidden; }
   /* Wording wraps onto two lines inside each button when the panel is narrow (e.g. a small embed), never overflowing. */
   .pl-sort button { flex: 1 1 0; min-width: 0; border: 0; border-left: 1px solid #c9d3cc; background: #fff; padding: 4px; font: inherit; font-size: .75rem; font-weight: 600;
@@ -354,11 +356,14 @@
   .route-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px 7px 16px; border-top: 1px solid #eef1ef; }
   .route-row:first-child { border-top: 0; }
   .route-row:hover, .route-row.hl { background: var(--hover); }
-  .route-row label { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: center; cursor: pointer; min-width: 0; }
+  /* The badge sits beside the route name; the days and frequency below use the row's full width (so they fit the
+     desktop sidebar without wrapping). A service-alert mark, if any, follows the name. */
+  .route-row label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 8px; align-items: center; cursor: pointer; min-width: 0; }
+  .route-row label .rfreq { grid-column: 1 / -1; margin-top: 3px; }
   .rname { font-size: 1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
-  .rfreq { grid-column: 2; font-size: .75rem; color: var(--muted); line-height: 1.3; }
-  .rfreq .lv { color: var(--live); font-weight: 700; margin-left: 8px; white-space: nowrap; }
-  .rfreq .lv::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+  .rfreq { font-size: .75rem; color: var(--muted); line-height: 1.3; }
+  .rfreq .lv { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; color: var(--live); font-weight: 700; white-space: nowrap; vertical-align: -2px; }
+  .rfreq .lv svg { width: 14px; height: 14px; }
   .rdays, .rdetail { display: block; } .rdays { color: var(--ink); }
   .route-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; color: var(--gmt); text-decoration: none; }
   .route-go:hover { background: #e3eee7; }
@@ -424,7 +429,8 @@
   .pl-opts-btn[aria-expanded=true] { background: var(--chip-bg) !important; } .pl-opts-btn svg { width: 14px; height: 14px; }
   .pl-prefs[hidden] { display: none; }
   .pl-reset button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .75rem; font-weight: 700; color: var(--muted); cursor: pointer; }
-  .pl-reset button:hover { color: var(--ink); text-decoration: underline; } .pl-reset .pl-opts-btn:hover { text-decoration: none; background: var(--hover) !important; } .pl-reset svg { width: 13px; height: 13px; }
+  .pl-reset button { border-radius: 4px; padding: 4px 8px !important; color: var(--ink) !important; } /* (Trip options and Clear trip look and behave alike) */
+  .pl-reset button:hover { background: var(--hover) !important; color: var(--ink); text-decoration: none; } .pl-reset svg { width: 13px; height: 13px; }
   @media (max-width: 640px) { .pl-reset { margin: 12px 0 4px; } .pl-reset button { padding: 6px 4px; font-size: .875rem; } } /* clear of the swap button, easy to tap */
   @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .75rem; border-radius: 10px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
   /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
@@ -519,7 +525,7 @@
   .temp-tag { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: .875rem; color: #7c2d12; background: #fff7ef; border-radius: 4px; padding: 7px 9px; }
   .temp-tag svg { width: 16px; height: 16px; color: #ea580c; flex: none; }
   .rwarn { display: inline-flex; vertical-align: -2px; margin-left: 5px; color: #ea580c; } .rwarn svg { width: 14px; height: 14px; }
-  .route-row label .rwarn { grid-column: 1; grid-row: 2; justify-self: center; margin: 3px 0 0; } /* centered under the route's badge */
+  .route-row label .rwarn { grid-column: 3; grid-row: 1; margin: 0; }
   #route-alerts .alerts { margin: 10px 0 0; }
   .rc { padding: 4px 16px 16px; font-size: .875rem; }
   .rc-intro { margin: 8px 0; color: var(--muted); line-height: 1.45; }
@@ -561,7 +567,11 @@
   .saved-h { display: flex; align-items: center; gap: 5px; margin: 0 0 8px; font-size: .875rem; font-weight: 700; color: var(--ink); }
   .saved-h svg { width: 13px; height: 13px; fill: #f2b01e; stroke: #c48a00; }
   .saved ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .pl-recent { margin: 10px 0 8px; } .pl-recent:empty { display: none; }
+  .pl-recent { margin: 16px 0 8px; } .pl-recent:empty { display: none; }
+  .pl-recent-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; } .pl-recent-top .pl-recent-h { margin: 0; }
+  .pl-recent-clear { position: relative; border: 0; background: none; padding: 4px 8px; border-radius: 4px; font: inherit; font-size: .875rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .pl-recent-clear:hover { background: var(--hover); } .pl-recent-clear::after { content: ""; position: absolute; inset: -8px -4px; }
+  .pl-dots svg { width: 14px; height: 14px; }
   .pl-recent-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 6px 4px 2px; border: 0; border-radius: 4px; background: #fff;
     font: inherit; font-size: .875rem; font-weight: 700; color: var(--ink); cursor: pointer; position: relative; margin-bottom: 6px; }
   .pl-recent-btn:hover { background: var(--hover); } .pl-recent-btn svg { width: 15px; height: 15px; color: var(--muted); }
@@ -665,7 +675,7 @@
   .mapboxgl-ctrl.basemaps button { width: auto; height: auto; }
 
   .legend-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 6px 16px; background: #fff; border-bottom: 1px solid var(--line); font-size: .75rem; color: var(--faint); }
-  .legend-bar span { flex: 1; }
+  .legend-bar span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .legend-bar button { background: none; border: 0; padding: 4px 0; font-size: .75rem; font-weight: 600; color: var(--gmt); cursor: pointer; position: relative; }
   .legend-bar button::after { content: ""; position: absolute; inset: -8px -4px; } /* (small, but easy to tap) */
   .legend-hint { margin: 8px 16px 2px; font-size: .75rem; color: var(--faint); }
@@ -764,7 +774,8 @@
     #panel.collapsed .viewtoggle, #panel.collapsed .route-about, #panel.collapsed .svc, #panel.collapsed .back { display: none; }
     #panel header { padding-top: 2px; }
     #panel:not(.collapsed) header:has(.viewtoggle) { padding-bottom: 0; border-bottom: 0; } /* the tabs' own line is enough */
-    #panel .viewtoggle { margin-top: 6px; }
+    #panel .viewtoggle { margin-top: 6px; max-height: 64px; overflow: hidden; transition: max-height .2s ease, opacity .15s ease, margin-top .2s ease; }
+    #panel header.tabs-off .viewtoggle { max-height: 0; opacity: 0; margin-top: 0; border-bottom-color: transparent; pointer-events: none; }
     #panel .planner { padding-top: 10px; }
     #panel h1 { font-size: 1rem; }
     .mapboxgl-ctrl-bottom-right { bottom: var(--sheet-collapsed, 140px); }
@@ -3418,7 +3429,8 @@ async function refreshBuses() {
       }
     }
     document.querySelectorAll("[data-live]").forEach((el) => {
-      const c = liveCounts[el.dataset.live]; el.innerHTML = c ? `<span class="lv">${c} live</span>` : "";
+      const c = liveCounts[el.dataset.live], what = `${c} bus${c === 1 ? "" : "es"} on the road now`;
+      el.innerHTML = c ? `<span class="lv" title="${what}">${ICON.bus}<span aria-hidden="true">${c}</span><span class="sr-only">${what}</span></span>` : "";
     });
   } catch (e) {
     stopBus2DAnimation();
@@ -3522,7 +3534,7 @@ function buildSystemPanel() {
   });
   const syncCount = () => {
     const n = Object.keys(routes).length - hidden.size, el = document.getElementById("vis-count");
-    if (el) el.textContent = `Showing ${n} of ${Object.keys(routes).length} routes`;
+    if (el) el.textContent = `${n} of ${Object.keys(routes).length} routes shown`;
   };
   syncRows(); syncGroups(); syncCount(); renderSavedStops();
   buildSystemPanel.sync = () => { syncRows(); syncGroups(); syncCount(); };
@@ -4785,7 +4797,6 @@ function plannerHtml() {
         <ul id="pl-to-list" class="pl-list" role="listbox" hidden></ul></div>
     </div>
 
-    <div id="pl-recent">${recentTripsHtml()}</div>
     <div class="pl-when">
       <label for="pl-day" class="sr-only">Day</label>
       <select id="pl-day">${planDays().map((d, i) => `<option value="${i}" ${planState.dayOffset === i ? "selected" : ""}>${d}</option>`).join("")}
@@ -4798,9 +4809,10 @@ function plannerHtml() {
     <div id="pl-cal" class="pl-cal" hidden></div>
     ${planState.from || planState.to ? `<div class="pl-reset">${planState.from && planState.to ? `<button type="button" id="pl-opts-btn" class="pl-opts-btn" aria-expanded="${planOptsOpen}" aria-controls="pl-prefs">${ICON.sliders}Trip options${prefsOn() ? `<span class="pl-recent-n">${prefsOn()}</span>` : ""}</button>` : ""}<button type="button" id="pl-reset">${ICON.close}Clear trip</button></div>` : ""}
     <div class="pl-prefs" id="pl-prefs" role="group" aria-label="Trip options" ${planState.from && planState.to && !planOptsOpen ? "hidden" : ""}>
-      <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Wheelchair-accessible stops</label>
-      <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike to and from the bus</label>
+      <label class="pl-acc"><input type="checkbox" id="pl-acc" ${loadPrefs().accessible ? "checked" : ""}>${ICON.wheelchair}Accessible stops</label>
+      <label class="pl-acc"><input type="checkbox" id="pl-bike" ${loadPrefs().bike ? "checked" : ""}>${ICON.bike}Bike and bus</label>
     </div>
+    <div id="pl-recent">${recentTripsHtml()}</div>
     <div id="pl-results">${planResultsHtml()}</div>
   </div>`;
 }
@@ -5377,40 +5389,27 @@ function rememberTrip() {
   const same = (x) => x.t.label === trip.t.label && (x.f?.label || null) === (trip.f?.label || null);
   try { localStorage.setItem(TRIPS_KEY, JSON.stringify([trip, ...recentTrips().filter((x) => !same(x))].slice(0, 3))); } catch {}
 }
-let recentOpen = false; // the Recent trips list starts folded into one small button
+// Recent trips: below the trip options, where the trips will show once there's a destination (so they take no room
+// then). One tap plans one again; × removes one; Clear removes them all (with Undo).
 function recentTripsHtml() {
   const list = recentTrips(); if (!list.length || planState.to) return "";
-  const btn = `<button type="button" class="pl-recent-btn" id="pl-recent-btn" aria-expanded="${recentOpen}">${ICON.clock}Recent trips<span class="pl-recent-n">${list.length}</span>${ICON.chevron}</button>`;
-  if (!recentOpen) return `<div class="pl-recent">${btn}</div>`;
-  return `<div class="pl-recent">${btn}${list.map((x, i) =>
+  return `<section class="pl-recent" aria-labelledby="pl-recent-h"><div class="pl-recent-top"><h2 class="pl-recent-h" id="pl-recent-h">Recent trips</h2>
+      <button type="button" class="pl-recent-clear" data-forget="all">Clear</button></div>${list.map((x, i) =>
     `<div class="pl-again-row"><button type="button" class="pl-again" data-again="${i}">${ICON.clock}<span><strong>To ${esc(x.t.label)}</strong><small>from ${x.f ? esc(x.f.label) : "your location"}</small></span></button>
-      <button type="button" class="pl-dots" data-trip-menu="${i}" aria-label="Options for this recent trip" aria-haspopup="true" aria-expanded="false">${ICON.dots}</button>
-      <div class="pl-menu" role="menu" hidden><button type="button" role="menuitem" data-forget="${i}">Remove this trip</button><button type="button" role="menuitem" data-forget="all">Clear all recent trips</button></div></div>`).join("")}</div>`;
+      <button type="button" class="pl-dots" data-forget="${i}" aria-label="Remove the trip to ${esc(x.t.label)} from recent trips">${ICON.close}</button></div>`).join("")}</section>`;
 }
 function wireRecentTrips() {
-  const rb = document.getElementById("pl-recent-btn");
-  if (rb) rb.onclick = () => { recentOpen = !recentOpen; const box = document.getElementById("pl-recent"); box.innerHTML = recentTripsHtml(); wireRecentTrips(); document.getElementById("pl-recent-btn")?.focus(); };
   document.querySelectorAll("[data-again]").forEach((b) => (b.onclick = () => againTrip(+b.dataset.again)));
-  document.querySelectorAll("[data-trip-menu]").forEach((b) => (b.onclick = (e) => {
-    e.stopPropagation();
-    const m = b.nextElementSibling, open = m.hidden;
-    document.querySelectorAll(".pl-menu").forEach((x) => { x.hidden = true; x.previousElementSibling?.setAttribute("aria-expanded", "false"); });
-    m.hidden = !open; b.setAttribute("aria-expanded", String(open));
-    if (open) { m.querySelector("button")?.focus({ preventScroll: true }); m.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" }); }
-  }));
   document.querySelectorAll("[data-forget]").forEach((b) => (b.onclick = () => {
     haptic();
-    const k = b.dataset.forget;
-    try { localStorage.setItem(TRIPS_KEY, JSON.stringify(k === "all" ? [] : recentTrips().filter((_, i) => i !== +k))); } catch {}
-    if (k === "all") recentOpen = false;
-    const box = document.getElementById("pl-recent"); if (box) { box.innerHTML = recentTripsHtml(); wireRecentTrips(); }
+    const k = b.dataset.forget, before = recentTrips();
+    const save = (list) => { try { localStorage.setItem(TRIPS_KEY, JSON.stringify(list)); } catch {} const box = document.getElementById("pl-recent"); if (box) { box.innerHTML = recentTripsHtml(); wireRecentTrips(); } };
+    save(k === "all" ? [] : before.filter((_, i) => i !== +k));
     document.getElementById("announce").textContent = k === "all" ? "Recent trips cleared." : "Trip removed from recent trips.";
+    if (k === "all") toast("Recent trips cleared", () => save(before));
+    else document.querySelector(".pl-again")?.focus({ preventScroll: true });
   }));
 }
-document.addEventListener("click", (e) => { // a tap anywhere else closes an open ... menu
-  if (e.target.closest?.(".pl-menu, [data-trip-menu]")) return;
-  document.querySelectorAll(".pl-menu:not([hidden])").forEach((m) => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); });
-}, true);
 function againTrip(i) {
   const x = recentTrips()[i]; if (!x) return;
   planState.alt = null; planState.result = null;
@@ -5692,7 +5691,9 @@ function updateNextLine() {
   const t = tripTimes(o), mins = Math.round((t.start - Date.now() / 1000) / 60);
   const leave = planState.dayOffset ? `${dayWord(planState.dayOffset).replace(/^./, (c) => c.toUpperCase())}, leave ${clock(t.start)}`
     : mins <= 0 ? "Leave now" : mins < 90 ? `Leave in ${mins} min` : `Leave at ${clock(t.start)}`;
-  el.innerHTML = `${rides.map((l) => chip(routes[l.route] || { short_name: l.short, color: l.color })).join("")}<span>${esc(leave)} · arrive ${clock(t.end)}</span>`;
+  const chips = rides.map((l) => chip(routes[l.route] || { short_name: l.short, color: l.color })).join(`<span class="pn-arrow" aria-hidden="true">›</span>`);
+  const xfer = rides.length === 1 ? "No transfers" : `${rides.length - 1} transfer${rides.length > 2 ? "s" : ""}`;
+  el.innerHTML = `<span class="pn-chips">${chips}</span><span class="pn-facts"><strong>${esc(leave)}</strong><span>Arrive ${clock(t.end)}</span><span>${xfer}</span></span>`;
   el.hidden = false;
 }
 // Redraw the trip list (new trips, live times, walking times arriving) without losing the rider's place: whatever
@@ -6361,12 +6362,29 @@ function panel(html, fill) {
   if (isPhone() && el.classList.contains("collapsed") && !el.style.height) { el.classList.add("dragging"); el.style.height = el.offsetHeight + "px"; void el.offsetHeight; el.classList.remove("dragging"); }
   el.innerHTML = html;
   const sc = [...el.querySelectorAll(".scroll")].pop(); if (sc) sc.insertAdjacentHTML("beforeend", reportFooter());
+  if (sc) tuckTabs(el, sc);
   el.classList.toggle("fit", !fill);
   const t = document.getElementById("toggle");
-  if (t) t.onclick = () => { if (el._dragged) return; setSheet(!sheetOpen); haptic(); };
+  if (t) t.onclick = () => { if (el._dragged) return; snapSheet.byRider = true; setSheet(!sheetOpen); snapSheet.byRider = false; haptic(); };
   wireLiveToggle();
   document.getElementById("q")?.addEventListener("focus", () => { if (isPhone()) setSheet(true); });
   setSheet(sheetOpen, true); // redrawing the list keeps the tray at the height it was (half stays half)
+}
+// Phones: the Routes / Trip planner tabs tuck away while the tray's list is scrolled down (more room for the list),
+// and come back on scrolling up, at the top, or when the tray goes down.
+function tuckTabs(el, sc) {
+  const head = el.querySelector("header"); if (!head || !head.querySelector(".viewtoggle")) return;
+  let lastY = 0, quietUntil = 0;
+  sc.addEventListener("scroll", () => {
+    const y = sc.scrollTop, now = performance.now();
+    if (!isPhone() || now < quietUntil) { lastY = y; return; } // (not mid-change: the list's height is settling)
+    const roomy = sc.scrollHeight - sc.clientHeight > 140; // only when there's plenty to scroll (no flicker near the end)
+    const off = head.classList.contains("tabs-off");
+    if (!off && roomy && y > 48 && y > lastY + 3) { head.classList.add("tabs-off"); quietUntil = now + 260; }
+    else if (off && (y < lastY - 6 || y < 12)) { head.classList.remove("tabs-off"); quietUntil = now + 260; }
+    lastY = y;
+  }, { passive: true });
+  head.addEventListener("focusin", (e) => { if (e.target.closest(".viewtoggle")) head.classList.remove("tabs-off"); });
 }
 // On phones the panel is a bottom sheet: collapsed shows the title and search; drag or tap to open it halfway or full.
 function setSheet(open, keepHeight) {
@@ -6380,12 +6398,14 @@ function setSheet(open, keepHeight) {
 }
 // The highest step the main tray goes to: the trip planner with no trips yet stays at half height (the map stays
 // visible for choosing places), so there a swipe up scrolls the form instead of trying to raise the tray.
-const trayTop = () => (view === "plan" && !routeParam && !planState.result && !document.activeElement?.matches?.("#panel input") ? "half" : "open");
+const trayTop = () => "open"; // (the same top step for every view, trip or no trip)
 function snapSheet(el, state) {
   if (!isPhone()) { el.style.height = ""; el.classList.remove("collapsed"); if (el.id === "panel") syncMapClear(); return; }
   const H = document.getElementById("wrap").clientHeight;
-  if (el.id === "panel" && state === "open" && view === "plan" && !routeParam && !planState.result && !document.activeElement?.matches?.("#panel input")) state = "half"; // no trips yet: the form fits in half
-  if (el.id === "panel") { sheetState = state; sheetOpen = state !== "collapsed"; }
+  // (no trips yet: the map's own moves bring the planner up only halfway, so the map stays in view to tap places --
+  // but a swipe or a tap on the grip bar opens it all the way, the same as with a trip planned)
+  if (el.id === "panel" && state === "open" && view === "plan" && !routeParam && !planState.result && !snapSheet.byRider && !document.activeElement?.matches?.("#panel input")) state = "half";
+  if (el.id === "panel") { sheetState = state; sheetOpen = state !== "collapsed"; if (state === "collapsed") el.querySelector("header")?.classList.remove("tabs-off"); }
   el.dataset.snap = state; // which step the sheet is on (the stop panel steps compact -> half -> open)
   // Phones: a tray raised to its top step covers the alerts button's corner, so hide the button until it comes down.
   document.body.classList.toggle(el.id === "panel" ? "tray-up" : "stop-up", state === "open");
@@ -6464,7 +6484,7 @@ function draggable(el, handleSel) {
 function settleTray(el, up, far) {
   if (el.id === "stop-panel") return stopSwipe(el, up, far);
   const steps = ["collapsed", "half", "open"], i = Math.max(0, steps.indexOf(sheetState)), was = sheetState;
-  snapSheet(el, far ? (up ? "open" : "collapsed") : steps[Math.max(0, Math.min(2, i + (up ? 1 : -1)))]);
+  snapSheet.byRider = true; snapSheet(el, far ? (up ? "open" : "collapsed") : steps[Math.max(0, Math.min(2, i + (up ? 1 : -1)))]); snapSheet.byRider = false;
   if (sheetState !== was) haptic(); // a light tap as it settles at its new height
 }
 function stopSwipe(el, up, far) {
@@ -6488,10 +6508,10 @@ function fitStopTray() {
   const el = stopPanel;
   if (!isPhone() || el.hidden || ((el.classList.contains("leaving") || el.classList.contains("dragging")) && !el._revealing)) return; // (not while closing or being dragged; yes while sliding in)
   if ((el.dataset.snap || "half") !== "half") return;
-  const H = document.getElementById("wrap").clientHeight, cap = Math.round(H * 0.6), prev = el.style.height, busy = el.classList.contains("dragging");
+  const H = document.getElementById("wrap").clientHeight, cap = Math.round(H * 0.66), prev = el.style.height, busy = el.classList.contains("dragging");
   el.classList.add("dragging"); el.style.height = "auto"; const need = Math.ceil(el.offsetHeight); el.style.height = prev; void el.offsetHeight;
   if (!busy) el.classList.remove("dragging");
-  // At most 60% of the screen, so the map above stays useful; a longer list runs on past the bottom edge, and one
+  // At most two-thirds of the screen, so the map above stays useful; a longer list runs on past the bottom edge, and one
   // swipe up opens the tray to its top step, where it scrolls.
   const h = Math.max(110, Math.min(cap, need)), cur = parseFloat(prev) || el.offsetHeight;
   clearTimeout(el._shrinkT);
@@ -6621,6 +6641,7 @@ function esc(v) { return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&am
 
 const svg = (d, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  bus: svg('<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>'),
   food: svg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1 3 3.5 3"/>'),
   shop: svg('<path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>'),
   restroom: svg('<circle cx="7" cy="4.5" r="1.8"/><circle cx="17" cy="4.5" r="1.8"/><path d="M5 8h4l-.6 6H8v6H6v-6h-.4zM15.2 8h3.6l1.7 7H19v5h-4v-5h-1.5z"/><rect x="11.4" y="3" width="1.2" height="18"/>', true),
