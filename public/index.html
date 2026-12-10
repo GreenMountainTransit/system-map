@@ -520,6 +520,11 @@
   .three-ctrl .night-btn[hidden] { display: none; }
   .expand-ctrl .expand-btn { width: 29px; height: 29px; display: grid; place-items: center; color: var(--ink); } /* same size as the other map buttons */
   #alert-banner { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; max-width: min(420px, calc(100% - 120px)); }
+  #alert-banner:has(.ab-list:not([hidden])) { z-index: 8; } /* the open list stays above bus and stop cards */
+  #alert-banner.ab-side { left: 52px; transform: none; } /* (see placeAlerts) */
+  #alert-banner.ab-side, #alert-banner.ab-low { display: flex; flex-direction: column; align-items: flex-start; } /* button stays put when the list opens */
+  #alert-banner.ab-side .ab-btn, #alert-banner.ab-low .ab-btn { margin: 0; }
+  #alert-banner.ab-low { left: 10px; top: 52px; transform: none; max-width: min(420px, calc(100% - 70px)); }
   #alert-banner[hidden] { display: none; }
   .ab-btn { display: flex; align-items: center; gap: 8px; margin: 0 auto; border: 1px solid #f3c5a0; background: #fff4ea; color: #7c2d12; border-radius: 4px;
     padding: 6px 12px; font-size: .875rem; font-weight: 700; cursor: pointer; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); }
@@ -535,7 +540,7 @@
   .al-head svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: #ea580c; }
   .al-routes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 6px 0 0; } .al-routes span { font-size: .75rem; font-weight: 700; color: #9a3412; margin-left: 4px; }
   .al-desc { margin: 6px 0 0; color: var(--ink); line-height: 1.45; }
-  .al-meta { margin: 6px 0 0; font-size: .75rem; color: var(--faint); } .al-meta a { color: var(--gmt); font-weight: 600; }
+  .al-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 6px 0 0; font-size: .75rem; color: var(--muted); } .al-meta a { color: var(--gmt); font-weight: 600; }
   .closed-note { display: flex; gap: 8px; background: #fef2f2; border: 1px solid #fecaca; border-radius: 4px; padding: 8px 10px; margin: 0 0 10px; font-size: .875rem; color: #7f1d1d; }
   .closed-note svg { width: 18px; height: 18px; flex: none; color: #c2410c; } .closed-note p { margin: 3px 0 0; line-height: 1.45; }
   .closed-tag { color: #c2410c; font-weight: 700; }
@@ -4659,7 +4664,7 @@ function alertsHtml(list) {
     return `<li class="alert ${a.routes.length ? "al-click" : ""}" ${a.routes.length ? `data-routes="${esc(a.routes.join(","))}" title="Show on the map"` : ""}><p class="al-head">${ICON.warn}<strong>${esc(a.header || EFFECT_TEXT[a.effect] || "Service alert")}</strong></p>
       ${a.routes.length ? `<p class="al-routes">${a.routes.map((r) => chip(routes[r])).join("")}${EFFECT_TEXT[a.effect] ? `<span>${EFFECT_TEXT[a.effect]}</span>` : ""}</p>` : ""}
       ${a.description ? `<p class="al-desc">${esc(a.description)}</p>` : ""}
-      <p class="al-meta">${end ? `Until ${new Date(end * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}` : "Until further notice"}${a.url ? ` ∙ <a href="${esc(a.url)}" target="_blank" rel="noopener">More info ↗</a>` : ""}${a.routes.length ? ` ∙ <button type="button" class="al-show">Show on map</button>` : ""}</p></li>`;
+      <p class="al-meta">${end ? `Until ${new Date(end * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })}` : "Until further notice"}${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">More info ↗</a>` : ""}${a.routes.length ? `<button type="button" class="al-show">Show on map</button>` : ""}</p></li>`;
   }).join("")}</ul>`;
 }
 // Click an alert: zoom to its detour on the affected route(s), or to the route(s) if there's no detour.
@@ -4702,7 +4707,10 @@ function renderAlertBanner() {
     el.innerHTML = `<button type="button" class="ab-btn" aria-expanded="false" aria-controls="ab-list"></button><div id="ab-list" class="ab-list" hidden></div>`;
     document.getElementById("map").appendChild(el);
     const btn = el.querySelector(".ab-btn"), listEl = el.querySelector(".ab-list");
-    btn.onclick = () => { const open = listEl.hidden; listEl.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+    btn.onclick = () => {
+      const open = listEl.hidden; listEl.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+      if (open) { openPopup?.remove(); hideTip(); } // (one thing open over the map at a time: no bus card over the alerts)
+    };
     // Close the list on any click outside it, or Escape.
     const close = () => { listEl.hidden = true; btn.setAttribute("aria-expanded", "false"); };
     document.addEventListener("pointerdown", (e) => { if (!listEl.hidden && !el.contains(e.target)) close(); }, true);
@@ -4714,7 +4722,22 @@ function renderAlertBanner() {
   el.querySelector(".ab-btn").innerHTML = `${ICON.warn}<span class="ab-text">${list.length} service alert${list.length === 1 ? "" : "s"}</span>${ICON.chevron}`;
   el.querySelector(".ab-btn").setAttribute("aria-label", `${list.length} service alert${list.length === 1 ? "" : "s"}`);
   el.querySelector(".ab-list").innerHTML = alertsHtml(list);
+  placeAlerts();
 }
+// Computers: the alerts button sits centered over the map, unless that runs into the Map / Grayscale / Satellite
+// buttons (a stop's panel open beside a narrow window): then it moves beside the ? button, or under it.
+function placeAlerts() {
+  const el = document.getElementById("alert-banner"); if (!el) return;
+  el.classList.remove("ab-side", "ab-low");
+  if (el.hidden || isPhone()) return;
+  const r = () => el.querySelector(".ab-btn").getBoundingClientRect();
+  const bm = document.querySelector(".basemaps")?.getBoundingClientRect(), help = document.querySelector(".help-btn")?.getBoundingClientRect();
+  const hit = (a, b) => !!b && b.width > 0 && a.left < b.right + 8 && a.right + 8 > b.left && a.top < b.bottom && a.bottom > b.top;
+  if (!hit(r(), bm) && !hit(r(), help)) return;
+  el.classList.add("ab-side");
+  if (hit(r(), bm)) { el.classList.remove("ab-side"); el.classList.add("ab-low"); }
+}
+map.on("resize", () => requestAnimationFrame(placeAlerts));
 // Warning mark next to routes in the legend that have an alert or a detour today.
 function markRoutes() {
   document.querySelectorAll(".route-row").forEach((row) => {
