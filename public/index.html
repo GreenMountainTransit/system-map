@@ -792,6 +792,9 @@
     #alert-banner { top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; transform: none; max-width: calc(100% - 215px); }
     #alert-banner .ab-btn { margin: 0; padding: 7px 11px; font-size: .875rem; max-width: 100%; }
     body.tray-up #alert-banner, body.stop-up #alert-banner { display: none; } /* hidden while a tray covers the top */
+    /* One tray at a time: once a stop / nearby tray has slid up, the main tray underneath is hidden (no edge peeking
+       out above it). It's back the moment the stop tray starts sliding away. */
+    body:has(#stop-panel:not([hidden]):not(.leaving)) #panel { visibility: hidden; transition: visibility 0s .25s; }
     #alert-banner .ab-btn .ab-text, #alert-banner .ab-btn svg:last-child { display: none; } /* phones: just the warning symbol */
     #alert-banner .ab-btn { padding: 7px 9px; }
     #alert-banner .ab-list { position: fixed; left: 10px; right: 10px; top: calc(52px + env(safe-area-inset-top, 0px)); box-sizing: border-box; width: auto; max-height: 60vh; } /* full screen width, under the button */
@@ -6630,6 +6633,7 @@ function snapSheet(el, state) {
   // (no trips yet: the map's own moves bring the planner up only halfway, so the map stays in view to tap places --
   // but a swipe or a tap on the grip bar opens it all the way, the same as with a trip planned)
   if (el.id === "panel" && state === "open" && view === "plan" && !routeParam && !planState.result && !snapSheet.byRider && !document.activeElement?.matches?.("#panel input")) state = "half";
+  if (state === "collapsed" && el.contains(document.activeElement) && document.activeElement.matches("input, textarea")) document.activeElement.blur(); // (no keyboard over a lowered tray)
   if (el.id === "panel") { sheetState = state; sheetOpen = state !== "collapsed"; if (state === "collapsed") el.querySelector("header")?.classList.remove("tabs-off"); }
   el.dataset.snap = state; // which step the sheet is on (the stop panel steps compact -> half -> open)
   // Phones: a tray raised to its top step covers the alerts button's corner, so hide the button until it comes down.
@@ -6707,6 +6711,8 @@ function draggable(el, handleSel) {
 // and back); a long or fast swipe goes all the way. The stop panel: up opens it fully; down drops it to its small size,
 // and from there closes it.
 function settleTray(el, up, far) {
+  // A swipe down while typing (search, From or To) puts the keyboard away with the tray.
+  if (!up && el.contains(document.activeElement) && document.activeElement.matches("input, textarea")) document.activeElement.blur();
   if (el.id === "stop-panel") return stopSwipe(el, up, far);
   const steps = ["collapsed", "half", "open"], i = Math.max(0, steps.indexOf(sheetState)), was = sheetState;
   snapSheet.byRider = true; snapSheet(el, far ? (up ? "open" : "collapsed") : steps[Math.max(0, Math.min(2, i + (up ? 1 : -1)))]); snapSheet.byRider = false;

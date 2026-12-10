@@ -93,8 +93,15 @@
     a.addEventListener("click", function (e) {
       if (a.classList.contains("go")) { e.preventDefault(); return; }
       a.classList.add("go");
-      if (phone) { setTimeout(function () { a.classList.remove("go"); }, 1500); return; }
       e.preventDefault();
+      if (phone) { // the bus drives off, then the map opens in a new tab (or right here if the browser won't open one)
+        setTimeout(function () {
+          var w = window.open(a.href, "_blank");
+          if (w) { try { w.opener = null; } catch (err) {} setTimeout(function () { a.classList.remove("go"); }, 800); }
+          else location.assign(a.href);
+        }, still ? 0 : 600);
+        return;
+      }
       // (No scrolling the web page: ridegmt.com's tall top banner made that land in the wrong place. The map opens where it is.)
       setTimeout(function () { location.replace(a.href); }, still ? 0 : 600);
     });
