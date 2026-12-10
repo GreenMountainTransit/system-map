@@ -44,7 +44,7 @@
        frequencies, walks; --faint (lighter, still 5.6:1 on white) only for footnotes, timestamps and unselected
        controls. Hierarchy comes from size and weight more than from grey. */ --panel: #fff; --line: #e1e7e3; --hover: #f1f5f2;
     --gmt: #00703c; --focus: #0b5cad; --live: #0a7d3b; --warn: #a3361b; --chip-bg: #eef3ef;
-    --panel-w: 300px; --stop-w: 320px;
+    --panel-w: 340px; --stop-w: 320px;
     font-family: "Overpass", "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-feature-settings: "tnum" 1; /* times and counts line up in columns */
     -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
@@ -81,11 +81,32 @@
   
   
   .back { display: inline-flex; align-items: center; gap: 4px; font-size: .875rem; color: var(--gmt); font-weight: 600; text-decoration: none; margin-bottom: 8px; }
-  #back-to-map { margin-bottom: 2px; }
+  /* Phone turned sideways: just the map, in 3D (see checkSideways) */
+  body.sideways #panel, body.sideways #stop-panel, body.sideways .help-ctrl, body.sideways .spot-ctrl, body.sideways .expand-ctrl, body.sideways .three-ctrl,
+  body.sideways #spot-bar, body.sideways .fs-hint, body.sideways .mapboxgl-ctrl-group:has(> .mapboxgl-ctrl-geolocate), body.sideways #alert-banner { display: none !important; }
+  body.sideways #map { left: 0 !important; right: 0 !important; top: 0 !important; }
+  /* Directions: "Back to routes" on the left, the title centered (stacked when the panel is too narrow for both) */
+  #panel header { container-type: inline-size; }
+  .dir-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .dir-head h1 { margin: 0 !important; justify-content: center; text-align: center; }
+  #back-to-map { justify-self: start; margin: 0; gap: 2px; padding: 5px 10px 5px 6px; border-radius: 999px; background: #e8f2ec; color: var(--gmt);
+    font-size: .8125rem; font-weight: 700; white-space: nowrap; transition: background .15s ease; }
+  #back-to-map:hover { background: #d5e9dd; } #back-to-map:active { background: #c3dfcd; }
+  #back-to-map svg { width: 16px; height: 16px; }
+  body[data-view=plan] #panel .status-row { justify-content: center; text-align: center; }
+  @container (max-width: 330px) {
+    .dir-head { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
+    .dir-head > span { display: none; } #back-to-map { justify-self: start; }
+  }
   /* The search box with the Directions button beside it (the way into directions from the route map) */
   .search-row { display: flex; align-items: stretch; gap: 8px; margin-top: 12px; } .search-row .search { flex: 1; min-width: 0; margin-top: 0 !important; }
   .dir-home { flex: none; justify-content: center; background: var(--gmt) !important; color: #fff !important; border-color: var(--gmt) !important; padding: 0 12px !important; font-weight: 700; }
   .dir-home:hover { background: #005c32 !important; } .dir-home svg { width: 16px; height: 16px; }
+  /* Once something is typed: the search box (and its list of places, stops and routes) takes the whole width, over Directions */
+  .dir-home { max-width: 160px; white-space: nowrap; transition: max-width .2s ease, opacity .15s ease, padding .2s ease, margin .2s ease; }
+  .search-row:has(input:not(:placeholder-shown)) .dir-home {
+    max-width: 0; overflow: hidden; opacity: 0; padding: 0 !important; margin-left: -8px; border-width: 0 !important; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .dir-home { transition: none; } }
   .search { margin-top: 10px; position: relative; }
   .search input { width: 100%; box-sizing: border-box; font: inherit; font-size: .875rem; padding: 8px 10px 8px 32px;
     border: 1px solid #c9d3cc; border-radius: 4px; background: #fff; color: var(--ink); }
@@ -115,7 +136,7 @@
   .pl-dot.from { background: #0a7d3b; } .pl-dot.to { background: #c2410c; }
   .pl-me { width: 36px; height: 36px; border: 1px solid #c9d3cc; border-radius: 4px; background: #fff; color: var(--gmt); cursor: pointer; display: grid; place-items: center; }
   .pl-me svg { width: 18px; height: 18px; }
-  .pl-list { position: absolute; left: 22px; right: 44px; top: calc(100% + 4px); z-index: 10; margin: 0; padding: 4px 0; list-style: none; background: #fff;
+  .pl-list { position: absolute; left: 22px; right: 0; top: calc(100% + 4px); z-index: 10; margin: 0; padding: 4px 0; list-style: none; background: #fff;
     border-radius: 4px; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); max-height: 300px; overflow-y: auto; }
   .pl-list[hidden] { display: none; }
   .pl-list [role=option] { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 7px 12px; cursor: pointer; font-size: .875rem; }
@@ -152,7 +173,7 @@
   #stop-panel .dep-row[data-trip] { cursor: pointer; } #stop-panel .dep-row[data-trip]:hover { background: var(--hover); }
   .trip-etas-row { display: block !important; padding: 2px 0 8px 10px !important; } .te-note { margin: 2px 0 4px; font-size: .75rem; color: var(--muted); }
   .trip-etas { list-style: none; margin: 0; padding: 0 0 0 6px; border-left: 3px solid var(--rc); font-size: .875rem; }
-  .trip-etas li { display: grid !important; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; padding: 2px 0 2px 8px !important; border: 0 !important; }
+  .trip-etas li { display: grid !important; grid-template-columns: 5.4em minmax(0, 1fr); gap: 6px; padding: 2px 0 2px 8px !important; border: 0 !important; }
   .trip-etas li > span:last-child { overflow-wrap: anywhere; min-width: 0; } .trip-etas-row, .trip-etas { max-width: 100%; box-sizing: border-box; }
   .trip-etas li.here, .trip-etas li.end { font-weight: 700; } .trip-etas em { font-style: normal; font-weight: 400; color: var(--muted); }
   .dep-cont { display: block; font-size: .75rem; color: var(--muted); font-weight: 400; }
@@ -190,7 +211,8 @@
   .pl-cal-grid button.today { font-weight: 800; box-shadow: inset 0 0 0 1px var(--gmt); }
   .pl-cal-grid button.on { background: var(--gmt); color: #fff; } .pl-cal-grid span.off { color: #b6bdb8; }
   .pl-cal-note { margin: 6px 0 0; font-size: .75rem; color: var(--faint); }
-  .pl-daynote { margin: 10px 0 0; font-size: .75rem; color: var(--faint); }
+  .pl-bikenote { display: flex; align-items: center; gap: 6px; margin: 4px 0 12px; font-size: .875rem; font-weight: 600; color: var(--ink); }
+  .pl-bikenote svg { width: 18px; height: 18px; flex: none; color: var(--gmt); }
   .pl-prefs { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 22px; } /* side by side */
   .pl-sort { display: flex; border: 1px solid #c9d3cc; border-radius: 4px; overflow: hidden; }
   /* Wording wraps onto two lines inside each button when the panel is narrow (e.g. a small embed), never overflowing. */
@@ -220,7 +242,7 @@
   .pl-pager button[data-page=later] { padding: 4px 6px 4px 10px; }
   .pl-pager button:hover { background: var(--hover); }
   .pl-pager svg { width: 15px; height: 15px; } .pl-pager [data-page=earlier] svg { transform: rotate(90deg); } .pl-pager [data-page=later] svg { transform: rotate(-90deg); }
-  .pl-pager-at { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; font-weight: 600; color: var(--muted); text-align: center; white-space: nowrap; }
+  .pl-pager-at { flex: 1 1 auto; min-width: 0; font-size: .8125rem; font-weight: 700; color: var(--ink); text-align: center; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; } /* (wraps to two lines rather than cutting off) */
   @media (min-width: 641px) and (max-width: 1100px) { .pl-pager button { padding: 3px 8px 3px 4px; font-size: .75rem; } .pl-pager button[data-page=later] { padding: 3px 4px 3px 8px; } .pl-pager svg { width: 13px; height: 13px; } }
   /* Paging is a deck of cards: the list flies off to the side with a slight tilt, and the next one rises from underneath. */
   .pl-opts { transform-origin: 50% 120%; transition: transform .18s cubic-bezier(.3,.6,.3,1), opacity .18s ease; }
@@ -422,7 +444,7 @@
   @media (max-width: 640px) { #map #alert-banner { left: 50px; max-width: calc(100% - 265px); } } /* room for ? on phones */
   .spot-btn { width: 29px; height: 29px; display: grid; place-items: center; color: var(--ink); }
   .spot-btn[aria-pressed=true] { background: var(--gmt) !important; color: #fff; }
-  #spot-bar { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px);
+  #spot-bar { position: absolute; left: 56px; right: 56px; margin-inline: auto; width: fit-content; top: 52px; z-index: 5; display: flex; align-items: center; gap: 10px; white-space: nowrap;
     background: var(--ink); color: #fff; border-radius: 4px; padding: 7px 8px 7px 12px; font-size: .875rem; font-weight: 600; box-shadow: 0 1px 3px rgba(20,30,25,.2); }
   #spot-bar[hidden] { display: none; }
   #plan-hint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 120px);
@@ -435,7 +457,7 @@
     padding: 3px 10px 3px 8px !important; font-weight: 700; color: var(--ink) !important; }
   .pl-opts-btn[aria-expanded=true] { background: var(--chip-bg) !important; } .pl-opts-btn svg { width: 14px; height: 14px; }
   .pl-prefs[hidden] { display: none; }
-  .pl-reset button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .75rem; font-weight: 700; color: var(--muted); cursor: pointer; }
+  .pl-reset button { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; border: 0; background: none; padding: 3px 2px; font: inherit; font-size: .75rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .pl-reset button { border-radius: 4px; padding: 4px 8px !important; color: var(--ink) !important; } /* (Trip options and Clear trip look and behave alike) */
   .pl-reset button:hover { background: var(--hover) !important; color: var(--ink); text-decoration: none; } .pl-reset svg { width: 13px; height: 13px; }
   @media (max-width: 640px) { .pl-reset { margin: 12px 0 4px; } .pl-reset button { padding: 6px 4px; font-size: .875rem; } } /* clear of the swap button, easy to tap */
@@ -475,7 +497,7 @@
   .map-clear svg { width: 14px; height: 14px; }
   .fs-hint { position: absolute; z-index: 21; transform: translateY(-50%); background: var(--ink); color: #fff; font-size: .875rem; font-weight: 600;
     padding: 7px 11px; border-radius: 4px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); animation: fs-in .35s ease both; transition: opacity .6s ease; }
-  .fs-hint::after { content: ""; position: absolute; right: -6px; top: 50%; transform: translateY(-50%); border: 6px solid transparent; border-right: 0; border-left-color: var(--ink); }
+  .fs-hint::after { content: ""; position: absolute; right: -6px; top: var(--ay, 50%); transform: translateY(-50%); border: 6px solid transparent; border-right: 0; border-left-color: var(--ink); }
   .fs-hint.out { opacity: 0; }
   .fs-hint.compact { font-size: .75rem; padding: 4px 7px; }
   @media (max-width: 640px) { /* phones: small, and wrapping instead of running off the screen */
@@ -687,6 +709,12 @@
   .legend-bar button::after { content: ""; position: absolute; inset: -8px -4px; } /* (small, but easy to tap) */
   .legend-hint { margin: 8px 16px 2px; font-size: .75rem; color: var(--faint); }
   .pop-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 8px; }
+  .pop-actions [data-follow] { display: inline-flex; align-items: center; gap: 5px; } .pop-actions [data-follow] svg { width: 15px; height: 15px; }
+  .fb-sub { margin: 2px 0 0; font-size: .875rem; color: var(--muted); }
+  .fb-center { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 12px; border: 1px solid #c9d3cc; border-radius: 999px; background: #fff;
+    font: inherit; font-size: .875rem; font-weight: 700; color: var(--gmt); cursor: pointer; } .fb-center:hover { background: var(--hover); } .fb-center svg { width: 16px; height: 16px; }
+  .fb-center[hidden] { display: none; }
+  .fb-list { font-size: .9375rem; } .fb-list li { padding-top: 5px !important; padding-bottom: 5px !important; }
   .pop-actions button, .pop-actions a { background: none; border: 0; padding: 0; font: inherit; font-size: .875rem; font-weight: 600; color: var(--gmt); text-decoration: none; cursor: pointer; }
   /* stop details: right-hand panel on desktop */
   #stop-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; width: var(--stop-w); box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column;
@@ -743,7 +771,7 @@
   .sp-sub { margin: 0 0 6px; font-size: 1rem; font-weight: 700; color: var(--ink); }
   /* The map stops at the stop panel, so its controls and logo stay visible without shifting. */
   /* Narrower still in small embeds, so the map keeps room between the panels. */
-  @media (min-width: 641px) and (max-width: 1100px) { :root { --panel-w: 272px; --stop-w: 290px; } }
+  @media (min-width: 641px) and (max-width: 1100px) { :root { --panel-w: 304px; --stop-w: 290px; } }
   .mapboxgl-ctrl-top-right, .mapboxgl-ctrl-bottom-right { transition: right .2s; }
   #toggle { display: none; }
   @media (max-width: 640px) {
@@ -1252,6 +1280,18 @@ function ctrlHint(text, selector = ".expand-ctrl:not([hidden]) .expand-btn", kee
   setTimeout(() => { hint.classList.add("out"); btn.classList.remove("pulse"); }, 6000);
   setTimeout(() => hint.remove(), 6600);
 }
+// Hints that wrap to two lines can run into the next one down: push each one below the one above it, and keep its
+// arrow pointing at its own button.
+function spreadHints() {
+  const hs = [...document.querySelectorAll(".fs-hint:not(.gesture-hint)")].sort((a, b) => parseFloat(a.style.top) - parseFloat(b.style.top));
+  let bottom = -Infinity;
+  for (const h of hs) {
+    const want = parseFloat(h.style.top), half = h.offsetHeight / 2, top = Math.max(want, bottom + 6 + half);
+    h.style.top = top + "px"; bottom = top + half;
+    const ay = Math.min(h.offsetHeight - 8, Math.max(8, half - (top - want)));
+    h.style.setProperty("--ay", ay + "px");
+  }
+}
 // Any hints beside the map buttons fade away as soon as the rider does something (touches the map or the panel,
 // or a tray or stop opens), so they never sit on top of anything. The ? button itself brings them back.
 function dismissHints() {
@@ -1271,6 +1311,7 @@ addEventListener("keydown", (e) => { if (e.key !== "Tab" && e.key !== "Shift") d
       ctrlHint("See service near your current location", ".mapboxgl-ctrl-geolocate", true);
       ctrlHint(isPhone() || tapOrClick() === "Tap" ? "Press and hold the map for nearby service and directions" : "Click anywhere on the map for nearby service and directions", ".spot-btn", true);
       ctrlHint(isFullscreen() || new URLSearchParams(location.search).get("full") === "1" ? "Minimize" : "Expand to full screen", ".expand-ctrl:not([hidden]) .expand-btn", true);
+      spreadHints();
     }, 500); };
   // Every time the page loads (so riders always learn full screen is an option), but not in the full-page tab.
   if (new URLSearchParams(location.search).get("full") !== "1")
@@ -1281,7 +1322,29 @@ const tapOrClick = () => (matchMedia("(hover: none) and (pointer: coarse)").matc
 const three = { on: false, follow: null, misses: 0 };
 // 3D is for computers: shown wherever there's a mouse or touchpad (including touchscreen laptops such as a Lenovo
 // IdeaPad, which report touch as their main pointer); hidden on phones and touch-only tablets.
-const canThreeD = () => desktopTools(); // a mouse or touchpad is present
+const canThreeD = () => desktopTools() || sideways(); // a mouse or touchpad is present (or a phone turned sideways, below)
+// A little extra for the curious: turn a phone sideways and the map fills the screen in 3D, showing the routes that
+// were chosen in the list; tap any bus to ride along behind it. Turn it back upright to return to the usual map.
+const sideways = () => mobileOS() && innerWidth > innerHeight && innerHeight <= 520;
+let sidewaysCam = null;
+function checkSideways() {
+  const on = sideways(); if (on === document.body.classList.contains("sideways")) return;
+  if (on && !map.loaded()) return map.once("load", checkSideways);
+  document.body.classList.toggle("sideways", on);
+  map.resize();
+  if (on) {
+    sidewaysCam = { center: map.getCenter(), zoom: map.getZoom() };
+    openPopup?.remove(); dismissHints(); if (openStopId) { stopNav = []; closeStop(); }
+    setThreeD(true);
+  } else {
+    if (three.on) setThreeD(false);
+    const c = sidewaysCam; sidewaysCam = null;
+    if (c) setTimeout(() => map.easeTo({ center: c.center, zoom: c.zoom, pitch: 0, bearing: 0, padding: panelPad(), duration: reduceMotion ? 0 : 700 }), reduceMotion ? 0 : 750);
+  }
+}
+addEventListener("resize", () => setTimeout(checkSideways, 150));
+addEventListener("orientationchange", () => setTimeout(checkSideways, 300));
+setTimeout(checkSideways, 0);
 map.addControl({
   onAdd() {
     const el = document.createElement("div"); el.className = "mapboxgl-ctrl mapboxgl-ctrl-group three-ctrl";
@@ -1401,7 +1464,7 @@ function setThreeD(on) {
     linesData.features.filter((f) => vis.includes(f.properties.route_id)).forEach((f) => f.geometry.coordinates.forEach((c) => b.extend(c)));
     if (b.isEmpty()) map.easeTo({ pitch: 60, duration: reduceMotion ? 0 : 900 });
     else map.fitBounds(b, { padding: panelPad(), pitch: 60, bearing: map.getBearing(), duration: reduceMotion ? 0 : 1100 });
-    toast("Click any bus to follow it.");
+    toast(`${tapOrClick()} any bus to ride along.`);
     applyLighting(); // night, dusk, dawn or day for Burlington right now
   } else {
     stopFollow(); exitStopView(); stopFleet();
@@ -1513,7 +1576,7 @@ function startFollow(p) {
     followState.flyUntil = performance.now() + FLY; followState.blend = null;
     map.flyTo({ center: followState.shown.c, bearing: followState.shown.heading, pitch: 62, zoom: 17.5, duration: FLY, curve: 1.2, essential: true });
   }
-  toast("Click a stop to watch this bus arrive. Drag to look around the bus.");
+  toast(sideways() ? "Drag to look around the bus. Turn your phone upright to go back." : "Click a stop to watch this bus arrive. Drag to look around the bus.");
   followState.timer = setInterval(() => refreshBuses(), FOLLOW_MS);
   setTimeout(() => { if (followState) followState.raf = requestAnimationFrame(followFrame); }, reduceMotion ? 0 : 1250);
 }
@@ -1970,6 +2033,7 @@ function toggleHelp(force) {
   ];
   for (const [sel, text] of labels) ctrlHint(text, sel, true, true);
   document.querySelectorAll(".fs-hint.persistent").forEach((h) => h.classList.toggle("compact", small));
+  spreadHints();
   // How to move around the map: pinch on touch screens, scroll on computers.
   const g = document.createElement("div"); g.className = "fs-hint persistent gesture-hint"; g.setAttribute("role", "status");
   g.innerHTML = touch ? `${ICON.pinch}Pinch with two fingers to zoom` : `${ICON.mouse}Scroll to zoom ∙ drag to move`;
@@ -1993,6 +2057,12 @@ map.addControl({
   }, onRemove() {},
 }, "top-right");
 map.addControl(expandControl, "top-right"); // full screen, directly under "Choose a location"
+// Short words on phones so the bar stays one line and clear of the map buttons and the pin.
+function spotWords(moved) {
+  const small = document.getElementById("map").clientWidth < 560;
+  if (moved) return small ? `${tapOrClick()} elsewhere to move it` : `${tapOrClick()} anywhere else to move the location`;
+  return small ? `${tapOrClick()} the map to pick a spot` : `${tapOrClick()} a location on the map to see nearby service`;
+}
 function setPickingSpot(on) {
   pickingSpot = on;
   document.querySelector(".spot-btn")?.setAttribute("aria-pressed", String(on));
@@ -2001,7 +2071,7 @@ function setPickingSpot(on) {
   if (on) {
     if (!bar) { bar = document.createElement("div"); bar.id = "spot-bar"; document.getElementById("map").appendChild(bar); }
     const verb = matchMedia("(hover: none) and (pointer: coarse)").matches ? "Tap" : "Click";
-    bar.innerHTML = `<span>${verb} a location on the map to see nearby service</span><button type="button" id="spot-cancel">Cancel</button>`;
+    bar.innerHTML = `<span>${spotWords()}</span><button type="button" id="spot-cancel">Cancel</button>`;
     bar.hidden = false;
     document.getElementById("spot-cancel").onclick = () => { setPickingSpot(false); if (openStopId?.startsWith("near:")) closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
     if (isPhone()) setSheet(false); // show the map
@@ -2064,7 +2134,10 @@ const NEAR_ZOOM = 15;
 function nearCamera(here, near, far) { // (far: the nearest stops are beyond a 15-minute walk -- zoom out to show them)
   const W = document.getElementById("map").clientWidth, H = document.getElementById("map").clientHeight;
   const trayH = isPhone() ? parseFloat(stopPanel.style.height) || stopPanel.offsetHeight || 0 : 0;
-  const pad = isPhone() ? { top: 64, left: 36, right: 36, bottom: trayH + 16 } : panelPad();
+  const pad = isPhone() ? { top: 64, left: 36, right: 36, bottom: trayH + 16 } : { ...panelPad() };
+  // Keep the spot clear of the "Tap the map…" bar too, so nothing sits on the pin.
+  const bar = document.getElementById("spot-bar");
+  if (bar && !bar.hidden) pad.top = Math.max(pad.top, bar.offsetTop + bar.offsetHeight + 16);
   const room = Math.max(40, Math.min(W - pad.left - pad.right, H - pad.top - pad.bottom) / 2 - 18); // pixels from the spot to the nearest edge
   const nearest = near[0] ? meters(here, near[0].st.coords) : 0;
   const fits = nearest ? Math.log2((78271.5 * Math.cos((here[1] * Math.PI) / 180)) / (nearest / room)) : NEAR_ZOOM;
@@ -2579,6 +2652,16 @@ function addOverlay() {
     paint: { "line-color": "#46524b", "line-width": width(2.5, 4), "line-dasharray": [0.1, 2] } }, "top");
   add({ id: "plan-stops", type: "circle", source: "plan", filter: ["==", ["get", "kind"], "stop"],
     paint: { "circle-radius": width(4, 7), "circle-color": "#fff", "circle-stroke-width": 3, "circle-stroke-color": ["get", "color"] } }, "top");
+  // The stops along each ride: small dots from neighborhood level, and names with the bus's time as the map zooms in
+  // (where you get on and off first, then the stops in between).
+  add({ id: "plan-tstops", type: "circle", source: "plan", filter: ["==", ["get", "kind"], "tstop"], minzoom: 13,
+    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 17, 5], "circle-color": "#fff", "circle-stroke-width": 2, "circle-stroke-color": ["get", "color"] } }, "top");
+  const stopNames = (id, kind, minzoom, size) => add({ id, type: "symbol", source: "plan", filter: ["==", ["get", "kind"], kind], minzoom,
+    layout: { "text-field": ["format", ["get", "name"], {}, "\n", {}, ["get", "time"], { "font-scale": 0.9 }], "text-size": size,
+      "text-anchor": "left", "text-offset": [0.9, 0], "text-justify": "left", "text-max-width": 11, "text-padding": 4 },
+    paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.85)" : "#fff", "text-halo-width": 2 } }, "top");
+  stopNames("plan-stop-names-mid", "tstop", 15, 12);
+  stopNames("plan-stop-names", "tend", 13, 13);
   // Start (green ring) and finish (red pin), like Google Maps. Their names are in the planner's From and To boxes.
   if (!map.hasImage("pin-start2")) map.addImage("pin-start2", pinImage("start"), { pixelRatio: 2 });
   if (!map.hasImage("pin-finish2")) map.addImage("pin-finish2", pinImage("finish"), { pixelRatio: 2 });
@@ -3122,7 +3205,7 @@ map.on("click", (e) => {
   }
   if (pickingSpot) { // Choose a location: nearby service for wherever was tapped; tap again to move it (Cancel to stop)
     const c = [e.lngLat.lng, e.lngLat.lat], near = nearestStop(c, 400);
-    const bar = document.querySelector("#spot-bar span"); if (bar) bar.textContent = `${tapOrClick()} anywhere else to move the location`;
+    const bar = document.querySelector("#spot-bar span"); if (bar) bar.textContent = spotWords(true);
     showNearby(c, "Service near pinned location", null, { pinned: true });
     return;
   }
@@ -3171,7 +3254,8 @@ map.on("click", (e) => {
     const depLabel = leaving ? new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date(Number(p.departure_time))) : "";
     html = `<div class="pop"><h2>${chip(r)} ${esc(p.headsign ? niceDest(p.headsign) : r.long_name)}</h2>
       ${leaving ? `<p class="sub"><strong>${boarding ? "Now boarding" : "Leaving soon"} · scheduled ${esc(depLabel)}</strong>${boarding ? " · Downtown Transit Center" : " (bus laying over; not yet boarding)"}</p>` : ""}
-      <p class="sub">${busName(p)} ∙ location from ${ago < 60 ? ago + " sec" : Math.round(ago / 60) + " min"} ago</p></div>`;
+      <p class="sub">${busName(p)} ∙ location from ${ago < 60 ? ago + " sec" : Math.round(ago / 60) + " min"} ago</p>
+      <div class="pop-actions"><button type="button" data-follow>${ICON.locate}Follow this bus</button></div></div>`;
   } else if (f.layer.id === "route-lines") {
     const r = routes[p.route_id];
     highlight([r.route_id]);
@@ -3191,10 +3275,11 @@ map.on("click", (e) => {
   openPopup = new mapboxgl.Popup({ offset: isBus ? 16 : 12, maxWidth: isBus ? "min(250px, 80vw)" : "min(330px, 92vw)", className: isBus ? "bus-pop" : "" }).setLngLat(at).setHTML(html).addTo(map);
   openPopup._busId = busId;
   if (f.layer.id === "buses" && busFocus) { // closing the bus's popup (its ×) also lets the bus go -- unless another bus's popup replaced it
-    const mine = openPopup; mine.on("close", () => setTimeout(() => { if (openPopup === mine || !openPopup?.isOpen()) restoreBusFocus(); }, 0));
+    const mine = openPopup; mine.on("close", () => setTimeout(() => { if (!follow2D && (openPopup === mine || !openPopup?.isOpen())) restoreBusFocus(); }, 0));
   }
   openPopup.on("close", () => setTimeout(unhover, 0)); // back to all routes (or the open stop's)
   openPopup.getElement().querySelector("[data-solo]")?.addEventListener("click", (ev) => { openPopup.remove(); focusRoute(ev.target.dataset.solo); });
+  if (isBus) openPopup.getElement().querySelector("[data-follow]")?.addEventListener("click", () => { haptic(); startFollow2D(p); });
 });
 
 // Clear trip: start over (no start, no destination, no trips) -- with Undo for a few seconds, and Back also brings it back.
@@ -3505,7 +3590,7 @@ function buildSystemPanel() {
       </section>`).join("")}
     </div>`;
   panel(`
-    <header>${toggleBtn("Routes")}${view === "plan" ? `<a class="back" href="./" id="back-to-map">${ICON.back} Back to map</a>` : ""}<h1>${view === "frequency" ? "Local route weekday frequency" : view === "plan" ? "Directions" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>
+    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>`}
       ${view === "plan" ? `<p class="pl-next" id="pl-next" hidden></p>` : ""}${statusRow()}
       ${view !== "plan" && !isPhone() ? `<div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
@@ -3519,7 +3604,7 @@ function buildSystemPanel() {
     ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes");
   if (view === "reach") wireReach();
   if (view === "timelapse") wireTimelapse();
-  // Directions is a mode: a button beside the search box goes in, "Back to map" comes out. (Desktop also has
+  // Directions is a mode: a button beside the search box goes in, "Back to routes" comes out. (Desktop also has
   // Routes / Maps; Maps opens the last map used, Frequency or Travel time.)
   document.querySelectorAll(".viewtoggle button").forEach((b) => b.onclick = () =>
     setView(b.dataset.view === "maps" ? (desktopTools() ? lastMap : "frequency") : b.dataset.view));
@@ -3765,7 +3850,7 @@ async function showWalkToStop(near, s) {
 // route list back exactly as it was. Changing the route list while a stop is open keeps that change instead.
 let stopNav = [], suppressStopNav = false;
 function rememberStopNavigation() {
-  if (suppressStopNav || !openStopId) return;
+  if (suppressStopNav || !openStopId || openStopId.startsWith("bus:")) return;
   const cur = openStopId.startsWith("near:") ? { kind: "near", c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service", place: nearPlace }
     : openStopId.startsWith("temp:") ? { kind: "temp", id: openStopId.slice(5) } : { kind: "stop", id: openStopId };
   if (!stopNav.length || JSON.stringify(stopNav[stopNav.length - 1]) !== JSON.stringify(cur)) stopNav.push(cur);
@@ -4028,6 +4113,68 @@ function restoreBusFocus() {
   buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
   document.getElementById("announce").textContent = "Showing the routes you had selected.";
 }
+// ---------- Follow this bus (2D): the map keeps the bus in view; the tray lists its next stops and times ----------
+let follow2D = null; // { id, route, trip, centering, timer, misses }
+const followPad = () => isPhone() ? { top: 64, left: 36, right: 36, bottom: (parseFloat(stopPanel.style.height) || stopPanel.offsetHeight || 0) + 16 } : panelPad();
+const followedAt = () => { const f = follow2D && lastBuses?.features.find((x) => String(x.properties.id) === follow2D.id); return f ? bus2D.shown.get(follow2D.id) || f.geometry.coordinates : null; };
+function startFollow2D(p) {
+  const r = routes[p.route_id] || {};
+  follow2D = { id: String(p.id), route: p.route_id, trip: p.trip_id, centering: true, misses: 0 }; // (set first: closing the popup keeps the route shown)
+  openPopup?.remove(); hideTip(); dismissHints();
+  if (openStopId) { const keep = follow2D; follow2D = null; closeStop(); follow2D = keep; }
+  if (!openStopId && !stopView) rememberPanelView();
+  openStopId = "bus:" + p.id;
+  stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span><div class="sp-titles"><h2 id="sp-title" tabindex="-1">${chip(r)} ${esc(niceDest(p.headsign) || r.long_name || "")}</h2>
+      <p class="fb-sub" id="fb-sub">Following ${busName(p).replace(">Bus ", ">bus ")}</p></div><button type="button" class="sp-close" aria-label="Stop following this bus">×</button></div>
+    <div class="sp-body"><button type="button" class="fb-center" id="fb-center" hidden>${ICON.locate}Back to the bus</button><div id="fb-stops"><p class="none">Loading its stops…</p></div></div>`;
+  revealStopPanel();
+  document.getElementById("wrap").classList.add("stop-open"); map.resize();
+  stopPanel.querySelector(".sp-close").onclick = () => { haptic(); stopNav = []; closeStop(); };
+  document.getElementById("fb-center").onclick = () => { haptic(); follow2D.centering = true; document.getElementById("fb-center").hidden = true; centerFollowed(true); };
+  if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
+  document.getElementById("announce").textContent = `Following the Route ${r.short_name || ""} bus. Its next stops are listed.`;
+  centerFollowed(true);
+  follow2D.timer = setInterval(() => centerFollowed(false), 1000);
+  follow2DStops();
+}
+// The map glides along with the bus, until the rider moves the map themselves ("Back to the bus" picks it up again).
+function centerFollowed(first) {
+  if (!follow2D) return;
+  const c = followedAt();
+  if (!c) { if (++follow2D.misses === 20) { const el = document.getElementById("fb-sub"); if (el) el.textContent = "This bus stopped reporting its location."; } return; }
+  follow2D.misses = 0;
+  if (!follow2D.centering || map.isMoving()) return;
+  const pad = followPad(), W = map.getCanvas().clientWidth, H = map.getCanvas().clientHeight;
+  const pt = map.project(c), cx = pad.left + (W - pad.left - pad.right) / 2, cy = pad.top + (H - pad.top - pad.bottom) / 2;
+  if (!first && Math.hypot(pt.x - cx, pt.y - cy) < 24) return;
+  follow2D.moving = true;
+  map.easeTo({ center: c, padding: pad, zoom: first ? Math.max(map.getZoom(), 15) : map.getZoom(), duration: reduceMotion ? 0 : first ? 700 : 950, easing: (t) => t });
+  map.once("moveend", () => { if (follow2D) follow2D.moving = false; });
+}
+map.on("dragstart", (e) => {
+  if (!follow2D || !e.originalEvent) return;
+  follow2D.centering = false; const b = document.getElementById("fb-center"); if (b) b.hidden = false;
+});
+// Its next stops, with the time it's due at each (live when the bus is reporting its trip), to the end of the line.
+async function follow2DStops() {
+  if (!follow2D) return;
+  const fol = follow2D, el = () => document.getElementById("fb-stops");
+  let list = null;
+  try { list = fol.trip ? await GMTPlanner.tripStops(fol.trip) : null; } catch {}
+  if (follow2D !== fol || !el()) return;
+  if (!list?.length) { el().innerHTML = `<p class="none">This bus’s stops aren’t available right now. The map keeps following it.</p>`; return; }
+  const now = Date.now() / 1000, next = list.findIndex((x) => x.time >= now - 30);
+  if (next < 0) { el().innerHTML = `<p class="none">This bus has finished its trip.</p>`; return; }
+  const live = list[next].live, rest = list.slice(next), color = routes[fol.route]?.color || "#0b6b3a";
+  el().innerHTML = `<p class="te-note">${live ? "Live times" : "Scheduled times"} for this bus:</p>
+    <ol class="trip-etas fb-list" style="--rc:${esc(color)}">${rest.map((x, k) => `<li class="${k === 0 ? "here" : k === rest.length - 1 ? "end" : ""}">
+      <span class="te-time">${k === 0 && x.time - now < 60 ? "Now" : clock(x.time)}</span><span>${esc(x.name)}${k === 0 ? ` <em>∙ next stop</em>` : k === rest.length - 1 ? ` <em>∙ end of the line</em>` : ""}</span></li>`).join("")}</ol>`;
+}
+function endFollow2D() {
+  if (!follow2D) return;
+  clearInterval(follow2D.timer); follow2D = null;
+  restoreBusFocus(); // the route list as it was before the bus was tapped
+}
 // The zoom that shows about half of this route around a hovered stop: one level closer than fitting the whole route.
 const halfZoom = {};
 function halfRouteZoom() {
@@ -4086,6 +4233,7 @@ function closeStop() {
   }, 0);
   document.body.classList.remove("stop-up"); // the stop tray is going: show the alerts button again
   if (!openStopId) return;
+  if (follow2D) endFollow2D();
   openStopId = null; showAllTimes = false; navCommit();
   hideStopPanel();
   document.getElementById("wrap").classList.remove("stop-open");
@@ -4133,6 +4281,7 @@ async function refreshPopup(announce) {
     return;
   }
   if (id.startsWith("near:")) return; // "service near you" panel refreshes itself
+  if (id.startsWith("bus:")) return follow2DStops(); // a followed bus: its next stops
   let arrivals = "error", allTimes = null, feedLive = false;
   const only = routeParam ? [routeParam] : null; // on a route page, only that route's buses
   const closed = detourInfo.closedStops[id] || []; // routes detoured away from this stop don't stop here now
@@ -4634,7 +4783,7 @@ function appState() {
   const near = openStopId?.startsWith("near:") ? { c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service", place: nearPlace || null } : null;
   // The route list's own choice -- not a temporary one made by an open stop or a clicked bus.
   const base = busFocus?.hidden || stopFocus?.hidden || hidden;
-  return { gmt: 1, v: view, s: openStopId && !near && !openStopId.startsWith("temp:") ? openStopId : null, n: near,
+  return { gmt: 1, v: view, s: openStopId && !near && !openStopId.includes(":") ? openStopId : null, n: near,
     h: view === "routes" ? [...base].sort() : null, t: view === "plan" && planState.expanded && !planState.alt ? planState.selected : null,
     p: view === "plan" ? tripOf() : null };
 }
@@ -4812,7 +4961,7 @@ async function goDirections(place) {
 }
 
 // ---------- trip planner ----------
-const PLAN_LAYERS = ["plan-casing", "plan-ride", "plan-bike", "plan-walk", "plan-stops", "plan-ends", "plan-ends-letter", "plan-badges", "plan-xfer", "plan-ends-label"];
+const PLAN_LAYERS = ["plan-casing", "plan-ride", "plan-bike", "plan-walk", "plan-stops", "plan-tstops", "plan-stop-names-mid", "plan-stop-names", "plan-ends", "plan-ends-letter", "plan-badges", "plan-xfer", "plan-ends-label"];
 const selectedOption = () => planState.result?.options?.[planState.selected] || null;
 // Wheelchair-accessible stops and bike-to-the-bus: shown with the form until a trip is planned, then folded into a
 // "Trip options" button beside "Clear trip" (with a count when any is on), so the trips get the room.
@@ -5412,6 +5561,8 @@ function noTripPager() {
       <button type="button" data-page="later" aria-label="Later trips"><span>Later trips</span>${ICON.chevron}</button></div>`;
 }
 function noMoreBusesHtml(r) {
+  if (r.bikeFaster && !r.options.length)
+    return `<div class="pl-nomore" role="status"><strong>Biking the whole way is faster than taking a bus for this trip.</strong></div>`;
   if (r.walkFaster && !r.options.length) {
     // Only say walking is faster when walking there is a sensible choice (a short trip); otherwise the bus trips at
     // that time are just poor ones (a long wait for a route that isn't running yet), so offer earlier and later trips.
@@ -5530,7 +5681,7 @@ function planResultsHtml() {
   else entries.sort((x, y) => (x.bus !== y.bus ? (x.bus ? -1 : 1) : (!!x.extra - !!y.extra) || (x.bus ? byPref(x, y) : byArrival(x, y))));
   const busEntries = entries.filter((e) => e.bus), bestBus = bestArr;
   const quickest = busEntries.length ? busEntries.reduce((a, b) => (travel(b) < travel(a) || (travel(b) === travel(a) && byArrival(b, a) < 0) ? b : a)) : null;
-  const badge = { fastest: "Fastest", walk: "Least walking" }[sort] || "Fastest";
+  const badge = { fastest: "Fastest", walk: loadPrefs().bike ? "Least biking" : "Least walking" }[sort] || "Fastest";
   // One recommended BUS itinerary per selected optimization. Other bus
   // candidates remain in the planner's result only for internal comparisons.
   const visibleEntries = entries; // every bus trip (up to four), then walking and biking
@@ -5546,7 +5697,7 @@ function planResultsHtml() {
     return e.html.replace("@@BADGE@@", leave + (tag ? `<span class="pl-fast-tag">${tag}</span>` : ""));
   }).join("");
   // Fastest / Least walking, then Share trip: shown once there are trips.
-  const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", "Least walking"]]
+  const sortNote = busEntries.length ? `<div class="pl-sort" role="radiogroup" aria-label="Show bus trips by">${[["fastest", "Fastest"], ["walk", loadPrefs().bike ? "Least biking" : "Least walking"]]
     .map(([k, t]) => `<button type="button" role="radio" data-sort="${k}" aria-checked="${sort === k}">${t}</button>`).join("")}</div>` : "";
   const swipeNote = "";
   // Earlier / Later: page through departures (buttons; on phones also a sideways swipe on the list).
@@ -5561,9 +5712,8 @@ function planResultsHtml() {
   if (planState.paging) planState.pageInAt = performance.now();
   const pageIn = planState.paging ? ` pg-held pg-out-${planState.paging}"` : since < 240 && !reduceMotion ? ` pg-in" style="animation-delay:-${Math.round(since)}ms"` : `"`;
   const pageNote = planState.pageNote ? `<p class="pl-pagenote" role="status">${esc(planState.pageNote)}</p>` : ""; // right above the trips, where the eye is
-  const dayNote = planState.pageNote ? "" : planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
-  return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>
-    <p class="src">${relayReady && !planState.dayOffset ? "Live times where available" : "Timetable times"}. Walks up to 20 min.</p>`;
+  const bikeNote = loadPrefs().bike && busEntries.length ? `<p class="pl-bikenote">${ICON.bike}GMT buses have space for two bikes.</p>` : "";
+  return `${noMoreBusesHtml(r)}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>${bikeNote}`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
 function accessNote(o) {
@@ -5656,7 +5806,7 @@ function stepsHtml(o) {
       const info = walkInfo.get(walkKey(l)), bike = l.kind === "bike";
       const up = bike && info?.climb != null ? Math.round((info.climb * 3.281) / 10) * 10 : null;
       out.push(row("tl-seg", "", "s-walk", `<span class="tl-move">${bike ? ICON.bike : ICON.walk}${bike ? "Bike" : "Walk"} ${dur(info?.secs ?? l.secs)}${info ? ` · ${dist(info.meters)}${up != null ? ` · ${up ? `${up} ft uphill` : "no climbing"}` : ""}` : ""}</span>`
-        + (bike ? `<span class="st-sub">Bike paths, bike lanes and quieter streets where available${i === 0 ? ". GMT buses have front bike racks." : ""}</span>` : "")));
+        + (bike ? `<span class="st-sub">Bike paths, bike lanes and quieter streets where available${i === 0 ? ". GMT buses have space for two bikes on the front rack." : ""}</span>` : "")));
       return;
     }
     // Transfer margin: from getting off the previous bus (plus any walk) to this bus leaving -- live when both are.
@@ -6013,6 +6163,12 @@ function planGeo() {
       const prevRide = o.legs.slice(0, o.legs.indexOf(l)).reverse().find((x) => x.kind === "ride");
       if (prevRide && !l.scheduledInterline) f.push({ type: "Feature", properties: { kind: "xfer" }, geometry: { type: "Point", coordinates: l.path[0] } });
       for (const c of [l.path[0], l.path[l.path.length - 1]]) f.push({ type: "Feature", properties: { kind: "stop", color: l.color }, geometry: { type: "Point", coordinates: c } });
+      // Every stop along the ride, with its name and the bus's time there: shown as the rider zooms in.
+      (l.stopList || []).forEach(([name, t, , c], k, all) => {
+        if (!c) return;
+        f.push({ type: "Feature", properties: { kind: k === 0 || k === all.length - 1 ? "tend" : "tstop", color: l.color, name, time: isFinite(t) ? clock(t) : "" },
+          geometry: { type: "Point", coordinates: c } });
+      });
     }
   }
   if (planState.from) f.push({ type: "Feature", properties: { kind: "end", color: "#0a7d3b", letter: "A", role: "From", name: planState.from.label || "" }, geometry: { type: "Point", coordinates: planState.from.c } });
@@ -6392,7 +6548,7 @@ const dayEpoch = (secs) => {
 // the page's address (which includes the view, route and trip) so staff can see what the rider was looking at.
 const REPORT_EMAIL = "planning@ridegmt.com";
 function reportFooter() {
-  return `<footer class="report"><p>Times, trip plans and cost savings are estimates.</p>
+  return `<footer class="report"><p>Times and trip plans are estimates.</p>
     <p><a href="mailto:${REPORT_EMAIL}" class="report-link" target="_blank" rel="noopener">${ICON.mail}Report a problem with this map</a>
       <span class="report-addr">${REPORT_EMAIL}</span></p>
     ${mobileOS() && !installedApp() ? `<p><button type="button" class="report-link home-add" id="home-add">${ICON.plus}Add this map to your home screen</button></p>` : ""}

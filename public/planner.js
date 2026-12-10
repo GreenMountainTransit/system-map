@@ -25,6 +25,8 @@
   const DIRECT_WALK_M = 1600;     // also offer "just walk" if it's under about 20 minutes
   const BIKE_MPS = 4.2;           // cycling speed, about 9.5 mph
   const BIKE_ACCESS_M = 3200;     // bike-friendly mode: cycle up to ~2 miles to the first stop / from the last stop
+  const BIKE_SHORT_M = 1000;      // ...but look for trips with a short ride (~5 min) to and from the bus too
+  const BIKE_SAVE_MIN = 5;        // a bus trip has to beat biking the whole way by at least this many minutes
 
   const L = () => globalThis.GMTLive;
   let net = null, netDay = null;
@@ -155,7 +157,7 @@
 
   // ---------- one RAPTOR search ----------
   function raptor(n, from, to, depart, opt = {}) {
-    const S = n.stops.length, INF = Infinity, accessM = opt.bike ? BIKE_ACCESS_M : opt.accessM || ACCESS_M, transferM = opt.transferM || TRANSFER_M;
+    const S = n.stops.length, INF = Infinity, accessM = opt.bike ? opt.bikeM || BIKE_ACCESS_M : opt.accessM || ACCESS_M, transferM = opt.transferM || TRANSFER_M;
     // Getting to the first stop and from the last stop. Biking includes hills when elevations are known (opt.elev):
     // so the planner prefers biking downhill to a stop and riding the bus up the hill.
     const el = opt.elev, stopEl = (i) => el?.stops?.get(n.stops[i].id);
@@ -414,7 +416,7 @@
   function shortenWalks(n, legs, from, to, depart, opt = {}) {
     // Only stops within the usual walking (or biking) range of the start/finish: a long trip -- especially one that
     // continues as another route -- must never "save time" by boarding far down the line after a very long walk.
-    const reach = opt.bike ? BIKE_ACCESS_M : opt.accessM || ACCESS_M;
+    const reach = opt.bike ? opt.bikeM || BIKE_ACCESS_M : opt.accessM || ACCESS_M;
     const ok = (sIdx) => sIdx != null && (!opt.accessible || n.stops[sIdx].acc !== "no"); // wheelchair mode: never move to an inaccessible stop
     const rides = legs.filter((l) => l.kind === "ride");
     const first = rides[0], last = rides[rides.length - 1];
@@ -477,7 +479,7 @@
     const thru = trip.parts && trip.stayAt != null;
     // Every stop on this ride, with its time (live when available), for the expandable stop list: [name, time, note].
     l.stopList = p.stops.slice(b, a + 1).map((sIdx, k) => [n.stops[sIdx]?.name || "", trip.times[b + k],
-      thru && b + k === trip.stayAt && b < trip.stayAt && a > trip.stayAt ? (trip.thenRoute ? "then" : "turn") : null]);
+      thru && b + k === trip.stayAt && b < trip.stayAt && a > trip.stayAt ? (trip.thenRoute ? "then" : "turn") : null, n.stops[sIdx]?.c || null]); // (and where it is, for the map)
     // An interlined bus boarded after it has become the second route is that route.
     const onRoute = thru && trip.thenRoute && b >= trip.stayAt ? trip.thenRoute : p.route, rr = n.routes[onRoute] || {};
     Object.assign(l, { route: onRoute, short: rr.short_name, color: rr.color, text: rr.text_color });
@@ -566,7 +568,9 @@
     // (applyLive handles through trips too: each half gets its own trip's live times.)
     // elev (bike mode): { from, to: meters above sea level, stops: Map(stop id -> meters) }, looked up by the page.
     const opt = { accessible: !!prefs.accessible, bike: !!prefs.bike, preferWalking: prefs.sort === "walk", elev: prefs.bike ? elev || null : null };
-    const runs = [opt];
+    // Bike and bus: also search with a short bike ride to and from the bus (about 5 minutes), so the bus does the long
+    // part of the trip whenever that works about as well (see "less biking" below).
+    const runs = opt.bike ? [opt, { ...opt, bikeM: BIKE_SHORT_M }] : [opt];
     let result, searchAudit = null;
     if (prefs.sort === "walk" && !prefs.bike && !arriveBy) {
       // Least walking, within reason: first find the fastest trips, then search for lower-walking trips that arrive no
@@ -596,13 +600,24 @@
       result.options = result.options.filter((o) => o.arrive - o.depart < walkAll);
       if (before && !result.options.length) result.walkFaster = true;
     }
+    // Bike and bus: the bus has to be worth bringing the bike for. Bus trips that don't beat biking the whole way by
+    // BIKE_SAVE_MIN are dropped (the page then shows biking the whole way). And of two trips that get there about the
+    // same time, the one with much less biking wins: e.g. a 2 km ride to a bus, versus a 2-minute ride to a bus that
+    // arrives 3 minutes later.
+    if (prefs.bike) {
+      const bikeAll = bikeSecs(meters(from, to)), before = result.options.length;
+      result.options = result.options.filter((o) => o.arrive - o.depart <= bikeAll - BIKE_SAVE_MIN * 60);
+      if (before && !result.options.length) result.bikeFaster = true;
+      result.options = result.options.filter((o) => !result.options.some((x) => x !== o && x.rides <= o.rides &&
+        x.arrive <= o.arrive + 6 * 60 && x.depart >= o.depart - 10 * 60 && bikeTotal(x) <= bikeTotal(o) - 4 * 60));
+    }
     // Then drop trips with an extra bus that isn't worth it (judged only against trips that are still on offer).
     result.options = result.options.filter((o) => !notWorthIt(o, result.options));
     // And trips that only add waiting: another trip leaves later (or at the same time), gets there no later, with no
     // more buses and at most 5 more minutes of walking -- e.g. the same two routes with a longer wait between them, or
     // an earlier first bus that just waits longer for the same connection. Only the trip with the least waiting shows.
     result.options = result.options.filter((o) => !result.options.some((x) => x !== o && x.rides <= o.rides &&
-      x.depart >= o.depart && x.arrive <= o.arrive && (x.depart > o.depart || x.arrive < o.arrive) && walkTotal(x) <= walkTotal(o) + 300));
+      x.depart >= o.depart && x.arrive <= o.arrive && (x.depart > o.depart || x.arrive < o.arrive) && effort(x) <= effort(o) + 300));
     // And trips hours away from the others (a 5:30 PM search shouldn't offer an 8:29 PM bus beside a 6:11 PM one).
     // "Later trips" / "Earlier trips" still reach them.
     if (result.options.length > 1) {
@@ -628,16 +643,18 @@
   }
   const walkTotal = (o) => o._walkSecs ?? o.legs.filter((l) => l.kind === "walk").reduce((a, l) => a + l.secs, 0);
   const bikeTotal = (o) => o.legs.filter((l) => l.kind === "bike").reduce((a, l) => a + l.secs, 0);
+  // Time spent getting around under your own steam (walking, or biking in Bike and bus): compared between trips.
+  const effort = (o) => walkTotal(o) + bikeTotal(o);
   function sortByPref(options, sort) {
-    const by = { fastest: (a, b) => a.arrive - b.arrive || a.rides - b.rides || walkTotal(a) - walkTotal(b),
-      walk: (a, b) => walkTotal(a) - walkTotal(b) || a.arrive - b.arrive || a.rides - b.rides,
-      transfers: (a, b) => a.rides - b.rides || a.arrive - b.arrive || walkTotal(a) - walkTotal(b) }[sort] || ((a, b) => a.arrive - b.arrive || a.rides - b.rides);
+    const by = { fastest: (a, b) => a.arrive - b.arrive || a.rides - b.rides || effort(a) - effort(b),
+      walk: (a, b) => effort(a) - effort(b) || a.arrive - b.arrive || a.rides - b.rides,
+      transfers: (a, b) => a.rides - b.rides || a.arrive - b.arrive || effort(a) - effort(b) }[sort] || ((a, b) => a.arrive - b.arrive || a.rides - b.rides);
     // The same buses at the same times, just getting off at a different stop: show it once (the one with less walking).
     const seen = new Map();
     for (const o of options.filter(sensibleBusSequence)) {
       // (by route, stops and time -- a bus that runs through to another route can appear under two trip ids)
       const k = o.legs.filter((l) => l.kind === "ride").map((l) => `${l.route}:${l.fromStop}:${l.toStop}:${Math.round((l.dep ?? 0) / 60)}`).join(">") + "@" + Math.round(o.depart / 60);
-      const was = seen.get(k); if (!was || walkTotal(o) < walkTotal(was)) seen.set(k, o);
+      const was = seen.get(k); if (!was || effort(o) < effort(was)) seen.set(k, o);
     }
     return [...seen.values()].sort(by).slice(0, 4).map((o) => ({ ...o, walkSecs: walkTotal(o), bikeSecs: bikeTotal(o) }));
   }
@@ -669,12 +686,12 @@
   // FEWER_BUSES_MIN longer. (E.g. two buses, a 1-minute ride then a transfer, arriving at 7:42 for $4 -- versus one bus
   // arriving at 7:50 for $2: riders, and Google Maps, take the one bus.)
   const m = FEWER_BUSES_MIN * 60;
-  const notWorthIt = (o, all) => all.some((x) => x !== o && x.rides < o.rides && x.arrive <= o.arrive + m && x.depart >= o.depart - 600 && walkTotal(x) <= walkTotal(o) + m);
+  const notWorthIt = (o, all) => all.some((x) => x !== o && x.rides < o.rides && x.arrive <= o.arrive + m && x.depart >= o.depart - 600 && effort(x) <= effort(o) + m);
   function finish(options, from, to) {
     options = options.filter(sensibleBusSequence);
     // Drop options another option beats: leaving no earlier, arriving no later, with no more buses and no more walking.
-    let keep = options.filter((o) => !options.some((x) => x !== o && x.depart >= o.depart && x.arrive <= o.arrive && x.rides <= o.rides && walkTotal(x) <= walkTotal(o) &&
-      (x.depart > o.depart || x.arrive < o.arrive || x.rides < o.rides || walkTotal(x) < walkTotal(o))));
+    let keep = options.filter((o) => !options.some((x) => x !== o && x.depart >= o.depart && x.arrive <= o.arrive && x.rides <= o.rides && effort(x) <= effort(o) &&
+      (x.depart > o.depart || x.arrive < o.arrive || x.rides < o.rides || effort(x) < effort(o))));
     const direct = meters(from, to);
     const walkOnly = direct <= DIRECT_WALK_M ? { walkOnly: true, secs: walkSecs(direct), meters: Math.round(direct * DETOUR) } : null;
     return { options: keep, walkOnly };
@@ -686,7 +703,7 @@
     const options = [], seen = new Set();
     for (const opt of runs) arriveByRun(n, from, to, arriveBy, opt, options, seen);
     const validOptions = options.filter(sensibleBusSequence);
-    let keep = validOptions.filter((o) => !validOptions.some((x) => x !== o && x.depart >= o.depart && x.rides <= o.rides && walkTotal(x) <= walkTotal(o) && (x.depart > o.depart || x.rides < o.rides || walkTotal(x) < walkTotal(o))));
+    let keep = validOptions.filter((o) => !validOptions.some((x) => x !== o && x.depart >= o.depart && x.rides <= o.rides && effort(x) <= effort(o) && (x.depart > o.depart || x.rides < o.rides || effort(x) < effort(o))));
     keep.sort((a, b) => b.depart - a.depart || a.rides - b.rides);
     const direct = meters(from, to);
     return { options: keep, walkOnly: direct <= DIRECT_WALK_M ? { walkOnly: true, secs: walkSecs(direct), meters: Math.round(direct * DETOUR) } : null, arriveBy };
@@ -739,5 +756,23 @@
     // Speeds over the ground in meters per second (streets aren't straight lines), and a minute to lock or load a bike.
     return { stops, mps: (bike ? BIKE_MPS : WALK_MPS) / DETOUR, startSecs: bike ? 60 : 0, maxSecs, bike };
   }
-  globalThis.GMTPlanner = { plan, reach, liveFirstBus, dayAt, settings: { WALK_MPS, ACCESS_M, TRANSFER_M, TRANSFER_BUFFER, MAX_RIDES } };
+  // One bus's trip today: every stop with its time there (live when the bus is reporting), for "Follow this bus".
+  async function tripStops(tripId) {
+    const n = await network(0); await applyLive(n);
+    const id = String(tripId);
+    // (A trip can be listed twice -- yesterday's late-night copy and today's -- and inside a through trip: an exact
+    // match wins, then the copy running closest to now.)
+    const now = Date.now() / 1000, gap = (t) => { const ts = t.times.filter(isFinite); return now < ts[0] ? ts[0] - now : now > ts[ts.length - 1] ? now - ts[ts.length - 1] : 0; };
+    let hit = null, best = Infinity;
+    for (const p of n.patterns) for (const t of p.trips) {
+      const exact = String(t.id) === id;
+      if (!exact && !String(t.id).split("+").includes(id)) continue;
+      const score = gap(t) + (exact ? 0 : 60);
+      if (score < best) { best = score; hit = { p, t }; }
+    }
+    if (!hit) return null;
+    return hit.p.stops.map((s, i) => (s == null || !isFinite(hit.t.times[i]) ? null : { id: n.stops[s].id, name: n.stops[s].name, c: n.stops[s].c, time: hit.t.times[i], live: !!hit.t.live }))
+      .filter(Boolean);
+  }
+  globalThis.GMTPlanner = { plan, reach, liveFirstBus, dayAt, tripStops, settings: { WALK_MPS, ACCESS_M, TRANSFER_M, TRANSFER_BUFFER, MAX_RIDES } };
 })();
