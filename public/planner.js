@@ -10,9 +10,14 @@
 (function () {
   const WALK_MPS = 1.25;          // walking speed, meters per second (about 2.8 mph)
   const DETOUR = 1.3;             // streets aren't straight lines: straight-line distance x 1.3
-  const ACCESS_M = 870;           // farthest walk to the first stop / from the last stop: about 15 minutes along streets
-                                  // (straight-line meters; x 1.3 for streets / 1.25 m per second). Shown to riders as
-                                  // "Walks up to 15 min" in index.html -- change both together.
+  const ACCESS_M = 1150;          // farthest walk to the first stop / from the last stop: about 20 minutes along streets
+                                  // (straight-line meters; x 1.3 for streets / 1.25 m per second). Long enough to reach
+                                  // a one-bus trip instead of two buses (as Google Maps does); the ranking below still
+                                  // prefers shorter walks. Shown to riders as "Walks up to 20 min" in index.html --
+                                  // change both together.
+  const FEWER_BUSES_MIN = 10;     // a trip with fewer buses wins if it arrives no more than this many minutes later
+                                  // and adds no more than this many minutes of walking (a transfer means a second
+                                  // fare, a wait, and a connection that can be missed)
   const TRANSFER_M = 600;         // farthest walk between stops when transferring (about 8 min): allows cross-stop
                                   // transfers such as at UVM Medical Center without suggesting long transfer walks
   const TRANSFER_BUFFER = 120;    // at least 2 minutes to change buses
@@ -591,6 +596,20 @@
       result.options = result.options.filter((o) => o.arrive - o.depart < walkAll);
       if (before && !result.options.length) result.walkFaster = true;
     }
+    // Then drop trips with an extra bus that isn't worth it (judged only against trips that are still on offer).
+    result.options = result.options.filter((o) => !notWorthIt(o, result.options));
+    // And trips that only add waiting: another trip leaves later (or at the same time), gets there no later, with no
+    // more buses and at most 5 more minutes of walking -- e.g. the same two routes with a longer wait between them, or
+    // an earlier first bus that just waits longer for the same connection. Only the trip with the least waiting shows.
+    result.options = result.options.filter((o) => !result.options.some((x) => x !== o && x.rides <= o.rides &&
+      x.depart >= o.depart && x.arrive <= o.arrive && (x.depart > o.depart || x.arrive < o.arrive) && walkTotal(x) <= walkTotal(o) + 300));
+    // And trips hours away from the others (a 5:30 PM search shouldn't offer an 8:29 PM bus beside a 6:11 PM one).
+    // "Later trips" / "Earlier trips" still reach them.
+    if (result.options.length > 1) {
+      const FAR = 60 * 60;
+      if (arriveBy) { const last = Math.max(...result.options.map((o) => o.arrive)); result.options = result.options.filter((o) => o.arrive >= last - FAR); }
+      else { const first = Math.min(...result.options.map((o) => o.depart)); result.options = result.options.filter((o) => o.depart <= first + FAR); }
+    }
     // No bus trips left on this day: find the next day with service for this trip, and its first departure, so the
     // page can say so plainly ("Buses run again tomorrow (Monday) from 5:42 AM") instead of mixing days.
     let next = null;
@@ -613,7 +632,14 @@
     const by = { fastest: (a, b) => a.arrive - b.arrive || a.rides - b.rides || walkTotal(a) - walkTotal(b),
       walk: (a, b) => walkTotal(a) - walkTotal(b) || a.arrive - b.arrive || a.rides - b.rides,
       transfers: (a, b) => a.rides - b.rides || a.arrive - b.arrive || walkTotal(a) - walkTotal(b) }[sort] || ((a, b) => a.arrive - b.arrive || a.rides - b.rides);
-    return options.filter(sensibleBusSequence).slice().sort(by).slice(0, 4).map((o) => ({ ...o, walkSecs: walkTotal(o), bikeSecs: bikeTotal(o) }));
+    // The same buses at the same times, just getting off at a different stop: show it once (the one with less walking).
+    const seen = new Map();
+    for (const o of options.filter(sensibleBusSequence)) {
+      // (by route, stops and time -- a bus that runs through to another route can appear under two trip ids)
+      const k = o.legs.filter((l) => l.kind === "ride").map((l) => `${l.route}:${l.fromStop}:${l.toStop}:${Math.round((l.dep ?? 0) / 60)}`).join(">") + "@" + Math.round(o.depart / 60);
+      const was = seen.get(k); if (!was || walkTotal(o) < walkTotal(was)) seen.set(k, o);
+    }
+    return [...seen.values()].sort(by).slice(0, 4).map((o) => ({ ...o, walkSecs: walkTotal(o), bikeSecs: bikeTotal(o) }));
   }
   function collect(n, from, to, depart, opt, options, seen) {
     // Search from the requested time, then again just after each option's first bus, to offer later choices too.
@@ -638,10 +664,16 @@
     }
     return true;
   }
+  // A trip with more buses isn't worth it when one with fewer buses, around the same time, gets there nearly as soon:
+  // it leaves no more than 10 minutes earlier, arrives no more than FEWER_BUSES_MIN later, and walks no more than
+  // FEWER_BUSES_MIN longer. (E.g. two buses, a 1-minute ride then a transfer, arriving at 7:42 for $4 -- versus one bus
+  // arriving at 7:50 for $2: riders, and Google Maps, take the one bus.)
+  const m = FEWER_BUSES_MIN * 60;
+  const notWorthIt = (o, all) => all.some((x) => x !== o && x.rides < o.rides && x.arrive <= o.arrive + m && x.depart >= o.depart - 600 && walkTotal(x) <= walkTotal(o) + m);
   function finish(options, from, to) {
     options = options.filter(sensibleBusSequence);
     // Drop options another option beats: leaving no earlier, arriving no later, with no more buses and no more walking.
-    const keep = options.filter((o) => !options.some((x) => x !== o && x.depart >= o.depart && x.arrive <= o.arrive && x.rides <= o.rides && walkTotal(x) <= walkTotal(o) &&
+    let keep = options.filter((o) => !options.some((x) => x !== o && x.depart >= o.depart && x.arrive <= o.arrive && x.rides <= o.rides && walkTotal(x) <= walkTotal(o) &&
       (x.depart > o.depart || x.arrive < o.arrive || x.rides < o.rides || walkTotal(x) < walkTotal(o))));
     const direct = meters(from, to);
     const walkOnly = direct <= DIRECT_WALK_M ? { walkOnly: true, secs: walkSecs(direct), meters: Math.round(direct * DETOUR) } : null;
@@ -654,7 +686,7 @@
     const options = [], seen = new Set();
     for (const opt of runs) arriveByRun(n, from, to, arriveBy, opt, options, seen);
     const validOptions = options.filter(sensibleBusSequence);
-    const keep = validOptions.filter((o) => !validOptions.some((x) => x !== o && x.depart >= o.depart && x.rides <= o.rides && walkTotal(x) <= walkTotal(o) && (x.depart > o.depart || x.rides < o.rides || walkTotal(x) < walkTotal(o))));
+    let keep = validOptions.filter((o) => !validOptions.some((x) => x !== o && x.depart >= o.depart && x.rides <= o.rides && walkTotal(x) <= walkTotal(o) && (x.depart > o.depart || x.rides < o.rides || walkTotal(x) < walkTotal(o))));
     keep.sort((a, b) => b.depart - a.depart || a.rides - b.rides);
     const direct = meters(from, to);
     return { options: keep, walkOnly: direct <= DIRECT_WALK_M ? { walkOnly: true, secs: walkSecs(direct), meters: Math.round(direct * DETOUR) } : null, arriveBy };

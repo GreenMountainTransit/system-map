@@ -81,6 +81,11 @@
   
   
   .back { display: inline-flex; align-items: center; gap: 4px; font-size: .875rem; color: var(--gmt); font-weight: 600; text-decoration: none; margin-bottom: 8px; }
+  #back-to-map { margin-bottom: 2px; }
+  /* The search box with the Directions button beside it (the way into directions from the route map) */
+  .search-row { display: flex; align-items: stretch; gap: 8px; margin-top: 12px; } .search-row .search { flex: 1; min-width: 0; margin-top: 0 !important; }
+  .dir-home { flex: none; justify-content: center; background: var(--gmt) !important; color: #fff !important; border-color: var(--gmt) !important; padding: 0 12px !important; font-weight: 700; }
+  .dir-home:hover { background: #005c32 !important; } .dir-home svg { width: 16px; height: 16px; }
   .search { margin-top: 10px; position: relative; }
   .search input { width: 100%; box-sizing: border-box; font: inherit; font-size: .875rem; padding: 8px 10px 8px 32px;
     border: 1px solid #c9d3cc; border-radius: 4px; background: #fff; color: var(--ink); }
@@ -364,9 +369,9 @@
   .route-row label .rfreq { grid-column: 1 / -1; margin-top: 3px; }
   .rname { font-size: 1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
   .rfreq { font-size: .75rem; color: var(--muted); line-height: 1.3; }
-  .rfreq .lv { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; color: var(--live); font-weight: 700; white-space: nowrap; vertical-align: -2px; }
-  .rfreq .lv { gap: 3px; } .rfreq .lv svg { width: 15px; height: 15px; }
-  .rdays, .rdetail { display: block; } .rdays { color: var(--ink); }
+  .rfreq .lv { display: inline-flex; align-items: baseline; gap: 2px; margin-left: 10px; color: var(--live); font-weight: 700; white-space: nowrap; align-self: baseline; }
+  .rfreq .lv { gap: 3px; } .rfreq .lv svg { width: 15px; height: 15px; align-self: center; } /* (the text, not the icon, sets the line) */
+  .rdays, .rdetail { display: block; } .rdays { color: var(--ink); display: flex; align-items: baseline; flex-wrap: nowrap; } /* (the live marker sits on the days' line) */
   .route-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; color: var(--gmt); text-decoration: none; }
   .route-go:hover { background: #e3eee7; }
   .route-go svg { width: 18px; height: 18px; }
@@ -813,7 +818,7 @@
 </head>
 <body>
 <div id="wrap" role="main">
-  <a href="#panel" class="skip">Skip the map: go to routes, stops and the trip planner</a>
+  <a href="#panel" class="skip">Skip the map: go to routes, stops and directions</a>
   <div id="map" role="region" aria-label="Map of Green Mountain Transit routes, stops and live buses. The panel lists the same routes and stops for keyboard and screen reader use."></div>
   <aside id="panel" aria-label="Routes and stops" tabindex="-1"></aside>
   <aside id="stop-panel" aria-label="Stop details" hidden></aside>
@@ -3218,6 +3223,7 @@ function planTap(e) {
   const first = !planState.from;
   if (!planState.from) planState.from = place; // e.g. after "Directions to here": the destination stays
   else planState.to = place;
+  useAddress(first ? "from" : "to", place);
   // Show the pin right away (before any trip is found), and zoom in a little toward it -- not far.
   map.getSource("plan")?.setData(planGeo());
   if (first && !planState.to) map.easeTo({ center: c, zoom: Math.min(map.getZoom() + 1.5, PLAN_POINT_ZOOM), duration: reduceMotion ? 0 : 500 });
@@ -3499,24 +3505,26 @@ function buildSystemPanel() {
       </section>`).join("")}
     </div>`;
   panel(`
-    <header>${toggleBtn("Routes")}<h1>${view === "frequency" ? "Local route weekday frequency" : view === "plan" ? "Plan a trip" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>
+    <header>${toggleBtn("Routes")}${view === "plan" ? `<a class="back" href="./" id="back-to-map">${ICON.back} Back to map</a>` : ""}<h1>${view === "frequency" ? "Local route weekday frequency" : view === "plan" ? "Directions" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>
       ${view === "plan" ? `<p class="pl-next" id="pl-next" hidden></p>` : ""}${statusRow()}
-      <div class="viewtoggle" role="group" aria-label="Map view">
+      ${view !== "plan" && !isPhone() ? `<div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
-        <button type="button" data-view="plan" aria-pressed="${view === "plan"}">Trip planner</button>
-        ${isPhone() ? "" : `<button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach" || view === "timelapse"}">Maps</button>`}
-      </div>
+        <button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach" || view === "timelapse"}">Maps</button>
+      </div>` : ""}
       ${(view === "frequency" || view === "reach" || view === "timelapse") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
         <button type="button" data-map="frequency" aria-pressed="${view === "frequency"}">Frequency</button>
         <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button>
         <button type="button" data-map="timelapse" aria-pressed="${view === "timelapse"}">Time-lapse</button></div>` : ""}
-      ${view === "routes" ? searchBox(true) : ""}</header>
+      ${view === "routes" ? `<div class="search-row">${searchBox(true, null, "Search")}<button type="button" class="dir-btn dir-home" id="go-directions">${ICON.directions}Directions</button></div>` : ""}</header>
     ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes");
   if (view === "reach") wireReach();
   if (view === "timelapse") wireTimelapse();
-  // Tabs: Routes, Trip planner, Maps. Maps opens the last map used (Frequency or Travel time; phones: Frequency only).
+  // Directions is a mode: a button beside the search box goes in, "Back to map" comes out. (Desktop also has
+  // Routes / Maps; Maps opens the last map used, Frequency or Travel time.)
   document.querySelectorAll(".viewtoggle button").forEach((b) => b.onclick = () =>
     setView(b.dataset.view === "maps" ? (desktopTools() ? lastMap : "frequency") : b.dataset.view));
+  const goDir = document.getElementById("go-directions"); if (goDir) goDir.onclick = () => { haptic(); setView("plan"); };
+  const back = document.getElementById("back-to-map"); if (back) back.onclick = (e) => { e.preventDefault(); haptic(); setView("routes"); };
   document.querySelectorAll(".mapswitch button").forEach((b) => b.onclick = () => setView(b.dataset.map));
   document.querySelectorAll("[data-period]").forEach((b) => b.onclick = () => { haptic(); freqPeriod = b.dataset.period; buildSystemPanel(); applyFreq(); });
   document.querySelectorAll("[data-tier]").forEach((b) => b.onclick = () => {
@@ -4576,6 +4584,28 @@ const inVermont = (ctx, c) => {
 const inChittenden = (ctx, c) => { const county = ctx?.district?.name; if (county) return /^chittenden/i.test(county.trim());
   return !!c && c[0] >= -73.45 && c[0] <= -72.85 && c[1] >= 44.25 && c[1] <= 44.70; };
 const chittendenFirst = (list) => list.map((x, i) => [x, i]).sort((a, b) => (b[0]._ch - a[0]._ch) || (a[1] - b[1])).map(([x]) => { delete x._ch; return x; });
+// The street address at a spot (a tapped point or a dropped pin), if there's one right there -- within about 60 m.
+// The trip boxes then show "192 Jackson Court" instead of "Near Maple Street at South Willard Street"; "Near ..."
+// stays only where there's no exact address (a park, a parking lot, a field).
+async function addressAt(c) {
+  try {
+    const url = `https://api.mapbox.com/search/geocode/v6/reverse?longitude=${c[0].toFixed(6)}&latitude=${c[1].toFixed(6)}&types=address&limit=1&language=en&access_token=${MAPBOX_TOKEN}`;
+    const f = ((await (await fetch(url)).json()).features || [])[0];
+    if (!f || meters(c, f.geometry.coordinates) > 60) return null;
+    return f.properties.name || null;
+  } catch { return null; }
+}
+// Swap a "Near ..." / "Point on map" label for the street address once it's known (if the place is still in use).
+function useAddress(which, place) {
+  if (!/^(Near |Point on map$|Pinned location$)/.test(place.label || "")) return;
+  addressAt(place.c).then((name) => {
+    if (!name || planState[which] !== place) return;
+    place.label = name;
+    const box = document.getElementById("pl-" + which); if (box && document.activeElement !== box) box.value = name;
+    const res = document.getElementById("pl-results"); if (res && planState.result) setPlanResults(res);
+    navCommit();
+  });
+}
 async function searchPlaces(q, limit = 6) {
   const near = map.getCenter ? map.getCenter().toArray().map((x) => x.toFixed(4)).join(",") : "-73.2,44.48";
   try {
@@ -4750,7 +4780,7 @@ async function goDirections(place) {
     u.searchParams.set("to", place.c.map((x) => x.toFixed(5)).join(",")); u.searchParams.set("toLabel", place.label);
     location.href = u.toString(); return;
   }
-  planState.to = place; planState.alt = null;
+  planState.to = place; planState.alt = null; useAddress("to", place);
   closeStop();
   map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); // the pinned-location marker gives way to
   map.getSource("plan")?.setData(planGeo());                                     // the trip's red finish pin
@@ -5441,7 +5471,7 @@ function planResultsHtml() {
   const r = planState.result;
   if (!r) return "";
   if (!r.options.length && !r.walkOnly && !altCardsHtml().replace(/@@BADGE@@/g, "")) return noMoreBusesHtml(r) || `<p class="none">${r.error ? "Something went wrong planning this trip. Please try again."
-    : r.prefs?.accessible ? "No trips with wheelchair-accessible stops within a 15-minute walk at that time. Try another time, or turn off accessible stops."
+    : r.prefs?.accessible ? "No trips with accessible stops within a 20-minute walk at that time. Try another time, or turn off accessible stops."
     : "No bus trips at that time. Try a later time, or a start closer to a GMT route."}</p>`;
   const sort = loadPrefs().sort || "fastest", start = planDepart();
   // Bike + bus: trips that don't beat simply biking are left out. Cards keep their trip's own number (its place in
@@ -5533,7 +5563,7 @@ function planResultsHtml() {
   const pageNote = planState.pageNote ? `<p class="pl-pagenote" role="status">${esc(planState.pageNote)}</p>` : ""; // right above the trips, where the eye is
   const dayNote = planState.pageNote ? "" : planState.dayOffset ? `<p class="pl-daynote">Trips for ${esc(planState.dayOffset > 6 ? dayLabel(planState.dayOffset) : planState.dayOffset === 1 ? "tomorrow" : weekdayOf(planState.dayOffset, true))}, from the timetable.</p>` : "";
   return `${noMoreBusesHtml(r)}${dayNote}${swipeNote}${sortNote}${pager}${pageNote}<ul class="pl-opts${pageIn}>${cards}</ul>
-    <p class="src">${relayReady && !planState.dayOffset ? "Live times where available" : "Timetable times"}. Walks up to 15 min.</p>`;
+    <p class="src">${relayReady && !planState.dayOffset ? "Live times where available" : "Timetable times"}. Walks up to 20 min.</p>`;
 }
 // Wheelchair mode: say which boarding/alighting stops aren't confirmed accessible (stops marked inaccessible are avoided).
 function accessNote(o) {
@@ -5595,7 +5625,7 @@ const dayTag = (e, ref) => (vtDate(e) !== vtDate(ref) ? new Date(e * 1000).toLoc
 // The "stay on board" card: the same bus continues (as another route, or after turning around) -- no transfer.
 function stayCard(msg, newRoute) {
   const check = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
-  return `<div class="tl-stay-box"><span class="tl-stay-head">${check}Stay on board · no transfer</span><span class="tl-stay-msg">${msg}</span>`
+  return `<div class="tl-stay-box"><span class="tl-stay-head">${check}Stay on board, no transfer needed</span><span class="tl-stay-msg">${msg}</span>`
     + (newRoute ? `<span class="tl-stay-fare">Tap or pay again as the route changes (Ride Ready fares stop at ${money2(tripCosts?.bus_fare_daily_cap ?? 4)} a day).</span>` : "") + `</div>`;
 }
 const openStopLegs = new Set(); // rides whose stop-by-stop list is showing ("depart|leg")
@@ -6171,13 +6201,13 @@ function pinImage(kind) {
 }
 
 // ---------- search: routes and stops ----------
-function searchBox(withRoutes, stopIds) {
+function searchBox(withRoutes, stopIds, shortHint) { // (shortHint: the visible hint where space is tight; the label stays in full)
   const stopPool = (stopIds ? stopIds.map((id) => stopsById[id]) : Object.values(stopsById)).filter(Boolean);
   const routePool = withRoutes ? Object.values(routes) : [];
   queueMicrotask(() => wireSearch(routePool, stopPool));
   const ph = withRoutes ? "Search a place, stop or route" : "Search a stop or an address";
   return `<div class="search">${ICON.search}<label for="q" class="sr-only">${ph}</label>
-    <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list" placeholder="${ph}" autocomplete="off" spellcheck="false">
+    <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list" placeholder="${shortHint || ph}" autocomplete="off" spellcheck="false">
     <ul id="q-list" role="listbox" aria-label="Search results" hidden></ul></div>`;
 }
 function wireSearch(routePool, stopPool) {
@@ -6370,7 +6400,7 @@ function reportFooter() {
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.(".report-link"); if (!a || !a.href?.startsWith("mailto:")) return;
-  const where = view === "plan" ? "Trip planner" : view === "frequency" ? "Frequency map" : routeParam ? `Route ${routes[routeParam]?.short_name || routeParam} page` : "Routes";
+  const where = view === "plan" ? "Directions" : view === "frequency" ? "Frequency map" : routeParam ? `Route ${routes[routeParam]?.short_name || routeParam} page` : "Routes";
   let page = location.href; try { if (typeof saveViewState === "function") { const u = new URL(location.href); u.searchParams.set("s", saveViewState()); page = u.toString(); } } catch {}
   const body = `What went wrong?\n\n\n\n---\nView: ${where}${PREVIEW ? " (PREVIEW)" : ""}\nMap address: ${page}\nDevice: ${navigator.userAgent}`;
   a.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent("Problem with the GMT system map")}&body=${encodeURIComponent(body)}`;
