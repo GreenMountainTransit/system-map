@@ -252,8 +252,10 @@
   .pl-card.static { cursor: default; }
   .pl-opt.open .pl-card, .pl-opt.sel .pl-card { background: #f3f7f4; } /* .sel: the trip drawn on the map */
   .pl-times { display: flex; justify-content: space-between; gap: 8px; font-size: .875rem; } .pl-times span { color: var(--muted); font-size: .875rem; }
-  .pl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-  .pl-walk { display: inline-flex; align-items: center; gap: 1px; font-size: .75rem; color: var(--muted); } .pl-walk svg { width: 15px; height: 15px; }
+  /* The trip at a glance -- walk, bus, walk -- large enough to read at arm's length. */
+  .pl-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 2px; }
+  .pl-chips .chip { font-size: 1rem; min-width: 2.6em; padding: 3px 7px; }
+  .pl-walk { display: inline-flex; align-items: center; gap: 2px; font-size: 1rem; font-weight: 600; color: var(--ink); } .pl-walk svg { width: 20px; height: 20px; }
   .pl-sep { color: var(--faint); font-size: .875rem; }
   .pl-meta { font-size: .75rem; color: var(--muted); }
   .pl-facts { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: .875rem; } .pl-facts span { display: inline-flex; align-items: center; gap: 3px; }
@@ -363,7 +365,7 @@
   .rname { font-size: 1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
   .rfreq { font-size: .75rem; color: var(--muted); line-height: 1.3; }
   .rfreq .lv { display: inline-flex; align-items: center; gap: 2px; margin-left: 10px; color: var(--live); font-weight: 700; white-space: nowrap; vertical-align: -2px; }
-  .rfreq .lv svg { width: 14px; height: 14px; }
+  .rfreq .lv { gap: 3px; } .rfreq .lv svg { width: 15px; height: 15px; }
   .rdays, .rdetail { display: block; } .rdays { color: var(--ink); }
   .route-go { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 4px; color: var(--gmt); text-decoration: none; }
   .route-go:hover { background: #e3eee7; }
@@ -763,7 +765,12 @@
     .sp-head:not(:has(.sp-back)) h2 { grid-column: 1 / 3; }
     .sp-head .sp-close { grid-column: 3; }
     .sp-grip { display: block; grid-column: 1 / -1; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: #c9d3cc; margin: 2px 0 6px; }
-    #map, #wrap.stop-open #map { left: 0; right: 0; }
+    #map, #wrap.stop-open #map { left: 0; right: 0; top: env(safe-area-inset-top, 0px); }
+    /* On a home-screen iPhone the page runs under the status bar, which newer iPhones fade: keep that strip plain
+       white and start the map (and its buttons) below it. (Zero in a browser tab, so nothing changes there.) */
+    #wrap::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: env(safe-area-inset-top, 0px); background: #fff; z-index: 3; }
+    /* Larger text on phones: everything sized in rem grows by 15% (12/14/16/20 px become about 14/16/18/23). */
+    html { font-size: 115%; }
       #panel { border-right: 0; }
     #panel header { cursor: grab; }
     :root { --panel-w: auto; }
@@ -3430,7 +3437,7 @@ async function refreshBuses() {
     }
     document.querySelectorAll("[data-live]").forEach((el) => {
       const c = liveCounts[el.dataset.live], what = `${c} bus${c === 1 ? "" : "es"} on the road now`;
-      el.innerHTML = c ? `<span class="lv" title="${what}">${ICON.bus}<span aria-hidden="true">${c}</span><span class="sr-only">${what}</span></span>` : "";
+      el.innerHTML = c ? `<span class="lv" title="${what}">${ICON.live}<span aria-hidden="true">${c} live</span><span class="sr-only">${what}</span></span>` : "";
     });
   } catch (e) {
     stopBus2DAnimation();
@@ -4911,7 +4918,11 @@ function planCombobox(which) {
   window.visualViewport?.addEventListener("resize", () => { if (document.activeElement === input) fitAboveKeyboard(input, list); });
   let items = [], active = -1, timer = null, seq = 0, pending = false;
   const close = () => { list.hidden = true; list.innerHTML = ""; input.setAttribute("aria-expanded", "false"); items = []; active = -1; };
-  const icon = (it) => (it.recent ? ICON.clock : it.stop ? ICON.pin : it.poi ? ICON.landmark : ICON.place);
+  const icon = (it) => (it.me ? ICON.locate : it.saved ? ICON.star : it.recent ? ICON.clock : it.stop ? ICON.pin : it.poi ? ICON.landmark : ICON.place);
+  // "My location" (first in the list) and the rider's saved stops, offered in both boxes.
+  const meItem = () => (navigator.geolocation ? [{ me: true, label: "My location" }] : []);
+  const savedItems = (q) => savedStops().map((id) => stopsById[id]).filter((st) => st && (!q || st.name.toLowerCase().includes(q)))
+    .map((st) => ({ c: st.coords, label: st.name, sub: "Saved stop", stop: true, saved: true, group: "Saved stops" }));
   const render = () => {
     let html = "", lastGroup = null;
     items.forEach((it, i) => {
@@ -4925,18 +4936,25 @@ function planCombobox(which) {
   };
   const choose = (i) => {
     const it = items[i]; if (!it) return;
+    if (it.me) { // the same as the location button: find the rider, then use it here
+      close(); haptic(); input.value = ""; input.placeholder = "Finding your location…"; input.blur();
+      withMyLocation((c) => { planState[which] = { c, label: "My location" }; buildSystemPanel(); planTrip(); if (which === "from") zoomToStart(c); },
+        () => { haptic("warn"); const b = document.getElementById("pl-" + which); if (b) b.placeholder = which === "from" ? "Choose starting point" : "Choose destination"; document.getElementById("announce").textContent = "Couldn’t get your location."; });
+      return;
+    }
     planState[which] = { c: it.c, label: it.label }; input.value = it.label; close(); haptic();
     const other = document.getElementById(which === "from" ? "pl-to" : "pl-from");
     if (other && !planState[which === "from" ? "to" : "from"]) other.focus(); // next box straight away (keyboard stays up)
     else input.blur();
     saveRecent(it); planTrip();
   };
-  // Empty box: recent places first, then popular stops (no typing needed).
+  // Empty box: My location, saved stops, recent places, then popular stops (no typing needed).
   const suggest = () => {
-    const recents = loadRecents().slice(0, 5).map((r) => ({ ...r, recent: true, group: "Recent" }));
-    const have = new Set(recents.map((r) => r.label));
+    const saved = savedItems(""), have = new Set(saved.map((r) => r.label));
+    const recents = loadRecents().filter((r) => !have.has(r.label)).slice(0, 5).map((r) => ({ ...r, recent: true, group: "Recent" }));
+    recents.forEach((r) => have.add(r.label));
     const popular = popularStops(5).filter((p) => !have.has(p.label)).map((p) => ({ ...p, group: "Popular stops" }));
-    items = [...recents, ...popular]; active = -1; pending = false;
+    items = [...meItem(), ...saved, ...recents, ...popular]; active = -1; pending = false;
     if (items.length) render(); else close();
   };
   input.addEventListener("focus", () => { if (!input.value.trim() || planState[which]?.label === input.value) { if (planState[which]?.label === input.value) input.select(); suggest(); } });
@@ -4945,8 +4963,11 @@ function planCombobox(which) {
     planState[which] = null;
     if (!q) return suggest();
     if (q.length < 2) return close();
-    // Matching recent places show instantly, ahead of stops and addresses.
-    const recentHits = loadRecents().filter((r) => r.label.toLowerCase().includes(q) || (r.sub || "").toLowerCase().includes(q)).slice(0, 3).map((r) => ({ ...r, recent: true, group: "Recent" }));
+    // My location (if the typing matches it), matching saved stops and recent places show instantly, ahead of stops and addresses.
+    const meHits = "my location".includes(q) || "current location".includes(q) ? meItem() : [];
+    const savedHits = savedItems(q);
+    const recentHits = [...savedHits, ...loadRecents().filter((r) => (r.label.toLowerCase().includes(q) || (r.sub || "").toLowerCase().includes(q)) && !savedHits.some((x) => x.label === r.label)).slice(0, 3).map((r) => ({ ...r, recent: true, group: "Recent" }))];
+    recentHits.unshift(...meHits);
     const have = new Set(recentHits.map((r) => r.label));
     const stopHits = Object.values(stopsById).filter((st) => st.name.toLowerCase().includes(q) && !have.has(st.name)).slice(0, 4)
       .map((st) => ({ c: st.coords, label: st.name, sub: "Bus stop", stop: true, group: recentHits.length ? "Stops" : null }));
@@ -5048,7 +5069,7 @@ function planDays() {
     const { ymd } = GMTPlanner.dayAt(i), d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8), 12));
     // Small screens: just the weekday ("Thu"), so the day, "Leave at" and the time fit on one line (the next 7 days
     // have different weekdays, so it's never ambiguous). Wider screens add the date.
-    return d.toLocaleDateString("en-US", innerWidth <= 1100 ? { weekday: "short", timeZone: "UTC" } : { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+    return d.toLocaleDateString("en-US", innerWidth <= 1100 ? { weekday: "long", timeZone: "UTC" } : { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
   });
 }
 function planDepart() {
@@ -5357,7 +5378,7 @@ function bikeBusIntro(o) {
 function noTripPager() {
   return `<div class="pl-pager pl-pager-none">
       <button type="button" data-page="earlier" aria-label="Earlier trips">${ICON.chevron}<span>Earlier trips</span></button>
-      <span class="pl-pager-at">${planState.dayOffset ? esc(weekdayOf(planState.dayOffset).slice(0, 3)) + " " : ""}${clock(planDepart())}</span>
+      <span class="pl-pager-at">${planState.dayOffset ? esc(weekdayOf(planState.dayOffset)) + " " : ""}${clock(planDepart())}</span>
       <button type="button" data-page="later" aria-label="Later trips"><span>Later trips</span>${ICON.chevron}</button></div>`;
 }
 function noMoreBusesHtml(r) {
@@ -5439,13 +5460,12 @@ function planResultsHtml() {
         ? `<span class="pl-sep pl-same" title="Same bus" aria-label="then the same bus continues as">→</span><span class="chip" style="background:${esc(l.stayOn.then.color)};color:${esc(readableOn(l.stayOn.then.color, l.stayOn.then.text))}">${esc(l.stayOn.then.short)}</span>` : "")).join(`<span class="pl-sep">›</span>`);
     const open = !planState.alt && i === planState.selected && planState.expanded; // details only once a trip is clicked
     const html = `<li class="pl-opt ${open ? "open" : ""} ${!planState.alt && i === planState.selected ? "sel" : ""}"><button type="button" class="pl-card" data-opt="${i}" aria-expanded="${open}">
-        <span class="pl-times"><strong>${clock(tt.start)} – ${dayTag(tt.end, tt.start)}${clock(tt.end)}</strong><span>${dur(Math.floor(tt.end / 60) * 60 - Math.floor(tt.start / 60) * 60)}</span></span>
+        <span class="pl-times"><strong>${clock(tt.start)} – ${dayTag(tt.end, tt.start)}${clock(tt.end)}</strong><span>${dur(Math.floor(tt.end / 60) * 60 - Math.floor(tt.start / 60) * 60)} trip</span></span>
         ${vtDate(tt.end) !== vtDate(tt.start) ? `<span class="pl-nextday">Continues the next morning: no later connection runs that day.</span>` : ""}
         <span class="pl-chips">${chips}</span>
         ${firstBusLine(o)}
-        <span class="pl-meta pl-facts">${[tripFareText(o), o.rides === 1 ? "No transfers" : `${o.rides - 1} transfer${o.rides > 2 ? "s" : ""}`,
-          bikeS ? `${ICON.bike}${Math.max(1, Math.round(bikeS / 60))} min bike` : "",
-          walkS ? `${ICON.walk}${Math.max(1, Math.round(walkS / 60))} min walk` : bikeS ? "" : "No walking"].filter(Boolean).map((x) => `<span>${x}</span>`).join("")}</span>
+        <span class="pl-meta pl-facts">${[tripFareText(o), o.rides === 1 ? "No transfers" : `${o.rides - 1} transfer${o.rides > 2 ? "s" : ""}`]
+          .filter(Boolean).map((x) => `<span>${x}</span>`).join("")}</span>
         ${r.prefs?.accessible ? accessNote(o) : ""}
         <span class="pl-badges">@@BADGE@@</span></button><button type="button" class="pl-cshare" data-share="${i}" aria-label="Share this trip">${ICON.share}<span>Share</span></button>${open ? `${bikeBusIntro(o)}<ol class="pl-steps">${stepsHtml(o)}</ol>${bikeClimbHtml(o)}${costHtml(o)}` : ""}</li>`;
     return { bus: true, arrive: tt.end, depart: tt.start, walk: walkS, rides: o.rides, html };
@@ -5503,7 +5523,7 @@ function planResultsHtml() {
   const firstDep = busEntries.length ? Math.min(...busEntries.map((e) => e.depart)) : null;
   const pager = busEntries.length && !r.arriveBy ? `<div class="pl-pager">
       <button type="button" data-page="earlier" aria-label="Earlier trips">${ICON.chevron}<span>Earlier</span></button>
-      <span class="pl-pager-at">${planState.dayOffset ? esc(weekdayOf(planState.dayOffset).slice(0, 3)) + " " : "From "}${clock(firstDep)}</span>
+      <span class="pl-pager-at">${planState.dayOffset ? esc(weekdayOf(planState.dayOffset)) + " " : "From "}${clock(firstDep)}</span>
       <button type="button" data-page="later" aria-label="Later trips"><span>Later</span>${ICON.chevron}</button></div>` : "";
   // Mid page turn the list is drawn off to the side; just after, the new list rises into place. A redraw during that
   // (walking times arriving) picks the animation up where it was, so it never jumps.
@@ -6508,10 +6528,10 @@ function fitStopTray() {
   const el = stopPanel;
   if (!isPhone() || el.hidden || ((el.classList.contains("leaving") || el.classList.contains("dragging")) && !el._revealing)) return; // (not while closing or being dragged; yes while sliding in)
   if ((el.dataset.snap || "half") !== "half") return;
-  const H = document.getElementById("wrap").clientHeight, cap = Math.round(H * 0.66), prev = el.style.height, busy = el.classList.contains("dragging");
+  const H = document.getElementById("wrap").clientHeight, cap = Math.round(H * 0.7), prev = el.style.height, busy = el.classList.contains("dragging");
   el.classList.add("dragging"); el.style.height = "auto"; const need = Math.ceil(el.offsetHeight); el.style.height = prev; void el.offsetHeight;
   if (!busy) el.classList.remove("dragging");
-  // At most two-thirds of the screen, so the map above stays useful; a longer list runs on past the bottom edge, and one
+  // At most 70% of the screen, so the map above stays useful; a longer list runs on past the bottom edge, and one
   // swipe up opens the tray to its top step, where it scrolls.
   const h = Math.max(110, Math.min(cap, need)), cur = parseFloat(prev) || el.offsetHeight;
   clearTimeout(el._shrinkT);
@@ -6641,6 +6661,7 @@ function esc(v) { return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&am
 
 const svg = (d, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  live: svg('<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
   bus: svg('<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>'),
   food: svg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1 3 3.5 3"/>'),
   shop: svg('<path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8L5 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>'),
