@@ -41,21 +41,17 @@
   .secondary { margin-top: 10px; background: #fff; color: var(--gmt); }
   .btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
   .btn svg { flex: none; }
+  /* The bus is the GMT bus from the 3D view, seen from the side (bus-side.png). */
   /* The bus on the button: it pulls in when the card loads, and drives off when the map opens */
   .primary { position: relative; overflow: hidden; }
-  .primary .bus { width: 34px; height: 22px; animation: pull-in .9s cubic-bezier(.2,.8,.3,1.15) .25s both; }
+  .primary .bus { height: 24px; width: auto; flex: none; animation: pull-in .9s cubic-bezier(.2,.8,.3,1.12) .25s both; }
   .primary .label { transition: opacity .2s ease; }
   .primary .opening { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .25s ease .5s; } /* (after the bus has gone by) */
   .primary.go .bus { animation: drive-off .75s cubic-bezier(.5,0,.8,.4) forwards; }
   .primary.go .label { opacity: 0; } .primary.go .opening { opacity: 1; }
-  .primary .wheel { transform-box: fill-box; transform-origin: center; animation: spin .5s linear 2 .25s; }
-  .primary.go .wheel { animation: spin .35s linear infinite; }
-  .primary .puff { opacity: 0; } .primary.go .puff { animation: puff .5s ease-out 2; }
-  @keyframes pull-in { from { transform: translateX(-120px); } to { transform: none; } }
-  @keyframes drive-off { 0% { transform: none; } 15% { transform: translateX(-4px); } 100% { transform: translateX(min(420px, 100vw)); } }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes puff { 0% { opacity: .9; transform: translateX(0) scale(.6); } 100% { opacity: 0; transform: translateX(-10px) scale(1.4); } }
-  @media (prefers-reduced-motion: reduce) { .primary .bus, .primary .wheel, .primary.go .bus, .primary.go .wheel, .primary.go .puff { animation: none; } }
+  @keyframes pull-in { 0% { transform: translateX(-160px); } 80% { transform: translateX(3px) rotate(.6deg); } 100% { transform: none; } }
+  @keyframes drive-off { 0% { transform: none; } 15% { transform: translateX(-4px) rotate(-.8deg); } 100% { transform: translateX(min(460px, 100vw)); } }
+  @media (prefers-reduced-motion: reduce) { .primary .bus, .primary.go .bus { animation: none; } }
   /* Computers: a card over the map picture */
   @media (min-width: 641px) {
     /* The card sits to the left, over Lake Champlain, so downtown Burlington stays in view in the middle. */
@@ -81,15 +77,7 @@
     <h1>Live bus map</h1>
     <p>See where buses are right now, check the next departures from any stop, and plan a trip.</p>
     <a class="btn primary" id="open-map" href="./?full=1" target="_blank" rel="noopener">
-      <svg class="bus" viewBox="0 0 34 22" aria-hidden="true">
-        <g class="puff" fill="#fff"><circle cx="2.5" cy="16.5" r="1.6"/></g>
-        <rect x="4" y="2" width="28" height="15" rx="3" fill="#fff"/>
-        <rect x="7" y="5" width="5" height="5" rx="1" fill="#00703c"/><rect x="14" y="5" width="5" height="5" rx="1" fill="#00703c"/><rect x="21" y="5" width="5" height="5" rx="1" fill="#00703c"/>
-        <path d="M28 5h1.5a1 1 0 0 1 1 1v6H28z" fill="#00703c"/>
-        <rect x="4" y="12" width="28" height="1.6" fill="#7cc243"/>
-        <circle class="wheel" cx="11" cy="17.5" r="3" fill="#1c2a22" stroke="#fff" stroke-width="1.4" stroke-dasharray="2 1.4"/>
-        <circle class="wheel" cx="25" cy="17.5" r="3" fill="#1c2a22" stroke="#fff" stroke-width="1.4" stroke-dasharray="2 1.4"/>
-      </svg>
+      <img class="bus" src="bus-side.png" alt="" width="87" height="24">
       <span class="label">Open live map</span>
       <span class="opening" aria-hidden="true">Opening the map…</span></a>
   </div>
@@ -107,9 +95,7 @@
       a.classList.add("go");
       if (phone) { setTimeout(function () { a.classList.remove("go"); }, 1500); return; }
       e.preventDefault();
-      // Bring the whole map into view on the web page, centered top to bottom, as it opens.
-      try { document.documentElement.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (err) {}
-      if (window.parent !== window) window.parent.postMessage({ type: "gmt-map-center" }, "*"); // (the GMT embed code also listens for this)
+      // (No scrolling the web page: ridegmt.com's tall top banner made that land in the wrong place. The map opens where it is.)
       setTimeout(function () { location.replace(a.href); }, still ? 0 : 600);
     });
     if (!phone) { a.removeAttribute("target"); a.removeAttribute("rel"); }
