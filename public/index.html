@@ -91,9 +91,8 @@
   #panel header { container-type: inline-size; }
   .dir-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 4px; }
   .dir-head h1 { margin: 0 !important; justify-content: center; text-align: center; }
-  #back-to-map { justify-self: start; margin: 0; gap: 2px; padding: 5px 10px 5px 6px; border-radius: 999px; background: #e8f2ec; color: var(--gmt);
-    font-size: .8125rem; font-weight: 700; white-space: nowrap; transition: background .15s ease; }
-  #back-to-map:hover { background: #d5e9dd; } #back-to-map:active { background: #c3dfcd; }
+  #back-to-map { justify-self: start; margin: 0 0 0 -4px; gap: 2px; padding: 4px 4px; color: var(--gmt); font-size: .875rem; font-weight: 700; white-space: nowrap; text-decoration: none; }
+  #back-to-map:hover span { text-decoration: underline; text-underline-offset: 3px; }
   #back-to-map svg { width: 16px; height: 16px; }
   body[data-view=plan] #panel .status-row { justify-content: center; text-align: center; }
   /* Computers: "Back to routes" above, then the title and the live-bus line on the left, like the other views */
@@ -208,7 +207,7 @@
   .pl-fast-tag { font-size: .75rem; font-weight: 700; color: var(--live); }
   .pl-alt-ico { display: inline-flex; vertical-align: -3px; margin-right: 5px; color: var(--gmt); } .pl-alt-ico svg { width: 16px; height: 16px; }
   .pl-nextday { font-size: .75rem; font-weight: 600; color: #9a3412; }
-  .pl-cal { margin: 8px 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; max-width: 300px; }
+  .pl-cal { margin: 8px 0; padding: 10px; border: 1px solid var(--line); border-radius: 4px; background: #fff; max-width: 300px; }
   .pl-cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; } .pl-cal-head strong { flex: 1; text-align: center; font-size: .875rem; }
   .pl-cal-head button { border: 0; background: none; font: inherit; font-size: 1.25rem; width: 28px; height: 28px; border-radius: 4px; cursor: pointer; color: var(--ink); }
   .pl-cal-head button:disabled { color: var(--line); cursor: default; } .pl-cal-head button:hover:not(:disabled) { background: var(--hover); }
@@ -246,7 +245,7 @@
   /* Earlier / Later trips */
   .pl-pager { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 10px 0 8px; }
   .pl-pager button { flex: none; }
-  .pl-pager button { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #c9d3cc; background: #fff; border-radius: 6px; padding: 4px 10px 4px 6px;
+  .pl-pager button { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #c9d3cc; background: #fff; border-radius: 4px; padding: 4px 10px 4px 6px;
     font: inherit; font-size: .75rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
   .pl-pager button[data-page=later] { padding: 4px 6px 4px 10px; }
   .pl-pager button:hover { background: var(--hover); }
@@ -323,10 +322,10 @@
   .tl-move { display: inline-flex; align-items: center; gap: 6px; } .tl-move svg { width: 16px; height: 16px; flex: none; }
   .tl-route { display: flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; margin-bottom: 2px; }
   .tl-ridebox .st-livestat { display: flex; margin: 0 0 2px; }
-  .tl-xfer-box { margin: 2px 0; padding: 7px 9px; border-radius: 6px; background: #fff7e0; border: 1px solid #f0d58a; color: var(--ink); }
+  .tl-xfer-box { margin: 2px 0; padding: 7px 9px; border-radius: 4px; background: #fff7e0; border: 1px solid #f0d58a; color: var(--ink); }
   .tl-xfer-box .tl-move { flex-wrap: wrap; gap: 6px; } .tl-xfer-box .tl-move svg { color: #8a5a00; }
   .tl-xfer-box .st-transfer { margin: 4px 0 0; }
-  .tl-stay-box { display: grid; gap: 3px; margin: -2px 0 2px; padding: 7px 9px; border-radius: 6px; background: #e7f5ec; border: 1px solid #9fd3b2; color: var(--ink); }
+  .tl-stay-box { display: grid; gap: 3px; margin: -2px 0 2px; padding: 7px 9px; border-radius: 4px; background: #e7f5ec; border: 1px solid #9fd3b2; color: var(--ink); }
   .tl-stay-head { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; color: #0a6b33; }
   .tl-stay-msg { font-size: .875rem; line-height: 1.35; } .tl-stay-msg .chip { vertical-align: 1px; margin: 0 1px; }
   .tl-stay-fare { font-size: .75rem; color: var(--muted); }
@@ -460,7 +459,7 @@
     background: var(--ink); color: #fff; border-radius: 4px; padding: 7px 8px 7px 12px; font-size: .875rem; font-weight: 600; box-shadow: 0 1px 3px rgba(20,30,25,.2); }
   #spot-bar[hidden] { display: none; }
   #plan-hint { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 6px; max-width: calc(100% - 120px);
-    background: rgba(255,255,255,.96); color: var(--ink); border-radius: 6px; padding: 6px 14px 6px 10px; font-size: .875rem; font-weight: 600; line-height: 1.3;
+    background: rgba(255,255,255,.96); color: var(--ink); border-radius: 4px; padding: 6px 14px 6px 10px; font-size: .875rem; font-weight: 600; line-height: 1.3;
     box-shadow: 0 1px 4px rgba(20,30,25,.2); pointer-events: none; }
   #plan-hint svg { width: 15px; height: 15px; flex: none; color: var(--gmt); vertical-align: -3px; } #plan-hint span svg { width: 13px; height: 13px; }
   #plan-hint[hidden] { display: none; }
@@ -473,7 +472,7 @@
   .pl-reset button { border-radius: 4px; padding: 4px 8px !important; color: var(--ink) !important; } /* (Trip options and Clear trip look and behave alike) */
   .pl-reset button:hover { background: var(--hover) !important; color: var(--ink); text-decoration: none; } .pl-reset svg { width: 13px; height: 13px; }
   @media (max-width: 640px) { .pl-reset { margin: 12px 0 4px; } .pl-reset button { padding: 6px 4px; font-size: .875rem; } } /* clear of the swap button, easy to tap */
-  @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .75rem; border-radius: 10px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
+  @media (max-width: 640px) { #plan-hint { top: 56px; max-width: calc(100% - 116px); font-size: .75rem; border-radius: 4px; text-align: center; justify-content: center; } } /* centered, clear of the zoom buttons */
   /* iPhone zooms the whole page in when you tap a text box with text under 16px (and doesn't zoom back out), which
      pushes the tray past the screen's edges. 16px boxes on touch screens prevent that. */
   @media (hover: none) and (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
@@ -504,7 +503,7 @@
   .toast.undo { display: flex; align-items: center; gap: 14px; text-align: left; }
   .toast button { border: 0; background: none; color: #9fe0bb; font: inherit; font-weight: 700; padding: 6px 2px; margin: -6px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
   .map-clear { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px;
-    background: #fff; color: var(--ink); border: 0; border-radius: 6px; padding: 8px 14px; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer;
+    background: #fff; color: var(--ink); border: 0; border-radius: 4px; padding: 8px 14px; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer;
     box-shadow: 0 1px 3px rgba(20,30,25,.18), 0 0 0 1px rgba(20,30,25,.08); }
   .map-clear svg { width: 14px; height: 14px; }
   .fs-hint { position: absolute; z-index: 21; transform: translateY(-50%); background: var(--ink); color: #fff; font-size: .875rem; font-weight: 600;
@@ -557,7 +556,7 @@
     background: rgba(0,0,0,.78); color: #b9f6ca; padding: 8px 10px; border-radius: 4px; pointer-events: none; }
   .sp-walkfrom { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; font-size: .75rem; color: var(--muted); } .sp-walkfrom svg { width: 14px; height: 14px; }
   .stop-dir { margin: 0 0 10px; }
-  .dir-btn { display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--gmt); border-radius: 6px; background: #fff; color: var(--gmt);
+  .dir-btn { display: inline-flex; align-items: center; gap: 7px; border: 1.5px solid var(--gmt); border-radius: 3px; /* (square-ish, like the route chips) */ background: #fff; color: var(--gmt);
     padding: 6px 14px 6px 10px; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; box-shadow: 0 1px 2px rgba(20,30,25,.08); }
   .dir-btn svg { width: 16px; height: 16px; flex: none; }
   .dir-btn:hover { background: var(--gmt); color: #fff; } .dir-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -602,14 +601,15 @@
   .pl-pager button::after, .pl-cshare::after, .sp-save::after, .pl-reset button::after, .saved-trip::after, .dir-btn::after { content: ""; position: absolute; inset: -9px -4px; }
   /* Saved stops */
   .sp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-  .sp-actions .dir-btn { margin: 0; padding: 4px 12px 4px 9px; font-size: .875rem; background: var(--gmt); color: #fff; border-color: var(--gmt); }
+  .sp-actions .dir-btn { margin: 0; padding: 5px 14px; font-size: .875rem; background: var(--gmt); color: #fff; border-color: var(--gmt); }
   .sp-actions .dir-btn:hover { background: #005a30; } .sp-actions .dir-btn svg { width: 15px; height: 15px; }
   .sp-actions .sp-save { margin-top: 0; padding: 4px 11px 4px 8px; font-size: .875rem; }
-  /* "Find bus" under a departure: small, quiet, lined up with the destination text */
-  .dep-find { position: relative; display: inline-flex; align-items: center; gap: 4px; margin: -2px 0 6px calc(2.75rem + 8px); padding: 3px 9px 3px 6px;
-    border: 1px solid #b9d6c4; border-radius: 4px; background: #f1f8f3; color: var(--gmt); font: inherit; font-size: .8125rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
-  .dep-find:hover { background: #dcefe3; } .dep-find svg { width: 14px; height: 14px; flex: none; display: block; }
-  .dep-find::after { content: ""; position: absolute; inset: -6px -4px; } /* (a bigger target for fingers) */
+  /* The bus tag beside "Live" (Find bus): the map's bus marker in miniature */
+  .dep-find { position: relative; display: inline-flex; align-items: center; gap: 2px; margin: 0 5px 0 0; padding: 1px 4px 0 3px; border: 0; border-radius: 2px;
+    font: inherit; font-size: .6875rem; font-weight: 800; line-height: 1.35; vertical-align: 1px; cursor: pointer; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
+  .dep-find:hover { filter: brightness(.92); } .dep-find svg { width: 11px; height: 11px; flex: none; display: block; position: relative; top: -.5px; }
+  .dep-find::after { content: ""; position: absolute; inset: -10px -8px; } /* (a bigger target for fingers) */
+  .dep-open { all: unset; display: block; cursor: pointer; overflow-wrap: anywhere; } .dep-open:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
   .sp-save { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 0; background: none; border-radius: 4px; padding: 2px 10px 2px 7px;
     font: inherit; font-size: .75rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .sp-save svg { width: 14px; height: 14px; } .sp-save[aria-pressed=true] { color: #7a5000; }
@@ -627,7 +627,7 @@
     font: inherit; font-size: .875rem; font-weight: 700; color: var(--ink); cursor: pointer; position: relative; margin-bottom: 6px; }
   .pl-recent-btn:hover { background: var(--hover); } .pl-recent-btn svg { width: 15px; height: 15px; color: var(--muted); }
   .pl-recent-btn[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
-  .pl-recent-n { min-width: 18px; padding: 0 5px; border-radius: 999px; background: var(--chip-bg); font-size: .75rem; text-align: center; }
+  .pl-recent-n { min-width: 18px; padding: 0 5px; border-radius: 3px; background: var(--chip-bg); font-size: .75rem; text-align: center; }
   .pl-recent-btn::after { content: ""; position: absolute; inset: -5px -2px; } .pl-recent-h { margin: 0 0 6px; font-size: .875rem; font-weight: 700; color: var(--ink); }
   .pl-again { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin-bottom: 6px; padding: 6px 10px; text-align: left; border: 1px solid var(--line);
     border-radius: 4px; background: #fff; font: inherit; color: var(--ink); cursor: pointer; }
@@ -654,7 +654,8 @@
   .saved li:hover { background: var(--hover); }
   .saved-trip { display: inline-flex; margin-top: 6px; align-items: center; gap: 3px; border: 0; background: none; border-radius: 4px;
     padding: 2px 8px 2px 6px; font: inherit; font-size: .75rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
-  .saved-trip:hover { background: var(--hover); } .saved-trip svg { width: 13px; height: 13px; }
+  .saved-trip { font-size: .8125rem; padding: 2px 4px; margin-left: -4px; }
+  .saved-trip:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
   .saved-stop .saved-name { padding-right: 0; }
   .saved-stop { width: 100%; display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: 4px; background: #fff; padding: 8px 10px; font: inherit; cursor: pointer; }
   .saved-stop:hover { background: var(--hover); }
@@ -702,7 +703,6 @@
   .pop ol li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); font-size: .875rem; }
   .pop ol li:first-child { border-top: 0; }
   .pop ol li.dep-li { display: block; padding: 0; }
-  .pop ol li.dep-li > .dep-row > .chip { min-width: 2.75rem; box-sizing: border-box; justify-content: center; text-align: center; } /* (one width, so "Find bus" lines up under the words) */
   .pop ol li.dep-li > .dep-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; }
   .pop .when { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .pop .when small { display: block; font-weight: 400; font-size: .75rem; color: var(--faint); }
@@ -734,16 +734,13 @@
   .pop-actions { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 8px; }
   /* A bus's card: where it's headed, its status, and one button to follow it */
   .pb-status { margin: 4px 0 4px; font-size: .875rem; line-height: 1.35; color: var(--ink); }
-  .pop .pb-follow { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 36px; margin-top: 2px; padding: 0 12px;
-    border: 1px solid #b9d6c4; border-radius: 6px; background: #e8f2ec; color: var(--gmt); font: inherit; font-size: .875rem; font-weight: 700; line-height: 1; cursor: pointer; }
-  .pop .pb-follow:hover { background: #d5e9dd; } .pop .pb-follow:active { background: #c3dfcd; }
-  .pop .pb-follow svg { width: 16px; height: 16px; flex: none; display: block; }
-  .pop .pb-follow span { display: block; padding-top: 2px; } /* (Overpass sits a little high; this centers it on the icon) */
+  .pop .pb-follow { display: block; width: 100%; min-height: 34px; margin-top: 4px; padding: 7px 12px 5px; border: 0; border-radius: 3px; background: var(--gmt); color: #fff;
+    font: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  .pop .pb-follow:hover { background: #005a30; }
   .fb-sub { margin: 2px 0 0; font-size: .875rem; color: var(--muted); }
-  .fb-center { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; padding: 6px 12px; border: 1px solid #c9d3cc; border-radius: 999px; background: #fff;
-    font: inherit; font-size: .875rem; font-weight: 700; color: var(--gmt); cursor: pointer; } .fb-center:hover { background: var(--hover); } .fb-center svg { width: 16px; height: 16px; }
+  .fb-center { display: inline-block; margin: 0 0 8px -4px; padding: 4px; border: 0; background: none; font: inherit; font-size: .875rem; font-weight: 700; color: var(--gmt); cursor: pointer; }
+  .fb-center:hover { text-decoration: underline; text-underline-offset: 3px; }
   .fb-center[hidden] { display: none; }
-  .fb-center { line-height: 1; } .fb-center svg { display: block; flex: none; } .fb-center span { display: block; padding-top: 2px; }
   .trip-etas .fb-tag { display: block; font-style: normal; font-size: .8125rem; font-weight: 600; color: var(--gmt); }
   #stop-panel h2.fb-title { display: flex; align-items: flex-start; gap: 8px; font-size: 1.125rem; overflow-wrap: anywhere; } /* long names wrap beside the route number */
   #stop-panel h2.fb-title .chip { flex: none; margin-top: 1px; } #stop-panel .sp-titles { min-width: 0; }
@@ -2252,7 +2249,7 @@ async function showNearby(here, title, onlyRoutes, place) {
   openStopId = nearbyKey; navCommit();
   const coords = place?.pinned ? `<p class="sp-coords">${here[1].toFixed(4)}, ${here[0].toFixed(4).replace("-", "−")}</p>` : "";
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}<div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(title)}</h2>${coords}
-        ${place?.label || place?.pinned ? `<div class="sp-actions"><button type="button" class="dir-btn" id="near-dir">${ICON.directions}Directions</button></div>` : ""}</div>
+        ${place?.label || place?.pinned ? `<div class="sp-actions"><button type="button" class="dir-btn" id="near-dir">Directions</button></div>` : ""}</div>
       <button type="button" class="sp-close" aria-label="Close">×</button></div>
     <div class="sp-body"><div class="pop">
       ${farOnly ? `<p class="near-far">No stops within a 15-minute walk. The nearest:</p>` : ""}
@@ -3292,7 +3289,7 @@ map.on("click", (e) => {
     html = `<div class="pop"><h2>${chip(r)} ${esc(p.headsign ? niceDest(p.headsign) : r.long_name)}</h2>
       ${leaving ? `<p class="pb-status">${boarding ? `<strong>Now boarding</strong> at Downtown Transit Center. Leaves at ${esc(depLabel)}.` : `<strong>Leaving soon</strong>, at ${esc(depLabel)}. Waiting at the stop, not boarding yet.`}</p>` : ""}
       <p class="sub">${busName(p)}, updated ${ago < 60 ? ago + " sec" : Math.round(ago / 60) + " min"} ago</p>
-      <button type="button" class="pb-follow" data-follow>${ICON.locate}<span>Follow this bus</span></button></div>`;
+      <button type="button" class="pb-follow" data-follow>Follow this bus</button></div>`;
   } else if (f.layer.id === "route-lines") {
     const r = routes[p.route_id];
     highlight([r.route_id]);
@@ -3637,7 +3634,7 @@ function buildSystemPanel() {
         <button type="button" data-map="frequency" aria-pressed="${view === "frequency"}">Frequency</button>
         <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button>
         <button type="button" data-map="timelapse" aria-pressed="${view === "timelapse"}">Time-lapse</button></div>` : ""}
-      ${view === "routes" ? `<div class="search-row">${searchBox(true, null, "Search")}<button type="button" class="dir-btn dir-home" id="go-directions">${ICON.directions}Directions</button></div>` : ""}</header>
+      ${view === "routes" ? `<div class="search-row">${searchBox(true, null, "Search")}<button type="button" class="dir-btn dir-home" id="go-directions">Directions</button></div>` : ""}</header>
     ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes");
   if (view === "reach") wireReach();
   if (view === "timelapse") wireTimelapse();
@@ -3962,7 +3959,7 @@ function showStop(id, fly) {
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], id]);
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}
       <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2>
-        <div class="sp-actions">${String(id).startsWith("temp:") ? "" : `<button type="button" class="dir-btn" data-dir-stop="${esc(id)}">${ICON.directions}Directions</button>`}${saveStopBtn(id)}</div></div>
+        <div class="sp-actions">${String(id).startsWith("temp:") ? "" : `<button type="button" class="dir-btn" data-dir-stop="${esc(id)}">Directions</button>`}${saveStopBtn(id)}</div></div>
       <button type="button" class="sp-close" aria-label="Close stop details">×</button></div>
     <div class="sp-body"><div class="pop"><h3 class="sp-sub">Next departures</h3><p class="none">Loading arrivals…</p></div></div>`;
   revealStopPanel();
@@ -4017,7 +4014,7 @@ function savedStopsHtml() {
   return `<section id="saved-stops" class="saved" aria-label="Saved stops"><h2 class="saved-h">${ICON.star}Saved stops</h2><ul>${list.map((id) =>
     `<li><button type="button" class="saved-stop" data-open-stop="${esc(id)}"><span class="saved-name">${esc(stopsById[id].name)}</span>
       <span class="saved-next" data-next-for="${esc(id)}">${savedNext.get(id) || `<span class="saved-none">Loading…</span>`}</span></button>
-      <button type="button" class="saved-trip" data-trip-from="${esc(id)}" aria-label="Plan a trip from ${esc(stopsById[id].name)}">${ICON.directions}Trip from here</button></li>`).join("")}</ul></section>`;
+      <button type="button" class="saved-trip" data-trip-from="${esc(id)}" aria-label="Plan a trip from ${esc(stopsById[id].name)}">Trip from here ›</button></li>`).join("")}</ul></section>`;
 }
 const savedNext = new Map(); // stop -> last shown departures (so a redraw never flashes "Loading…")
 let savedSeq = 0;
@@ -4110,11 +4107,11 @@ async function noteContinuations(body) {
 }
 async function toggleTripEtas(row) {
   const next = belowRow(row).nextElementSibling;
-  if (next?.classList.contains("trip-etas-row")) { next.remove(); row.setAttribute("aria-expanded", "false"); openTripEtas = null; return; }
+  if (next?.classList.contains("trip-etas-row")) { next.remove(); setTripOpen(row, false); openTripEtas = null; return; }
   const html = await tripEtasHtml(row); if (!html || !row.isConnected) return;
   if (belowRow(row).nextElementSibling?.classList.contains("trip-etas-row")) return; // (a double tap)
   belowRow(row).insertAdjacentHTML("afterend", html);
-  row.setAttribute("aria-expanded", "true"); openTripEtas = row.dataset.trip;
+  setTripOpen(row, true); openTripEtas = row.dataset.trip;
   if (isPhone() && stopPanel.dataset.snap !== "open") snapSheet(stopPanel, "open"); // phones: room for the list
   setTimeout(() => scrollWithin(row, "start"), 250); // scroll the panel only, never the page around an embed
 }
@@ -4138,12 +4135,17 @@ stopPanel.addEventListener("click", (e) => { // service alerts inside a stop's p
   const li = e.target.closest?.(".al-click"); if (!li || e.target.closest("a")) return;
   focusAlertRoutes(li.dataset.routes.split(","));
 });
-stopPanel.addEventListener("click", (e) => { const r = e.target.closest?.(".dep-row[data-trip]"); if (r) toggleTripEtas(r); });
-stopPanel.addEventListener("keydown", (e) => { const r = e.target.closest?.(".dep-row[data-trip]"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleTripEtas(r); } });
+// The whole row opens the trip's times for a mouse or finger; keyboards use the destination (a real button).
+stopPanel.addEventListener("click", (e) => { if (e.target.closest?.(".dep-find")) return; const r = e.target.closest?.(".dep-row[data-trip]"); if (r) toggleTripEtas(r); });
 // "Find bus": a small button under each departure whose bus is on the map. The map moves to show this stop and that
 // bus together, above the tray (handy with the stop's tray pulled down on a phone).
 const busForTrip = (trip, route) => lastBuses?.features.find((f) => String(f.properties.trip_id) === String(trip) && String(f.properties.route_id) === String(route));
-const belowRow = (row) => (row.nextElementSibling?.classList.contains("dep-find") ? row.nextElementSibling : row); // (a trip's times go under its Find bus)
+const belowRow = (row) => row; // (a trip's times go right under its row)
+// "Find bus" is the bus itself: the same route-colored tag as the bus on the map, beside "Live". Tap it to see the bus.
+const busTag = (a) => { const r = routes[a.route_id] || {};
+  return `<button type="button" class="dep-find" data-find-trip="${esc(a.trip)}" data-find-route="${esc(a.route_id)}" title="Find bus" aria-label="Find bus: show this Route ${esc(r.short_name || "")} bus on the map"
+    style="background:${esc(r.color || "#0b6b3a")};color:${esc(readableOn(r.color || "#0b6b3a", r.text_color || "#fff"))}">${ICON.busSolid}${esc(r.short_name || "")}</button>`; };
+const setTripOpen = (row, on) => row.querySelector(".dep-open")?.setAttribute("aria-expanded", String(on));
 function findStopBus(id, trip, route) {
   const f = busForTrip(trip, route), s = stopsById[id];
   if (!f || !s) { haptic("warn"); document.getElementById("announce").textContent = "That bus isn’t reporting its location right now."; return; }
@@ -4177,7 +4179,7 @@ function startFollow2D(p) {
   openStopId = "bus:" + p.id;
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span><div class="sp-titles"><h2 id="sp-title" class="fb-title" tabindex="-1">${chip(r)}<span>${esc(niceDest(p.headsign) || r.long_name || "")}</span></h2>
       <p class="fb-sub" id="fb-sub">Following ${busName(p).replace(">Bus ", ">bus ")}</p></div><button type="button" class="sp-close" aria-label="Stop following this bus">×</button></div>
-    <div class="sp-body"><button type="button" class="fb-center" id="fb-center" hidden>${ICON.locate}<span>Back to the bus</span></button><div id="fb-stops"><p class="none">Loading its stops…</p></div></div>`;
+    <div class="sp-body"><button type="button" class="fb-center" id="fb-center" hidden>Back to the bus ›</button><div id="fb-stops"><p class="none">Loading its stops…</p></div></div>`;
   revealStopPanel();
   document.getElementById("wrap").classList.add("stop-open"); map.resize();
   stopPanel.querySelector(".sp-close").onclick = () => { haptic(); stopNav = []; closeStop(); };
@@ -4313,13 +4315,14 @@ stopPanel.addEventListener("scroll", () => (spScrolledAt = performance.now()), {
 // Which control has keyboard focus, so a live update can put focus back on the same one (screen readers stay put).
 function focusKeyIn(root) {
   const el = document.activeElement; if (!el || !root.contains(el)) return null;
-  if (el.matches(".dep-row[data-trip]")) return { sel: ".dep-row[data-trip]", trip: el.dataset.trip };
+  if (el.matches(".dep-open")) return { sel: ".dep-row[data-trip] .dep-open", trip: el.closest(".dep-row").dataset.trip };
+  if (el.matches(".dep-find")) return { sel: ".dep-find", trip: el.dataset.findTrip, find: true };
   if (el.id) return { sel: "#" + CSS.escape(el.id) };
   if (el.matches("summary")) return { sel: "details > summary", text: el.textContent.trim() };
   return null;
 }
 function refocus(root, k) {
-  const el = [...root.querySelectorAll(k.sel)].find((x) => (k.trip ? x.dataset.trip === k.trip : k.text ? x.textContent.trim() === k.text : true));
+  const el = [...root.querySelectorAll(k.sel)].find((x) => (k.find ? x.dataset.findTrip === k.trip : k.trip ? x.closest(".dep-row")?.dataset.trip === k.trip : k.text ? x.textContent.trim() === k.text : true));
   el?.focus({ preventScroll: true });
 }
 // Phones: opening a section (About, Ridership) in a half-height panel raises the panel so the section can be read.
@@ -4356,7 +4359,7 @@ async function refreshPopup(announce) {
     await noteContinuations(next);
     const r = openTripEtas && [...next.querySelectorAll(".dep-row[data-trip]")].find((x) => x.dataset.trip === openTripEtas);
     const etas = r ? await tripEtasHtml(r) : null;
-    if (etas) { belowRow(r).insertAdjacentHTML("afterend", etas); r.setAttribute("aria-expanded", "true"); } else openTripEtas = null;
+    if (etas) { belowRow(r).insertAdjacentHTML("afterend", etas); setTripOpen(r, true); } else openTripEtas = null;
   } catch (e) { // show something useful rather than leaving "Loading arrivals..." up
     noteError("stop panel", e);
     try { next.innerHTML = stopHtml(stopsById[id], "error", null, false); }
@@ -4405,10 +4408,9 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   else if (arrivals === "error") body = `<p class="none">Arrival times are unavailable right now.</p>`;
   else if (!arrivals.length) body = `<p class="none">No more buses scheduled at this stop today.</p>`;
   const short = isPhone() && !stopMore && Array.isArray(arrivals) && arrivals.length > 0; // phones: just the next 3 at first
-  if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-li"><div class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}" role="button" tabindex="0" aria-expanded="false" title="Show this trip's times at each stop"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
-      <span>${esc(a.headsign ? "To " + a.headsign : "")}</span>
-      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small></span></div>${a.trip && busForTrip(a.trip, a.route_id)
-        ? `<button type="button" class="dep-find" data-find-trip="${esc(a.trip)}" data-find-route="${esc(a.route_id)}" aria-label="Find this Route ${esc(routes[a.route_id]?.short_name || "")} bus on the map">${ICON.bus}Find bus</button>` : ""}</li>`).join("")}</ol>`;
+  if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-li"><div class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
+      ${a.trip ? `<button type="button" class="dep-open" aria-expanded="false" title="Show this trip's times at each stop">${esc(a.headsign ? "To " + a.headsign : "This trip")}</button>` : `<span>${esc(a.headsign ? "To " + a.headsign : "")}</span>`}
+      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.trip && busForTrip(a.trip, a.route_id) ? busTag(a) : ""}${a.live ? "Live" : "Scheduled"}</small></span></div></li>`).join("")}</ol>`;
 
   const feats = [];
   if (s.ada_pad === "yes") feats.push(["wheelchair", "ADA boarding pad"]);
@@ -6630,10 +6632,10 @@ const dayEpoch = (secs) => {
 const REPORT_EMAIL = "planning@ridegmt.com";
 function reportFooter() {
   return `<footer class="report"><p>Times and trip plans are estimates.</p>
-    <p><a href="mailto:${REPORT_EMAIL}" class="report-link" target="_blank" rel="noopener">${ICON.mail}Report a problem with this map</a>
+    <p><a href="mailto:${REPORT_EMAIL}" class="report-link" target="_blank" rel="noopener">Report a problem with this map</a>
       <span class="report-addr">${REPORT_EMAIL}</span></p>
-    ${mobileOS() && !installedApp() ? `<p><button type="button" class="report-link home-add" id="home-add">${ICON.plus}Add this map to your home screen</button></p>` : ""}
-    ${transitAppUrl ? `<p><a href="${esc(transitAppUrl)}" class="report-link" target="_blank" rel="noopener">${ICON.phone}On your phone? Get the Transit app ↗</a></p>` : ""}</footer>`;
+    ${mobileOS() && !installedApp() ? `<p><button type="button" class="report-link home-add" id="home-add">Add this map to your home screen</button></p>` : ""}
+    ${transitAppUrl ? `<p><a href="${esc(transitAppUrl)}" class="report-link" target="_blank" rel="noopener">On your phone? Get the Transit app ↗</a></p>` : ""}</footer>`;
 }
 document.addEventListener("click", (e) => {
   const a = e.target.closest?.(".report-link"); if (!a || !a.href?.startsWith("mailto:")) return;
@@ -6939,6 +6941,7 @@ function esc(v) { return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&am
 
 const svg = (d, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  busSolid: svg('<path fill-rule="evenodd" d="M6 2h12a3 3 0 0 1 3 3v12a2 2 0 0 1-1 1.7V21h-3v-2H7v2H4v-2.3A2 2 0 0 1 3 17V5a3 3 0 0 1 3-3zM6 5v6h12V5zm1.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>', true), // (the bus on the map's markers)
   live: svg('<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
   bus: svg('<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>'),
   food: svg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1 3 3.5 3"/>'),
