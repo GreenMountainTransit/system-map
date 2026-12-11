@@ -604,11 +604,11 @@
   .sp-actions .dir-btn { margin: 0; padding: 5px 14px; font-size: .875rem; background: var(--gmt); color: #fff; border-color: var(--gmt); }
   .sp-actions .dir-btn:hover { background: #005a30; } .sp-actions .dir-btn svg { width: 15px; height: 15px; }
   .sp-actions .sp-save { margin-top: 0; padding: 4px 11px 4px 8px; font-size: .875rem; }
-  /* The bus tag beside "Live" (Find bus): the map's bus marker in miniature */
-  .dep-find { position: relative; display: inline-flex; align-items: center; gap: 2px; margin: 0 5px 0 0; padding: 1px 4px 0 3px; border: 0; border-radius: 2px;
-    font: inherit; font-size: .6875rem; font-weight: 800; line-height: 1.35; vertical-align: 1px; cursor: pointer; box-shadow: 0 0 0 1px rgba(0,0,0,.12); }
-  .dep-find:hover { filter: brightness(.92); } .dep-find svg { width: 11px; height: 11px; flex: none; display: block; position: relative; top: -.5px; }
-  .dep-find::after { content: ""; position: absolute; inset: -10px -8px; } /* (a bigger target for fingers) */
+  /* "Find live bus": a small green text link under "Live" */
+  .dep-find { position: relative; display: block; margin: 1px 0 0 auto; padding: 0; border: 0; background: none; font: inherit; font-size: .75rem; font-weight: 700; line-height: 1.3;
+    color: var(--gmt); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; }
+  .dep-find:hover { color: #005a30; }
+  .dep-find::after { content: ""; position: absolute; inset: -8px -6px; } /* (a bigger target for fingers) */
   .dep-open { all: unset; display: block; cursor: pointer; overflow-wrap: anywhere; } .dep-open:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
   .sp-save { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 0; background: none; border-radius: 4px; padding: 2px 10px 2px 7px;
     font: inherit; font-size: .75rem; font-weight: 700; color: var(--muted); cursor: pointer; }
@@ -715,8 +715,8 @@
   .feats li.no { background: #f7efe9; color: #7a3b22; } .feats li.no .ico { color: #a3361b; }
   .pop details { margin-top: 8px; font-size: .875rem; }
   .pop summary { cursor: pointer; color: var(--gmt); font-weight: 600; }
-  .pop .about { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin-top: 8px; align-items: start; }
-  .pop .about p { margin: 0 0 6px; line-height: 1.4; } .pop .about .f { color: var(--muted); font-size: .75rem; display: block; }
+  .pop .about { margin-top: 8px; } .pop .about .ab-route { margin: 0 0 12px; }
+  .pop .about p { margin: 0 0 3px; line-height: 1.4; } .pop .about .ab-name { font-weight: 700; } .pop .about .ab-svc { color: var(--muted); font-size: .875rem; }
   .pop .src { font-size: .75rem; color: var(--faint); margin: 8px 0 0; }
 
   /* ---------- basemap picker ---------- */
@@ -3830,37 +3830,7 @@ function summary(list) {
 const stopPanel = document.getElementById("stop-panel");
 stopPanel.addEventListener("click", (e) => e.stopPropagation());
 stopPanel.addEventListener("pointerup", (e) => e.stopPropagation());
-// From a stop's About routes panel, show the currently reporting buses on that route.
-stopPanel.addEventListener("click", async (e) => {
-  const btn = e.target.closest("[data-stop-route]");
-  if (!btn) return;
-  const rid = btn.dataset.stopRoute;
-  if (!routes[rid]) return;
-  if (!routeParam && view === "routes") {
-    hidden = new Set(Object.keys(routes).filter((id) => id !== rid)); picking = true;
-    stopFocus = null; buildSystemPanel.sync?.(); applyFilters(); refreshBuses();
-  }
-  const vehicles = (lastBuses?.features || []).filter((f) => f.properties?.route_id === rid &&
-    f.geometry?.type === "Point" && Number.isFinite(f.geometry.coordinates?.[0]) && Number.isFinite(f.geometry.coordinates?.[1]));
-  // The bus that will NEXT reach this stop: match the stop's upcoming arrivals on this route to live buses by trip;
-  // otherwise the nearest live bus on the route. Frame that bus and the stop together.
-  const stopC = stopsById[openStopId]?.coords;
-  let bus = null;
-  if (stopC && vehicles.length) {
-    const arr = await GMTLive.arrivals({ stop: openStopId, only: [rid] }).catch(() => null);
-    for (const a of (arr?.arrivals?.[openStopId] || []).filter((x) => !x.past).sort((x, y) => x.time - y.time)) {
-      bus = vehicles.find((v) => String(v.properties.trip_id) === String(a.trip)); if (bus) break;
-    }
-    bus ||= vehicles.reduce((b, v) => (!b || meters(v.geometry.coordinates, stopC) < meters(b.geometry.coordinates, stopC) ? v : b), null);
-  }
-  if (bus && stopC) {
-    const b = new mapboxgl.LngLatBounds(stopC, stopC); b.extend(bus.geometry.coordinates);
-    map.fitBounds(b, { padding: panelPad(), maxZoom: 16, duration: reduceMotion ? 0 : 700 });
-  } else { const features = (linesData?.features || []).filter((f) => f.properties?.route_id === rid); if (features.length) fitTo(features, true); }
-  document.getElementById("announce").textContent = vehicles.length
-    ? `Showing the next Route ${routes[rid].short_name} bus coming to this stop.`
-    : `Showing Route ${routes[rid].short_name}; no live buses currently reporting on this route.`;
-});
+
 
 // From a "Service near…" list to one of its stops: the walking route there on the map (along streets), and the walk
 // time under the stop's name. The marker stays put. Cleared when the stop closes.
@@ -4141,10 +4111,8 @@ stopPanel.addEventListener("click", (e) => { if (e.target.closest?.(".dep-find")
 // bus together, above the tray (handy with the stop's tray pulled down on a phone).
 const busForTrip = (trip, route) => lastBuses?.features.find((f) => String(f.properties.trip_id) === String(trip) && String(f.properties.route_id) === String(route));
 const belowRow = (row) => row; // (a trip's times go right under its row)
-// "Find bus" is the bus itself: the same route-colored tag as the bus on the map, beside "Live". Tap it to see the bus.
-const busTag = (a) => { const r = routes[a.route_id] || {};
-  return `<button type="button" class="dep-find" data-find-trip="${esc(a.trip)}" data-find-route="${esc(a.route_id)}" title="Find bus" aria-label="Find bus: show this Route ${esc(r.short_name || "")} bus on the map"
-    style="background:${esc(r.color || "#0b6b3a")};color:${esc(readableOn(r.color || "#0b6b3a", r.text_color || "#fff"))}">${ICON.busSolid}${esc(r.short_name || "")}</button>`; };
+// "Find live bus": small words under "Live" when that departure's bus is on the map. Tap them to see the bus.
+const busTag = (a) => `<button type="button" class="dep-find" data-find-trip="${esc(a.trip)}" data-find-route="${esc(a.route_id)}" aria-label="Find live bus: show this Route ${esc(routes[a.route_id]?.short_name || "")} bus on the map">Find live bus</button>`;
 const setTripOpen = (row, on) => row.querySelector(".dep-open")?.setAttribute("aria-expanded", String(on));
 function findStopBus(id, trip, route) {
   const f = busForTrip(trip, route), s = stopsById[id];
@@ -4410,7 +4378,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   const short = isPhone() && !stopMore && Array.isArray(arrivals) && arrivals.length > 0; // phones: just the next 3 at first
   if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-li"><div class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
       ${a.trip ? `<button type="button" class="dep-open" aria-expanded="false" title="Show this trip's times at each stop">${esc(a.headsign ? "To " + a.headsign : "This trip")}</button>` : `<span>${esc(a.headsign ? "To " + a.headsign : "")}</span>`}
-      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.trip && busForTrip(a.trip, a.route_id) ? busTag(a) : ""}${a.live ? "Live" : "Scheduled"}</small></span></div></li>`).join("")}</ol>`;
+      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small>${a.trip && busForTrip(a.trip, a.route_id) ? busTag(a) : ""}</span></div></li>`).join("")}</ol>`;
 
   const feats = [];
   if (s.ada_pad === "yes") feats.push(["wheelchair", "ADA boarding pad"]);
@@ -4430,8 +4398,10 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
 
   const rs = (routeParam ? [routeParam] : (todayStopRoutesCache.get(s.stop_id) || s.routes)).map((id) => routes[id]).filter(Boolean);
   const rider = ridershipHtml(s);
-  const about = `<details><summary>About ${rs.length === 1 ? "this route" : `these ${rs.length} routes`}</summary><div class="about">${rs.map((r) =>
-    `<button type="button" class="sp-route-focus" data-stop-route="${esc(r.route_id)}" title="Find a live bus on Route ${esc(r.short_name)}">${chip(r)} Find live bus</button><p><strong>${esc(r.long_name)}</strong>${r.description ? `. ${esc(r.description)}` : ""}<span class="f">${esc(freqText(r))}</span></p>`).join("")}</div></details>`;
+  const about = `<details><summary>About ${rs.length === 1 ? "this route" : `these ${rs.length} routes`}</summary><div class="about">${rs.map((r) => { // plain words: the route, what it does, when and how often
+    const [days, ...rest] = String(freqText(r) || "").split(/\s+[·∙]\s+/), more = rest.join(", ");
+    return `<div class="ab-route"><p class="ab-name">Route ${esc(r.short_name)} ${esc(r.long_name)}</p>${r.description ? `<p>${esc(r.description)}</p>` : ""}
+      ${days ? `<p class="ab-svc">${esc(days)}${more ? `<br>${esc(more.charAt(0).toUpperCase() + more.slice(1))}` : ""}</p>` : ""}</div>`; }).join("")}</div></details>`;
   const seeAll = arrivals === "error" ? "" : `<button type="button" id="see-all" class="see-all" aria-expanded="${showAllTimes}">${showAllTimes ? "Hide all times" : "See all times today"}</button>${showAllTimes ? allTimesHtml(allTimes) : ""}`;
   // Say where the times come from, so riders (and staff) can tell live predictions from the timetable.
   const source = arrivals === null || arrivals === "error" ? ""
@@ -6941,7 +6911,6 @@ function esc(v) { return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&am
 
 const svg = (d, fill) => `<svg viewBox="0 0 24 24" fill="${fill ? "currentColor" : "none"}" stroke="${fill ? "none" : "currentColor"}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ICON = {
-  busSolid: svg('<path fill-rule="evenodd" d="M6 2h12a3 3 0 0 1 3 3v12a2 2 0 0 1-1 1.7V21h-3v-2H7v2H4v-2.3A2 2 0 0 1 3 17V5a3 3 0 0 1 3-3zM6 5v6h12V5zm1.5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>', true), // (the bus on the map's markers)
   live: svg('<circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
   bus: svg('<rect x="5" y="3" width="14" height="15" rx="3"/><path d="M5 11h14M8 18v3M16 18v3"/><circle cx="8.5" cy="14.5" r="1" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="1" fill="currentColor" stroke="none"/>'),
   food: svg('<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3.5 3.5-3.5 7 0 2 1 3 3.5 3"/>'),
