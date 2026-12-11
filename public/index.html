@@ -4129,8 +4129,8 @@ async function tripEtasHtml(row) {
   const base = days.reduce((b, d) => (Math.abs(d + t.st[i][1] - t0) < Math.abs(b + t.st[i][1] - t0) ? d : b));
   const delay = live ? t0 - (base + t.st[i][1]) : 0;
   const cont = await continuation(t, rid);
-  const endNote = cont ? `the bus ${esc(continuesText(cont))}` : "end of line";
-  const rows = t.st.slice(i).map(([sid, sec], k, arr) => `<li class="${k === 0 ? "here" : k === arr.length - 1 ? "end" : ""}"><span class="te-time">${clock(base + sec + delay)}</span><span>${esc(stopsById[sid]?.name || "Stop")}${k === arr.length - 1 ? `<em class="fb-tag">${endNote.charAt(0).toUpperCase() + endNote.slice(1)}</em>` : ""}</span></li>`).join("");
+  const endNote = cont ? `then ${esc(continuesText(cont))}` : "End of line"; // (the same words as the departure above)
+  const rows = t.st.slice(i).map(([sid, sec], k, arr) => `<li class="${k === 0 ? "here" : k === arr.length - 1 ? "end" : ""}"><span class="te-time">${clock(base + sec + delay)}</span><span>${esc(stopsById[sid]?.name || "Stop")}${k === arr.length - 1 ? `<em class="fb-tag">${endNote}</em>` : ""}</span></li>`).join("");
   return `<div class="trip-etas-row"><p class="te-note">${live ? "Live times" : "Scheduled times"} for this trip:</p><ol class="trip-etas" style="--rc:${esc(routes[rid]?.color || "#0b6b3a")}">${rows}</ol></div>`;
 }
 // Listened for on the stop panel itself: the panel stops clicks from reaching the page (see stopPanel listeners).
@@ -4217,9 +4217,14 @@ async function follow2DStops() {
   const now = Date.now() / 1000, next = list.findIndex((x) => x.time >= now - 30);
   if (next < 0) { el().innerHTML = `<p class="none">This bus has finished its trip.</p>`; return; }
   const live = list[next].live, rest = list.slice(next), color = routes[fol.route]?.color || "#0b6b3a";
+  // As in a stop's trip times: if the bus carries on as another trip (same route or another), say so at the last stop.
+  let cont = null;
+  try { const sched = await GMTLive.data(`sched/${encodeURIComponent(fol.route)}.json`); cont = await continuation(sched.find((x) => x.t === fol.trip), fol.route); } catch {}
+  if (follow2D !== fol || !el()) return;
+  const endNote = cont ? `then ${esc(continuesText(cont))}` : "End of line"; // (the same words as the stop's departures)
   el().innerHTML = `<p class="te-note">${live ? "Live times" : "Scheduled times"} for this bus:</p>
     <ol class="trip-etas fb-list" style="--rc:${esc(color)}">${rest.map((x, k) => `<li class="${k === 0 ? "here" : k === rest.length - 1 ? "end" : ""}">
-      <span class="te-time">${k === 0 && x.time - now < 60 ? "Now" : clock(x.time)}</span><span>${esc(x.name)}${k === 0 ? `<em class="fb-tag">Next stop</em>` : k === rest.length - 1 ? `<em class="fb-tag">End of line</em>` : ""}</span></li>`).join("")}</ol>`;
+      <span class="te-time">${k === 0 && x.time - now < 60 ? "Now" : clock(x.time)}</span><span>${esc(x.name)}${k === 0 ? `<em class="fb-tag">Next stop</em>` : k === rest.length - 1 ? `<em class="fb-tag">${endNote}</em>` : ""}</span></li>`).join("")}</ol>`;
 }
 function endFollow2D() {
   if (!follow2D) return;
