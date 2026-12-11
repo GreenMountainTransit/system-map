@@ -779,7 +779,7 @@
   .rd-big { font-size: 1.7rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
   .rd-when { font-size: .75rem; color: var(--faint); }
   .rd-chg { font-size: .875rem; font-weight: 700; font-variant-numeric: tabular-nums; } .rd-chg span { font-weight: 400; color: var(--muted); }
-  .rd-line { display: block; width: 100%; height: auto; margin-top: 6px; touch-action: none; cursor: crosshair; overflow: visible; }
+  .rd-line { display: block; width: 100%; height: auto; margin-top: 6px; touch-action: pan-y; cursor: crosshair; overflow: visible; } /* (up and down still scroll or move the tray) */
   .rd-path { fill: none; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
   .rd-base { stroke: #c9d3cc; stroke-width: 1; stroke-dasharray: 2 3; }
   .rd-cursor { stroke: #8a978f; stroke-width: 1; }
@@ -4429,7 +4429,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   if (short) return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}
     <button type="button" id="sp-more" class="see-all">More times and stop details</button></div>`;
   return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
-    ${n && (n.food || n.shopping || n.restroom) ? `<p class="src">Within a 3-minute walk. Places from OpenStreetMap.</p>` : ""}</div>`;
+</div>`;
 }
 
 // ---------- service alerts and detours (need the relay) ----------
@@ -6284,7 +6284,7 @@ function ridershipHtml(s) {
   const ranks = routeIds.map((id) => [routes[id], routeRank(s.stop_id, id)]).filter(([, r]) => r);
   return `<details class="rd-box" id="rider-box" ${riderOpen ? "open" : ""}><summary>Ridership</summary>
     <div class="rd-stats">
-      <div><strong class="rd-avg">${fmtN(avg)}</strong><span class="rd-avg-label">boardings a month (avg., past 12 months)</span></div>
+      <div><strong class="rd-avg">${fmtN(avg)}</strong><span class="rd-avg-label">boardings a month on average, past 12 months</span></div>
       <div><strong>#${sr.st.rank}</strong><span>of ${fmtN(ridershipData.of)} GMT stops</span></div>
     </div>
     ${ranks.length ? `<ul class="rd-ranks">${ranks.map(([r, k]) => `<li>${chip(r)}<span><b>#${k.rank}</b> of ${k.of} stops on this route</span></li>`).join("")}</ul>` : ""}
@@ -6368,7 +6368,7 @@ function wireRidership(root, s) {
     // Keep the average tile in step with the range too.
     const avgEl = box.querySelector(".rd-avg"), avgLabel = box.querySelector(".rd-avg-label");
     if (avgEl) avgEl.textContent = fmtN(total.reduce((a, b) => a + b, 0) / m);
-    if (avgLabel) avgLabel.textContent = `boardings a month (avg., ${rangeText})`;
+    if (avgLabel) avgLabel.textContent = `boardings a month on average, ${rangeText}`;
     // Scrub: move across the chart to read any month, then it springs back to the latest.
     const svgEl = graph.querySelector("svg"), big = graph.querySelector(".rd-big"), whenEl = graph.querySelector(".rd-when");
     const cursor = graph.querySelector(".rd-cursor"), dot = graph.querySelector(".rd-dot");
@@ -6378,12 +6378,17 @@ function wireRidership(root, s) {
       dot.setAttribute("cx", X(i)); dot.setAttribute("cy", Y(total[i])); dot.setAttribute("visibility", "visible");
     };
     const reset = () => { show(m - 1); cursor.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); };
+    // A finger moving mostly up or down is scrolling (or moving the tray), not reading months: let it go.
+    let touch0 = null, vertical = false;
     const move = (e) => {
+      if (e.type === "pointerdown") { touch0 = [e.clientX, e.clientY]; vertical = false; }
+      else if (touch0 && e.pointerType !== "mouse" && !vertical && Math.abs(e.clientY - touch0[1]) > 8 && Math.abs(e.clientY - touch0[1]) > Math.abs(e.clientX - touch0[0])) { vertical = true; reset(); }
+      if (vertical) return;
       const r = svgEl.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W;
       show(Math.max(0, Math.min(m - 1, Math.round(((x - P) / (W - 2 * P)) * (m - 1)))));
     };
     svgEl.addEventListener("pointermove", move); svgEl.addEventListener("pointerdown", move);
-    svgEl.addEventListener("pointerleave", reset); svgEl.addEventListener("pointerup", (e) => e.pointerType !== "mouse" && reset());
+    svgEl.addEventListener("pointerleave", reset); svgEl.addEventListener("pointercancel", reset); svgEl.addEventListener("pointerup", (e) => e.pointerType !== "mouse" && reset());
     graph.querySelectorAll("[data-range]").forEach((b) => (b.onclick = () => { riderRange = b.dataset.range; draw(); }));
   };
   draw();
@@ -6823,7 +6828,7 @@ function swipeAnywhere(el, handleSel, scrollSel) {
   let t = null;
   el.addEventListener("touchstart", (e) => {
     if (!isPhone() || e.touches.length !== 1 || e.target.closest(handleSel)) return; // the top bar has its own drag
-    if (e.target.closest("input:focus, textarea:focus, [role=option], .pl-list, .rd-line")) return; // (checkboxes, buttons and boxes not being typed in are fine to start a swipe on)
+    if (e.target.closest("input:focus, textarea:focus, [role=option], .pl-list")) return; // (checkboxes, buttons and boxes not being typed in are fine to start a swipe on)
     t = { x: e.touches[0].clientX, y: e.touches[0].clientY, y0: e.touches[0].clientY, h: el.offsetHeight, sc: e.target.closest(scrollSel), take: null, t0: performance.now(), sc0: e.target.closest(scrollSel)?.scrollTop || 0 };
   }, { passive: true });
   el.addEventListener("touchmove", (e) => {
