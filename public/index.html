@@ -605,11 +605,11 @@
   .sp-actions .dir-btn { margin: 0; padding: 4px 12px 4px 9px; font-size: .875rem; background: var(--gmt); color: #fff; border-color: var(--gmt); }
   .sp-actions .dir-btn:hover { background: #005a30; } .sp-actions .dir-btn svg { width: 15px; height: 15px; }
   .sp-actions .sp-save { margin-top: 0; padding: 4px 11px 4px 8px; font-size: .875rem; }
-  .sp-findbus { position: relative; display: inline-flex; align-items: center; gap: 5px; padding: 4px 11px 4px 8px; border: 1px solid #b9d6c4; border-radius: 4px;
-    background: #e8f2ec; color: var(--gmt); font: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
-  .sp-findbus:hover { background: #d5e9dd; } .sp-findbus[hidden] { display: none; }
-  .sp-findbus svg { width: 16px; height: 16px; flex: none; display: block; }
-  .sp-findbus::after { content: ""; position: absolute; inset: -9px -4px; } /* (a bigger target for fingers) */
+  /* "Find bus" under a departure: small, quiet, lined up with the destination text */
+  .dep-find { position: relative; display: inline-flex; align-items: center; gap: 4px; margin: -2px 0 6px calc(2.75rem + 8px); padding: 3px 9px 3px 6px;
+    border: 1px solid #b9d6c4; border-radius: 4px; background: #f1f8f3; color: var(--gmt); font: inherit; font-size: .8125rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  .dep-find:hover { background: #dcefe3; } .dep-find svg { width: 14px; height: 14px; flex: none; display: block; }
+  .dep-find::after { content: ""; position: absolute; inset: -6px -4px; } /* (a bigger target for fingers) */
   .sp-save { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; border: 0; background: none; border-radius: 4px; padding: 2px 10px 2px 7px;
     font: inherit; font-size: .75rem; font-weight: 700; color: var(--muted); cursor: pointer; }
   .sp-save svg { width: 14px; height: 14px; } .sp-save[aria-pressed=true] { color: #7a5000; }
@@ -702,6 +702,7 @@
   .pop ol li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid var(--line); font-size: .875rem; }
   .pop ol li:first-child { border-top: 0; }
   .pop ol li.dep-li { display: block; padding: 0; }
+  .pop ol li.dep-li > .dep-row > .chip { min-width: 2.75rem; box-sizing: border-box; justify-content: center; text-align: center; } /* (one width, so "Find bus" lines up under the words) */
   .pop ol li.dep-li > .dep-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 5px 0; }
   .pop .when { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .pop .when small { display: block; font-weight: 400; font-size: .75rem; color: var(--faint); }
@@ -752,9 +753,12 @@
   #stop-panel { position: absolute; top: 0; right: 0; bottom: 0; z-index: 4; width: var(--stop-w); box-sizing: border-box; border-left: 1px solid var(--line); display: flex; flex-direction: column;
     background: #fff;   overflow: hidden; }
   #stop-panel[hidden] { display: none; }
-  .sp-head { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8px; padding: 14px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+  /* A stop's header: "← Back" (when there's somewhere to go back to) and × on the top line, then the name with its
+     buttons underneath, full width -- so a long name isn't squeezed into a narrow column beside "Back". */
+  .sp-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titles close"; align-items: start; gap: 2px 8px; padding: 14px 12px 10px 16px; border-bottom: 1px solid var(--line); }
+  .sp-head:has(.sp-back) { grid-template-areas: "back close" "titles titles"; padding-top: 8px; }
+  .sp-head .sp-back { grid-area: back; align-self: center; margin-left: -6px; } .sp-head .sp-titles { grid-area: titles; } .sp-head .sp-close { grid-area: close; }
   .sp-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .sp-head:has(.sp-back) { grid-template-columns: auto minmax(0,1fr) auto; }
   .sp-back { justify-self: start; border: 0; background: transparent; color: var(--gmt); font-size: .75rem; font-weight: 700; font-family: inherit; padding: 4px 6px; cursor: pointer; }
   .sp-head h2 { margin: 0; font-size: 1.25rem; line-height: 1.3; outline: none; }
   .sp-grip { display: none; }
@@ -827,12 +831,10 @@
     #panel header input { touch-action: manipulation; }
     #stop-panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 75%; z-index: 6; border-radius: 10px 10px 0 0;
       box-shadow: 0 -1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); padding-bottom: env(safe-area-inset-bottom, 0px); }
-    .sp-head { grid-template-columns: auto 1fr auto; padding-top: 4px; cursor: grab; }
-    .sp-head .sp-grip { grid-column: 1 / -1; }
-    .sp-head h2 { grid-column: 2; }
-    .sp-head:not(:has(.sp-back)) h2 { grid-column: 1 / 3; }
-    .sp-head .sp-close { grid-column: 3; }
-    .sp-grip { display: block; grid-column: 1 / -1; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: #c9d3cc; margin: 2px 0 6px; }
+    .sp-head { grid-template-areas: "grip grip" "titles close"; padding-top: 4px; cursor: grab; }
+    .sp-head:has(.sp-back) { grid-template-areas: "grip grip" "back close" "titles titles"; padding-top: 4px; }
+    .sp-head .sp-grip { grid-area: grip; }
+    .sp-grip { display: block; justify-self: center; width: 40px; height: 5px; border-radius: 3px; background: #c9d3cc; margin: 2px 0 6px; }
     #map, #wrap.stop-open #map { left: 0; right: 0; top: env(safe-area-inset-top, 0px); }
     /* On a home-screen iPhone the page runs under the status bar, which newer iPhones fade: keep that strip plain
        white and start the map (and its buttons) below it. (Zero in a browser tab, so nothing changes there.) */
@@ -3960,7 +3962,7 @@ function showStop(id, fly) {
   if (map.getLayer("stop-selected")) map.setFilter("stop-selected", ["==", ["get", "stop_id"], id]);
   stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span>${stopBackButton()}
       <div class="sp-titles"><h2 id="sp-title" tabindex="-1">${esc(s.name)}</h2>
-        <div class="sp-actions">${String(id).startsWith("temp:") ? "" : `<button type="button" class="dir-btn" data-dir-stop="${esc(id)}">${ICON.directions}Directions</button>`}${saveStopBtn(id)}<button type="button" class="sp-findbus" id="sp-findbus" hidden>${ICON.bus}<span>Find the bus</span></button></div></div>
+        <div class="sp-actions">${String(id).startsWith("temp:") ? "" : `<button type="button" class="dir-btn" data-dir-stop="${esc(id)}">${ICON.directions}Directions</button>`}${saveStopBtn(id)}</div></div>
       <button type="button" class="sp-close" aria-label="Close stop details">×</button></div>
     <div class="sp-body"><div class="pop"><h3 class="sp-sub">Next departures</h3><p class="none">Loading arrivals…</p></div></div>`;
   revealStopPanel();
@@ -3968,7 +3970,6 @@ function showStop(id, fly) {
   map.resize(); // the map narrows to make room for the docked stop panel
   wireStopNavigation();
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); };
-  document.getElementById("sp-findbus").onclick = () => findStopBus(id);
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); }
   if (!wasOpen) stopPanel.querySelector("#sp-title").focus({ preventScroll: true });
   if (fromNear) showWalkToStop(fromNear, s);
@@ -4108,11 +4109,11 @@ async function noteContinuations(body) {
   }));
 }
 async function toggleTripEtas(row) {
-  const next = row.nextElementSibling;
+  const next = belowRow(row).nextElementSibling;
   if (next?.classList.contains("trip-etas-row")) { next.remove(); row.setAttribute("aria-expanded", "false"); openTripEtas = null; return; }
   const html = await tripEtasHtml(row); if (!html || !row.isConnected) return;
-  if (row.nextElementSibling?.classList.contains("trip-etas-row")) return; // (a double tap)
-  row.insertAdjacentHTML("afterend", html);
+  if (belowRow(row).nextElementSibling?.classList.contains("trip-etas-row")) return; // (a double tap)
+  belowRow(row).insertAdjacentHTML("afterend", html);
   row.setAttribute("aria-expanded", "true"); openTripEtas = row.dataset.trip;
   if (isPhone() && stopPanel.dataset.snap !== "open") snapSheet(stopPanel, "open"); // phones: room for the list
   setTimeout(() => scrollWithin(row, "start"), 250); // scroll the panel only, never the page around an embed
@@ -4128,7 +4129,7 @@ async function tripEtasHtml(row) {
   const base = days.reduce((b, d) => (Math.abs(d + t.st[i][1] - t0) < Math.abs(b + t.st[i][1] - t0) ? d : b));
   const delay = live ? t0 - (base + t.st[i][1]) : 0;
   const cont = await continuation(t, rid);
-  const endNote = cont ? `the bus ${esc(continuesText(cont))}` : "end of the line";
+  const endNote = cont ? `the bus ${esc(continuesText(cont))}` : "end of line";
   const rows = t.st.slice(i).map(([sid, sec], k, arr) => `<li class="${k === 0 ? "here" : k === arr.length - 1 ? "end" : ""}"><span class="te-time">${clock(base + sec + delay)}</span><span>${esc(stopsById[sid]?.name || "Stop")}${k === arr.length - 1 ? `<em class="fb-tag">${endNote.charAt(0).toUpperCase() + endNote.slice(1)}</em>` : ""}</span></li>`).join("");
   return `<div class="trip-etas-row"><p class="te-note">${live ? "Live times" : "Scheduled times"} for this trip:</p><ol class="trip-etas" style="--rc:${esc(routes[rid]?.color || "#0b6b3a")}">${rows}</ol></div>`;
 }
@@ -4139,36 +4140,20 @@ stopPanel.addEventListener("click", (e) => { // service alerts inside a stop's p
 });
 stopPanel.addEventListener("click", (e) => { const r = e.target.closest?.(".dep-row[data-trip]"); if (r) toggleTripEtas(r); });
 stopPanel.addEventListener("keydown", (e) => { const r = e.target.closest?.(".dep-row[data-trip]"); if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleTripEtas(r); } });
-// "Find the bus": the next live departure from this stop whose bus is on the map. The map moves to show the stop
-// and that bus together (handy with the stop's tray pulled down on a phone).
-let stopBus = null; // { stop, trip, route, time }
-function stopBusFeature() {
-  return stopBus && lastBuses?.features.find((f) => String(f.properties.trip_id) === String(stopBus.trip) && String(f.properties.route_id) === String(stopBus.route));
-}
-function noteStopBus(id, arrivals) {
-  stopBus = null;
-  const list = Array.isArray(arrivals) ? arrivals : [];
-  for (const a of list) {
-    if (!a.trip) continue; // (a bus reporting that trip is on its way, live prediction or not)
-    stopBus = { stop: id, trip: a.trip, route: a.route_id, time: a.time };
-    if (stopBusFeature()) break;
-    stopBus = null;
-  }
-  const b = document.getElementById("sp-findbus"); if (!b) return;
-  b.hidden = !stopBus;
-  if (stopBus) b.setAttribute("aria-label", `Show the next Route ${routes[stopBus.route]?.short_name || ""} bus on the map`);
-}
-function findStopBus(id) {
-  const f = stopBusFeature(), s = stopsById[id];
+// "Find bus": a small button under each departure whose bus is on the map. The map moves to show this stop and that
+// bus together, above the tray (handy with the stop's tray pulled down on a phone).
+const busForTrip = (trip, route) => lastBuses?.features.find((f) => String(f.properties.trip_id) === String(trip) && String(f.properties.route_id) === String(route));
+const belowRow = (row) => (row.nextElementSibling?.classList.contains("dep-find") ? row.nextElementSibling : row); // (a trip's times go under its Find bus)
+function findStopBus(id, trip, route) {
+  const f = busForTrip(trip, route), s = stopsById[id];
   if (!f || !s) { haptic("warn"); document.getElementById("announce").textContent = "That bus isn’t reporting its location right now."; return; }
   haptic();
   const c = bus2D.shown.get(String(f.properties.id)) || f.geometry.coordinates;
   const pad = isPhone() ? { top: 72, left: 48, right: 48, bottom: (stopPanel.offsetHeight || 0) + 40 } : { ...panelPad(), top: Math.max(panelPad().top || 0, 70) };
-  const b = new mapboxgl.LngLatBounds(s.coords, s.coords).extend(c);
-  map.fitBounds(b, { padding: pad, maxZoom: 16, duration: reduceMotion ? 0 : 900 });
-  const mins = Math.max(0, Math.round((stopBus.time - Date.now() / 1000) / 60));
-  document.getElementById("announce").textContent = `The next Route ${routes[stopBus.route]?.short_name || ""} bus is shown on the map, ${mins ? `${mins} min away` : "arriving now"}.`;
+  map.fitBounds(new mapboxgl.LngLatBounds(s.coords, s.coords).extend(c), { padding: pad, maxZoom: 16, duration: reduceMotion ? 0 : 900 });
+  document.getElementById("announce").textContent = `The Route ${routes[route]?.short_name || ""} bus and this stop are shown on the map.`;
 }
+stopPanel.addEventListener("click", (e) => { const b = e.target.closest?.(".dep-find"); if (b && openStopId) findStopBus(openStopId, b.dataset.findTrip, b.dataset.findRoute); });
 // A bus click filters to its route; letting the bus go puts the route list back as it was -- unless the rider changed
 // the list in the meantime (then their change stays).
 let busFocus = null;
@@ -4234,7 +4219,7 @@ async function follow2DStops() {
   const live = list[next].live, rest = list.slice(next), color = routes[fol.route]?.color || "#0b6b3a";
   el().innerHTML = `<p class="te-note">${live ? "Live times" : "Scheduled times"} for this bus:</p>
     <ol class="trip-etas fb-list" style="--rc:${esc(color)}">${rest.map((x, k) => `<li class="${k === 0 ? "here" : k === rest.length - 1 ? "end" : ""}">
-      <span class="te-time">${k === 0 && x.time - now < 60 ? "Now" : clock(x.time)}</span><span>${esc(x.name)}${k === 0 ? `<em class="fb-tag">Next stop</em>` : k === rest.length - 1 ? `<em class="fb-tag">End of the line</em>` : ""}</span></li>`).join("")}</ol>`;
+      <span class="te-time">${k === 0 && x.time - now < 60 ? "Now" : clock(x.time)}</span><span>${esc(x.name)}${k === 0 ? `<em class="fb-tag">Next stop</em>` : k === rest.length - 1 ? `<em class="fb-tag">End of line</em>` : ""}</span></li>`).join("")}</ol>`;
 }
 function endFollow2D() {
   if (!follow2D) return;
@@ -4358,7 +4343,6 @@ async function refreshPopup(announce) {
   catch (e) { noteError("departures", e); }
   if (showAllTimes) try { allTimes = open((await limit(GMTLive.arrivals({ stop: id, all: true, only }))).arrivals[id] || []); } catch (e) { noteError("all times", e); }
   if (id !== openStopId) return;
-  noteStopBus(id, arrivals);
   // Build the panel's next version off screen, complete (the open trip's times, "then continues to..." notes), so
   // nothing grows or shifts after it appears.
   const seq = ++refreshSeq, next = document.createElement("div");
@@ -4367,7 +4351,7 @@ async function refreshPopup(announce) {
     await noteContinuations(next);
     const r = openTripEtas && [...next.querySelectorAll(".dep-row[data-trip]")].find((x) => x.dataset.trip === openTripEtas);
     const etas = r ? await tripEtasHtml(r) : null;
-    if (etas) { r.insertAdjacentHTML("afterend", etas); r.setAttribute("aria-expanded", "true"); } else openTripEtas = null;
+    if (etas) { belowRow(r).insertAdjacentHTML("afterend", etas); r.setAttribute("aria-expanded", "true"); } else openTripEtas = null;
   } catch (e) { // show something useful rather than leaving "Loading arrivals..." up
     noteError("stop panel", e);
     try { next.innerHTML = stopHtml(stopsById[id], "error", null, false); }
@@ -4418,7 +4402,8 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   const short = isPhone() && !stopMore && Array.isArray(arrivals) && arrivals.length > 0; // phones: just the next 3 at first
   if (Array.isArray(arrivals) && arrivals.length) body = `<ol aria-labelledby="next-h">${(short ? arrivals.slice(0, 3) : arrivals).map((a) => `<li class="dep-li"><div class="dep-row" ${a.trip ? `data-trip="${esc(a.trip)}" data-route="${esc(a.route_id)}" data-time="${a.time}" data-islive="${a.live ? 1 : 0}" role="button" tabindex="0" aria-expanded="false" title="Show this trip's times at each stop"` : ""}>${chip(routes[a.route_id] || { short_name: a.short_name, color: a.color })}
       <span>${esc(a.headsign ? "To " + a.headsign : "")}</span>
-      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small></span></div></li>`).join("")}</ol>`;
+      <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small></span></div>${a.trip && busForTrip(a.trip, a.route_id)
+        ? `<button type="button" class="dep-find" data-find-trip="${esc(a.trip)}" data-find-route="${esc(a.route_id)}" aria-label="Find this Route ${esc(routes[a.route_id]?.short_name || "")} bus on the map">${ICON.bus}Find bus</button>` : ""}</li>`).join("")}</ol>`;
 
   const feats = [];
   if (s.ada_pad === "yes") feats.push(["wheelchair", "ADA boarding pad"]);
