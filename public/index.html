@@ -926,7 +926,22 @@ const relayReady = !PREVIEW && !RELAY_URL.startsWith("__");
 const liveReady = relayReady; // live buses and predictions come through the relay (it keeps the Swiftly key private)
 GMTLive.configure({ dataDir: DIR, relay: relayReady ? RELAY_URL : "" });
 
-let routes = {}, groups = [], routeStops = {}, stopsById = {}, linesData, stopsData;
+let routes = {}, groups = [], routeStops = {}, stopsById = {}, linesData, stopsData, routeLinesRaw = null;
+// Routes that share a street are drawn side by side (route-lines.json, made by scripts/route-lines.mjs). Each line
+// knows the routes on its stretch of street, in order; its sideways shift is worked out from the routes showing, so a
+// route on its own (or the only one showing) runs down the middle of the street.
+let routeLinesKey = "";
+function routeLineGeo(vis) {
+  if (!routeLinesRaw) return linesData;
+  const on = new Set(vis);
+  return { type: "FeatureCollection", features: routeLinesRaw.features.map((f) => {
+    const rs = f.properties.rs.split(",").filter((id) => on.has(id)), i = rs.indexOf(f.properties.route_id);
+    const off = i < 0 ? 0 : f.properties.sg * (i - (rs.length - 1) / 2);
+    return { type: "Feature", geometry: f.geometry, properties: { ...f.properties, off, ao: [0, off * 4.8], solo: rs.length <= 1 } };
+  }) };
+}
+// Shift in pixels: one line width per place in the bundle, so lines sit edge to edge (matches the route-lines width).
+const LINE_OFFSET = ["interpolate", ["linear"], ["zoom"], 9, ["*", ["coalesce", ["get", "off"], 0], 1.8], 15, ["*", ["coalesce", ["get", "off"], 0], 6]];
 let hidden = new Set(), highlighted = [], liveCounts = {}, lastBuses = { type: "FeatureCollection", features: [] };
 let busStatusText = "Loading buses…", busStatusProblem = false;
 function setBusStatus(message, problem = false) {
@@ -2432,6 +2447,7 @@ const dataReady = Promise.all(["routes.geojson", "stops.geojson", "routes.json"]
     if (PREVIEW) startPreview(meta);
     feedDates = meta.feed || null; // the dates the schedule covers (for the trip planner's calendar)
     linesData = lines; stopsData = stops;
+    routeLinesRaw = await fetch(DIR + "route-lines.json").then((r) => (r.ok ? r.json() : null)).catch(() => null); // side-by-side lines (optional)
     freqData = await fetch(DIR + "frequency.geojson").then((r) => (r.ok ? r.json() : null)).catch(() => null) || { type: "FeatureCollection", features: [] };
     fetch(DIR + "ridership.json").then((r) => (r.ok ? r.json() : null)).then((d) => (ridershipData = d)).catch(() => {}); // optional
     meta.routes.forEach((r) => (routes[r.route_id] = r));
@@ -2617,7 +2633,7 @@ function addOverlay() {
         try { if (map.hasImage(id)) { map.removeImage(id); map.addImage(id, busBadge(r, ev), { pixelRatio: 2 }); } } catch {}
       }
     })).catch(() => {}); }
-  if (!map.getSource("routes")) map.addSource("routes", { type: "geojson", data: linesData, lineMetrics: true }); // lineMetrics: for the draw-in animation
+  if (!map.getSource("routes")) { routeLinesKey = visibleRoutes().join(","); map.addSource("routes", { type: "geojson", data: routeLineGeo(visibleRoutes()), lineMetrics: true }); } // lineMetrics: for the draw-in animation
   if (!map.getSource("stops")) map.addSource("stops", { type: "geojson", data: stopsData });
   if (!map.getSource("buses")) map.addSource("buses", { type: "geojson", data: lastBuses });
   const sat = basemap.id === "satellite";
@@ -2644,17 +2660,17 @@ function addOverlay() {
   // Time-lapse (Maps > Day of service): faint route lines, and a dot for every scheduled bus, glowing in its route color.
   if (!map.getSource("tl")) map.addSource("tl", { type: "geojson", data: tl.geo || { type: "FeatureCollection", features: [] } });
   add({ id: "tl-lines", type: "line", source: "routes", layout: { visibility: "none", "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": ["get", "color"], "line-width": width(1, 3), "line-opacity": sat ? 0.6 : 0.4 } }, "middle");
+    paint: { "line-color": ["get", "color"], "line-width": width(1, 3), "line-opacity": sat ? 0.6 : 0.4, "line-offset": LINE_OFFSET } }, "middle");
   add({ id: "tl-glow", type: "circle", source: "tl", layout: { visibility: "none" },
     paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 14, 14], "circle-blur": 1, "circle-opacity": 0.5 } }, "top");
   add({ id: "tl-dots", type: "circle", source: "tl", layout: { visibility: "none" },
     paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } }, "top");
   add({ id: "route-glow", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35 } }, "middle");
+    paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35, "line-offset": LINE_OFFSET } }, "middle");
   add({ id: "route-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10) } }, "middle");
+    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10), "line-offset": LINE_OFFSET } }, "middle");
   add({ id: "route-lines", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) } }, "middle");
+    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6), "line-offset": LINE_OFFSET } }, "middle");
 
   // Subtle direction arrows along each route (route shapes follow the direction buses travel).
   // They appear once you zoom in a little, grow and spread out with zoom, and fade away when very close.
@@ -2662,7 +2678,7 @@ function addOverlay() {
     layout: { "symbol-placement": "line", "icon-image": "route-arrow", "icon-rotation-alignment": "map", "symbol-sort-key": ["-", 1, onTop],
       "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 12, 90, 16, 180],
       "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.65, 14, 0.95, 16, 1.2],
-      "icon-allow-overlap": true, "icon-ignore-placement": true },
+      "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-offset": ["coalesce", ["get", "ao"], ["literal", [0, 0]]] },
     paint: { "icon-color": "#fff", "icon-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, 0.95, 16.3, 0.95, 17, 0] } }, "middle");
   const stopStroke = routeParam ? routes[routeParam].color : "#2b3a31";
   const tp = ["==", ["get", "timepoint"], true];
@@ -3167,7 +3183,10 @@ function applyFilters() {
   const vis = visibleRoutes();
   const onRoute = ["in", ["get", "route_id"], ["literal", vis]];
   const atStop = vis.length ? ["any", ...vis.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : ["==", ["get", "stop_id"], "__none__"];
-  ["route-casing", "route-lines", "route-arrows"].forEach((l) => map.setFilter(l, onRoute));
+  ["route-casing", "route-lines"].forEach((l) => map.setFilter(l, onRoute));
+  map.setFilter("route-arrows", ["all", onRoute, ["!=", ["get", "solo"], false]]); // (arrows where a route runs on its own; in a bundle they'd crowd)
+  // Re-spread shared streets for the routes now showing (a route on its own moves back to the middle of the street).
+  if (routeLinesRaw && vis.join(",") !== routeLinesKey) { routeLinesKey = vis.join(","); map.getSource("routes")?.setData(routeLineGeo(vis)); }
   if (map.getLayer("buses")) map.setLayoutProperty("buses", "visibility", liveBusesOn && view !== "timelapse" ? "visible" : "none"); // the time-lapse shows the timetable only
   map.setFilter("route-glow", ["all", onRoute, ["in", ["get", "route_id"], ["literal", highlighted]]]);
   const stopFilter = atStop;
