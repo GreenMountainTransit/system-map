@@ -118,7 +118,6 @@ jobs:
         env:
           MAPBOX_TOKEN: ${{ secrets.MAPBOX_TOKEN }}
           RELAY_URL: ${{ secrets.RELAY_URL }}
-          SWIFTLY_KEY: ${{ secrets.SWIFTLY_KEY }}
         run: |
           node -e '
             const fs = require("fs"), f = "public/index.html";
@@ -130,9 +129,9 @@ jobs:
             };
             if (!process.env.MAPBOX_TOKEN) { console.log("::error::No MAPBOX_TOKEN secret set. The map cannot show without it, so nothing was published; the current site stays up."); process.exit(1); }
             add("MAPBOX_TOKEN", "__MAPBOX_TOKEN__", "");
-            // With the relay, live data comes through it and the Swiftly key is NOT put in the page.
-            if (process.env.RELAY_URL) { add("RELAY_URL", "__RELAY_URL__", ""); console.log("Using the relay; the Swiftly key stays private."); }
-            else add("SWIFTLY_KEY", "__SWIFTLY_KEY__", "publishing without live buses");
+            // Live buses come through the relay (Cloudflare Worker), which keeps the Swiftly key private.
+            if (!process.env.RELAY_URL) console.log("::warning::No RELAY_URL secret set: publishing with scheduled times only (no live buses).");
+            add("RELAY_URL", "__RELAY_URL__", "no live buses");
             fs.writeFileSync(f, html);'
       - name: Save the preview (nightly builds restore it until the next test)
         if: ${{ inputs.test_only }}
@@ -192,7 +191,7 @@ jobs:
           **The live map is still up**, showing the last data that built successfully.
 
           - What went wrong: open the run, then the step with the red X, and read the last lines of its log: $RUN_URL
-          - Common causes and fixes are in MAINTENANCE.md (for example, the GTFS feed has expired or GMT's feed URL changed).
+          - Common causes and fixes are in README.md under "If something breaks" (for example, the GTFS feed has expired or GMT's feed URL changed).
           - This issue closes itself the next time the map updates successfully."
             if [ -n "$open" ]; then gh issue comment "$open" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
           elif [ "$BUILD" = "success" ] && [ "$DEPLOY" = "success" ] && [ -n "$open" ]; then
