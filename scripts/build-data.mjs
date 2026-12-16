@@ -8,6 +8,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { buildRouteLines, rankFrom } from "./route-lines.mjs"; // routes side by side on shared streets
 
 const [gtfsDir, amenitiesFile] = process.argv.slice(2);
 if (!gtfsDir) { console.error("Usage: node scripts/build-data.mjs <gtfs-folder> [amenities.csv]"); process.exit(1); }
@@ -802,6 +803,12 @@ const routeList = [...tripsByRoute.keys()].map((id) => routeMeta(routeById[id]))
   (a.sort - b.sort) || a.short_name.localeCompare(b.short_name, undefined, { numeric: true }));
 
 write("routes.geojson", { type: "FeatureCollection", features: lineFeatures });
+// The same lines, drawn side by side where routes share a street (see scripts/route-lines.mjs). If this ever fails,
+// the map simply draws routes.geojson as before.
+try {
+  const list = [...new Map(lineFeatures.map((f) => [f.properties.route_id, f.properties])).values()];
+  write("route-lines.json", buildRouteLines(lineFeatures, rankFrom(list)));
+} catch (e) { console.warn("route-lines.json skipped:", e.message); }
 // The start card shown in embeds (public/embed-card.html): a picture of the routes, centered on the Downtown Transit
 // Center, redrawn with every build. It lines up exactly with data/preview-map.jpg, the basemap picture that the
 // publish step downloads from Mapbox for the same center and zoom (scripts/preview-basemap.mjs, using preview.json).
@@ -855,7 +862,7 @@ const feedRange = (() => {
   const d = [...cal.cal.flatMap((c) => [c.a, c.b]), ...Object.keys(cal.ex)].filter(Boolean).sort(), f = (x) => `${x.slice(0, 4)}-${x.slice(4, 6)}-${x.slice(6, 8)}`;
   return d.length ? { start: f(d[0]), end: f(d[d.length - 1]) } : null;
 })();
-write("routes.json", { tripCosts: routeInfo.trip_costs || null, transitApp: typeof routeInfo.transit_app_link === "string" ? routeInfo.transit_app_link.trim() : "", electricBuses: (Array.isArray(routeInfo.electric_buses) ? routeInfo.electric_buses : []).map((x) => String(x).trim()).filter(Boolean), built: todayNY, feed: feedRange,
+write("routes.json", { tripCosts: routeInfo.trip_costs || null, built: todayNY, feed: feedRange,
   ...(process.env.PREVIEW_FEED ? { preview: { date: todayNY, url: process.env.PREVIEW_FEED, made: new Date().toISOString() } } : {}), groups: (routeInfo.groups || []).map(({ id, name, default: d, collapsed }) => ({ id, name, default: d, collapsed })), routes: routeList, stops: routeStops });
 write("calendar.json", cal);
 write("headsigns.json", headsigns);
