@@ -346,6 +346,8 @@
   .mapswitch { display: flex; gap: 0; margin: 10px 0 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .mapswitch button { flex: 1; border: 0; background: #fff; padding: 7px 8px; font: inherit; font-size: .875rem; font-weight: 600; color: var(--faint); cursor: pointer; }
   .mapswitch button + button { border-left: 1px solid var(--line); }
+  .mapswitch:has(> button:nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
+  .mapswitch:has(> button:nth-child(4)) button { border: 0; }
   .mapswitch button { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
   .mapswitch button[aria-pressed="true"] { background: var(--gmt); color: #fff; }
   .mapswitch button:hover:not([aria-pressed="true"]) { color: var(--ink); background: var(--hover); }
@@ -937,8 +939,85 @@ function routeLineGeo(vis) {
   return { type: "FeatureCollection", features: routeLinesRaw.features.map((f) => {
     const rs = f.properties.rs.split(",").filter((id) => on.has(id)), i = rs.indexOf(f.properties.route_id);
     const off = i < 0 ? 0 : f.properties.sg * (i - (rs.length - 1) / 2);
-    return { type: "Feature", geometry: f.geometry, properties: { ...f.properties, off, ao: [0, off * 4.8], solo: rs.length <= 1 } };
+    return { type: "Feature", geometry: f.geometry, properties: { ...f.properties, off } };
   }) };
+}
+// Maps > Transit map shows the side-by-side lines. While a route is picked out (hovering it in the list, a stop or a
+// bus), the map switches back to the ordinary lines, so that route shows exactly where it runs. Hovering the lines on
+// the map itself keeps the side-by-side view (so the line under the pointer doesn't move away).
+let bundleHover = false, bundleShown = false;
+// Stops on the Transit map sit on their own lines: a stop that several side-by-side lines serve gets one long marker
+// across those lines (as on a subway map). Sizes are at zoom 15 and shrink along with the lines when zoomed out.
+const PILL = { slot: 6, slot0: 1.8, thick: 12, stroke: 2 };
+let pillIndex = null;
+function stopPillGeo(vis) {
+  const on = new Set(vis), feats = routeLinesRaw.features, K = Math.cos(44.47 * Math.PI / 180);
+  const xy = ([lon, lat]) => [lon * 111320 * K, lat * 110540], CELL = 0.002;
+  const cellKey = (lon, lat) => `${Math.floor(lon / CELL)},${Math.floor(lat / CELL)}`;
+  if (!pillIndex) { // every line segment, filed by map square, so each stop only checks the lines near it
+    pillIndex = new Map();
+    feats.forEach((f, fi) => {
+      const c = f.geometry.coordinates;
+      for (let i = 1; i < c.length; i++) {
+        const k = new Set([cellKey(...c[i - 1]), cellKey(...c[i])]);
+        k.forEach((key) => { if (!pillIndex.has(key)) pillIndex.set(key, []); pillIndex.get(key).push([fi, i]); });
+      }
+    });
+  }
+  const out = [];
+  for (const st of stopsData.features) {
+    const ids = st.properties.routes_key.split("|").filter((id) => on.has(id));
+    if (!ids.length) continue;
+    const [lon, lat] = st.geometry.coordinates, P = xy([lon, lat]);
+    let best = null;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const [fi, i] of pillIndex.get(`${Math.floor(lon / CELL) + dx},${Math.floor(lat / CELL) + dy}`) || []) {
+        const f = feats[fi];
+        if (!ids.includes(f.properties.route_id)) continue;
+        const a = f.geometry.coordinates[i - 1], b = f.geometry.coordinates[i], A = xy(a), B = xy(b);
+        const vx = B[0] - A[0], vy = B[1] - A[1], len2 = vx * vx + vy * vy || 1;
+        const t = Math.max(0, Math.min(1, ((P[0] - A[0]) * vx + (P[1] - A[1]) * vy) / len2));
+        const d = Math.hypot(A[0] + t * vx - P[0], A[1] + t * vy - P[1]);
+        if (!best || d < best.d) best = { d, f, at: [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], rot: Math.atan2(vx, vy) * 180 / Math.PI };
+      }
+    }
+    let lo = 0, hi = 0, at = [lon, lat], rot = 0;
+    if (best && best.d < 40) {
+      const rs = best.f.properties.rs.split(",").filter((id) => on.has(id)), sg = best.f.properties.sg;
+      const offs = ids.map((id) => rs.indexOf(id)).filter((i) => i >= 0).map((i) => sg * (i - (rs.length - 1) / 2));
+      if (offs.length) { lo = Math.min(...offs); hi = Math.max(...offs); at = best.at; rot = best.rot; }
+    }
+    out.push({ type: "Feature", geometry: { type: "Point", coordinates: at },
+      properties: { stop_id: st.properties.stop_id, routes_key: st.properties.routes_key, img: `pill:${lo * 2}:${hi * 2}`, rot } });
+  }
+  return { type: "FeatureCollection", features: out };
+}
+// The marker picture for one stop: a rounded bar from line place lo to hi (in half places), centered on the line.
+function pillImage(lo, hi) {
+  const r = 2, s = PILL.slot / 2, t = PILL.thick, half = Math.max(Math.abs(lo), Math.abs(hi)) * s + t / 2 + 1;
+  const cv = document.createElement("canvas"); cv.width = Math.ceil(half * 2 * r); cv.height = Math.ceil((t + 2) * r);
+  const g = cv.getContext("2d"), cx = cv.width / 2, cy = cv.height / 2, w = PILL.stroke * r;
+  const x0 = cx + (lo * s - t / 2) * r + w / 2, x1 = cx + (hi * s + t / 2) * r - w / 2, h = t * r - w;
+  const rr = h / 2; // (drawn with arcs: older iPhones have no roundRect)
+  g.beginPath(); g.arc(x0 + rr, cy, rr, Math.PI / 2, Math.PI * 1.5); g.arc(Math.max(x0 + rr, x1 - rr), cy, rr, -Math.PI / 2, Math.PI / 2); g.closePath();
+  g.fillStyle = "#fff"; g.fill(); g.lineWidth = w; g.strokeStyle = "#2b3a31"; g.stroke();
+  return g.getImageData(0, 0, cv.width, cv.height);
+}
+function applyBundle(vis) {
+  if (!map.getLayer("bundle-lines")) return;
+  const on = view === "lines" && !routeParam && !!routeLinesRaw;
+  if (on && vis.join(",") !== routeLinesKey) {
+    routeLinesKey = vis.join(",");
+    map.getSource("bundle")?.setData(routeLineGeo(vis));
+    map.getSource("stop-pills")?.setData(stopPillGeo(vis));
+  }
+  const plain = !on || (highlighted.length > 0 && !bundleHover);
+  bundleShown = on && !plain;
+  const routesOn = map.getLayoutProperty("route-lines", "visibility") !== "none" || on;
+  const show = (l, v) => map.getLayer(l) && map.setLayoutProperty(l, "visibility", v ? "visible" : "none");
+  ["bundle-casing", "bundle-lines", "stop-pills"].forEach((l) => show(l, bundleShown));
+  if (on) ["route-glow", "route-casing", "route-lines", "route-arrows"].forEach((l) => show(l, plain && routesOn));
+  if (on) map.setPaintProperty("bundle-lines", "line-opacity", highlighted.length ? ["case", ["in", ["get", "route_id"], ["literal", highlighted]], 1, 0.1] : 1);
 }
 // Shift in pixels: one line width per place in the bundle, so lines sit edge to edge (matches the route-lines width).
 const LINE_OFFSET = ["interpolate", ["linear"], ["zoom"], 9, ["*", ["coalesce", ["get", "off"], 0], 1.8], 15, ["*", ["coalesce", ["get", "off"], 0], 6]];
@@ -965,7 +1044,7 @@ function mobileOS() {
     || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS reports itself as a Mac
 }
 function desktopTools() { return innerWidth > 640 && !mobileOS(); }
-let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["reach", "timelapse"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
+let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["lines", "reach", "timelapse"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
 const appNav = { ready: false, restoring: false, queued: false }; // Back/Forward through the map's views (see appState)
 let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 // Electric buses (route-info.json "electric_buses"): a small lightning bolt beside their bus number.
@@ -2633,7 +2712,12 @@ function addOverlay() {
         try { if (map.hasImage(id)) { map.removeImage(id); map.addImage(id, busBadge(r, ev), { pixelRatio: 2 }); } } catch {}
       }
     })).catch(() => {}); }
-  if (!map.getSource("routes")) { routeLinesKey = visibleRoutes().join(","); map.addSource("routes", { type: "geojson", data: routeLineGeo(visibleRoutes()), lineMetrics: true }); } // lineMetrics: for the draw-in animation
+  if (!map.getSource("routes")) map.addSource("routes", { type: "geojson", data: linesData, lineMetrics: true }); // lineMetrics: for the draw-in animation
+  if (!map.getSource("bundle")) { // Maps > Transit map (filled in when it opens)
+    map.addSource("bundle", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    map.addSource("stop-pills", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    routeLinesKey = "";
+  }
   if (!map.getSource("stops")) map.addSource("stops", { type: "geojson", data: stopsData });
   if (!map.getSource("buses")) map.addSource("buses", { type: "geojson", data: lastBuses });
   const sat = basemap.id === "satellite";
@@ -2660,17 +2744,17 @@ function addOverlay() {
   // Time-lapse (Maps > Day of service): faint route lines, and a dot for every scheduled bus, glowing in its route color.
   if (!map.getSource("tl")) map.addSource("tl", { type: "geojson", data: tl.geo || { type: "FeatureCollection", features: [] } });
   add({ id: "tl-lines", type: "line", source: "routes", layout: { visibility: "none", "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": ["get", "color"], "line-width": width(1, 3), "line-opacity": sat ? 0.6 : 0.4, "line-offset": LINE_OFFSET } }, "middle");
+    paint: { "line-color": ["get", "color"], "line-width": width(1, 3), "line-opacity": sat ? 0.6 : 0.4 } }, "middle");
   add({ id: "tl-glow", type: "circle", source: "tl", layout: { visibility: "none" },
     paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 14, 14], "circle-blur": 1, "circle-opacity": 0.5 } }, "top");
   add({ id: "tl-dots", type: "circle", source: "tl", layout: { visibility: "none" },
     paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } }, "top");
   add({ id: "route-glow", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35, "line-offset": LINE_OFFSET } }, "middle");
+    paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35 } }, "middle");
   add({ id: "route-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10), "line-offset": LINE_OFFSET } }, "middle");
+    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10) } }, "middle");
   add({ id: "route-lines", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6), "line-offset": LINE_OFFSET } }, "middle");
+    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) } }, "middle");
 
   // Subtle direction arrows along each route (route shapes follow the direction buses travel).
   // They appear once you zoom in a little, grow and spread out with zoom, and fade away when very close.
@@ -2678,14 +2762,23 @@ function addOverlay() {
     layout: { "symbol-placement": "line", "icon-image": "route-arrow", "icon-rotation-alignment": "map", "symbol-sort-key": ["-", 1, onTop],
       "symbol-spacing": ["interpolate", ["linear"], ["zoom"], 12, 90, 16, 180],
       "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.65, 14, 0.95, 16, 1.2],
-      "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-offset": ["coalesce", ["get", "ao"], ["literal", [0, 0]]] },
+      "icon-allow-overlap": true, "icon-ignore-placement": true },
     paint: { "icon-color": "#fff", "icon-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, 0.95, 16.3, 0.95, 17, 0] } }, "middle");
+  // Maps > Transit map: the same routes side by side where they share a street (shown in place of the lines above).
+  add({ id: "bundle-casing", type: "line", source: "bundle", layout: { visibility: "none", "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10), "line-offset": LINE_OFFSET } }, "middle");
+  add({ id: "bundle-lines", type: "line", source: "bundle", layout: { visibility: "none", "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
+    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6), "line-offset": LINE_OFFSET } }, "middle");
   const stopStroke = routeParam ? routes[routeParam].color : "#2b3a31";
   const tp = ["==", ["get", "timepoint"], true];
   add({ id: "stops", type: "circle", source: "stops", minzoom: routeParam ? 0 : 12,
     paint: { "circle-color": "#fff", "circle-stroke-color": stopStroke,
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 4, 2.5], 16, ["case", tp, 8, 6]],
       "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 2, 1.2], 16, ["case", tp, 3.5, 2.5]] } }, "top");
+  // Transit map stops: one marker across all the side-by-side lines that stop there.
+  add({ id: "stop-pills", type: "symbol", source: "stop-pills", minzoom: 12,
+    layout: { visibility: "none", "icon-image": ["get", "img"], "icon-rotate": ["get", "rot"], "icon-rotation-alignment": "map", "icon-pitch-alignment": "map",
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 9, PILL.slot0 / PILL.slot, 15, 1], "icon-allow-overlap": true, "icon-ignore-placement": true } }, "top");
   add({ id: "stop-selected", type: "circle", source: "stops", filter: ["==", ["get", "stop_id"], openStopId || ""],
     paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 7, 16, 13], "circle-color": "rgba(0,0,0,0)",
       "circle-stroke-color": "#1c2a22", "circle-stroke-width": 2.5 } }, "top");
@@ -3183,10 +3276,8 @@ function applyFilters() {
   const vis = visibleRoutes();
   const onRoute = ["in", ["get", "route_id"], ["literal", vis]];
   const atStop = vis.length ? ["any", ...vis.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : ["==", ["get", "stop_id"], "__none__"];
-  ["route-casing", "route-lines"].forEach((l) => map.setFilter(l, onRoute));
-  map.setFilter("route-arrows", ["all", onRoute, ["!=", ["get", "solo"], false]]); // (arrows where a route runs on its own; in a bundle they'd crowd)
-  // Re-spread shared streets for the routes now showing (a route on its own moves back to the middle of the street).
-  if (routeLinesRaw && vis.join(",") !== routeLinesKey) { routeLinesKey = vis.join(","); map.getSource("routes")?.setData(routeLineGeo(vis)); }
+  ["route-casing", "route-lines", "route-arrows", "bundle-casing", "bundle-lines"].forEach((l) => map.getLayer(l) && map.setFilter(l, onRoute));
+  applyBundle(vis);
   if (map.getLayer("buses")) map.setLayoutProperty("buses", "visibility", liveBusesOn && view !== "timelapse" ? "visible" : "none"); // the time-lapse shows the timetable only
   map.setFilter("route-glow", ["all", onRoute, ["in", ["get", "route_id"], ["literal", highlighted]]]);
   const stopFilter = atStop;
@@ -3194,7 +3285,7 @@ function applyFilters() {
   map.setFilter("timepoint-labels", ["all", stopFilter, ["==", ["get", "timepoint"], true]]);
   // Timepoints (bigger dots and "Scheduled timepoint" labels) only when a single route is showing.
   const single = !!routeParam || vis.length === 1;
-  map.setLayoutProperty("timepoint-labels", "visibility", single && (view === "routes" || routeParam) ? "visible" : "none");
+  map.setLayoutProperty("timepoint-labels", "visibility", single && (view === "routes" || view === "lines" || routeParam) ? "visible" : "none");
   const tp = single ? ["==", ["get", "timepoint"], true] : false;
   map.setPaintProperty("stops", "circle-radius", ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 4, 2.5], 16, ["case", tp, 8, 6]]);
   map.setPaintProperty("stops", "circle-stroke-width", ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 2, 1.2], 16, ["case", tp, 3.5, 2.5]]);
@@ -3203,7 +3294,7 @@ function applyFilters() {
     const kinds = { "detour-closed-mask": "closed", "detour-closed-line": "closed", "detour-casing": "path", "detour-line": "path", "detour-arrows": "path",
       "detour-closed-stops": "closedstop", "detour-closed-x": "closedstop", "detour-temp": "temp", "detour-temp-label": "temp" };
     for (const [l, k] of Object.entries(kinds)) map.setFilter(l, ["all", ["==", ["get", "kind"], k], onDetourRoute]);
-    DETOUR_LAYERS.forEach((l) => map.setLayoutProperty(l, "visibility", view === "routes" || routeParam ? "visible" : "none"));
+    DETOUR_LAYERS.forEach((l) => map.setLayoutProperty(l, "visibility", view === "routes" || view === "lines" || routeParam ? "visible" : "none"));
   }
   if (map.getLayer("buses")) map.setFilter("buses", followState ? ["all", onRoute, ["!=", ["get", "id"], followState.id]] : onRoute);
   if (view === "plan" && !routeParam) { // trip planner: only buses on the chosen trip's routes
@@ -3217,6 +3308,10 @@ function applyFilters() {
   const hlStop = any ? ["any", ...highlighted.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : true; // stops on a highlighted route
   map.setPaintProperty("stops", "circle-opacity", any ? ["case", hlStop, 1, dim] : 1);
   map.setPaintProperty("stops", "circle-stroke-opacity", any ? ["case", hlStop, 1, dim] : 1);
+  if (bundleShown) { // Transit map: the stop markers across the lines stand in for the round stops
+    map.setPaintProperty("stops", "circle-opacity", 0); map.setPaintProperty("stops", "circle-stroke-opacity", 0);
+    map.setPaintProperty("stop-pills", "icon-opacity", any ? ["case", hlStop, 1, dim] : 1);
+  }
   map.setPaintProperty("route-casing", "line-opacity", any ? ["case", isHl, 1, 0.06] : (basemap.id === "satellite" ? 0.5 : 1));
   // In 3D view the flat badges fade out as the 3D buses take over up close; highlighting still dims other routes.
   const zoomFade = ["interpolate", ["linear"], ["zoom"], 14, any ? ["case", isHl, 1, dimBus] : 1, 15, 0];
@@ -3243,13 +3338,14 @@ const tip = document.getElementById("tip");
 map.on("mousemove", (e) => {
   if (!map.getLayer("route-lines")) return;
   const b = 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
-  const layers = view === "frequency" && !routeParam ? ["buses", "freq-lines", "freq-low"] : ["buses", "stops", "route-lines"];
+  const layers = view === "frequency" && !routeParam ? ["buses", "freq-lines", "freq-low"] : bundleShown ? ["buses", "stop-pills", "bundle-lines"] : ["buses", "stops", "route-lines", "bundle-lines"];
   const feats = map.queryRenderedFeatures(box, { layers: layers.filter((id) => map.getLayer(id)) });
   const f = feats[0];
+  bundleHover = f?.layer.id === "bundle-lines" || f?.layer.id === "stop-pills"; // (pointing at the side-by-side lines or their stops keeps them side by side)
   map.getCanvas().style.cursor = f ? "pointer" : "";
   if (!f) { hideTip(); unhover(); return; }
   const p = f.properties;
-  if (f.layer.id === "stops") {
+  if (f.layer.id === "stops" || f.layer.id === "stop-pills") {
     const s = stopsById[p.stop_id];
     const ids = s.routes.filter((id) => visibleRoutes().includes(id));
     highlight(ids);
@@ -3338,8 +3434,9 @@ map.on("click", (e) => {
   }
   const b = isPhone() ? 12 : 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
   const freq = view === "frequency" && !routeParam;
-  const clickable = freq ? ["buses", "freq-lines", "freq-low"] : ["buses", "detour-temp", "stops", "route-lines"].filter((l) => map.getLayer(l));
-  const f = map.queryRenderedFeatures(box, { layers: clickable })[0];
+  const clickable = freq ? ["buses", "freq-lines", "freq-low"] : (bundleShown ? ["buses", "detour-temp", "stop-pills", "bundle-lines"] : ["buses", "detour-temp", "stops", "route-lines", "bundle-lines"]).filter((l) => map.getLayer(l));
+  let f = map.queryRenderedFeatures(box, { layers: clickable })[0];
+  if (f?.layer.id === "stop-pills") f = { ...f, properties: f.properties, layer: { ...f.layer, id: "stops" } }; // a Transit map stop is the same stop
   // Computers: clicking an empty spot drops a pin there, with nearby service and Directions (as in Google Maps) --
   // unless the click is closing something that was open (a stop, a popup or a selected bus): that click just closes it.
   const wasBusy = downState.busy;
@@ -3357,7 +3454,7 @@ map.on("click", (e) => {
   let html;
   if (f.layer.id === "buses" && three.on) { openPopup?.remove(); startFollow(p); return; }
   if (f.layer.id === "buses") {
-    if (!routeParam && view === "routes" && routes[p.route_id]) { // show just this bus's route, as if chosen in the list
+    if (!routeParam && (view === "routes" || view === "lines") && routes[p.route_id]) { // show just this bus's route, as if chosen in the list
       // Remember the route list as it was, to put back when the bus is let go (click elsewhere or close its popup).
       if (!busFocus) busFocus = { hidden: new Set(hidden), picking, stopFocus };
       stopFocus = null; hidden = new Set(Object.keys(routes).filter((x) => x !== p.route_id)); picking = true;
@@ -3373,7 +3470,7 @@ map.on("click", (e) => {
       ${leaving ? `<p class="pb-status">${boarding ? `<strong>Now boarding</strong> at Downtown Transit Center. Leaves at ${esc(depLabel)}.` : `<strong>Leaving soon</strong>, at ${esc(depLabel)}. Waiting at the stop, not boarding yet.`}</p>` : ""}
       <p class="sub">${busName(p)}, updated ${ago < 60 ? ago + " sec" : Math.round(ago / 60) + " min"} ago</p>
       <button type="button" class="pb-follow" data-follow>Follow this bus</button></div>`;
-  } else if (f.layer.id === "route-lines") {
+  } else if (f.layer.id === "route-lines" || f.layer.id === "bundle-lines") {
     const r = routes[p.route_id];
     highlight([r.route_id]);
     html = `<div class="pop"><h2>${chip(r)} ${esc(r.long_name)}</h2>${r.description ? `<p class="route-about" style="margin:0 0 6px">${esc(r.description)}</p>` : ""}
@@ -3707,18 +3804,19 @@ function buildSystemPanel() {
       </section>`).join("")}
     </div>`;
   panel(`
-    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>`}
+    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "lines" ? "Transit map" : view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>`}
       ${view === "plan" ? `<p class="pl-next" id="pl-next" hidden></p>` : ""}${statusRow()}
       ${view !== "plan" && !isPhone() ? `<div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
-        <button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach" || view === "timelapse"}">Maps</button>
+        <button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "lines" || view === "reach" || view === "timelapse"}">Maps</button>
       </div>` : ""}
-      ${(view === "frequency" || view === "reach" || view === "timelapse") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
+      ${(view === "frequency" || view === "lines" || view === "reach" || view === "timelapse") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
         <button type="button" data-map="frequency" aria-pressed="${view === "frequency"}">Frequency</button>
+        <button type="button" data-map="lines" aria-pressed="${view === "lines"}">Transit map</button>
         <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button>
         <button type="button" data-map="timelapse" aria-pressed="${view === "timelapse"}">Time-lapse</button></div>` : ""}
       ${view === "routes" ? `<div class="search-row">${searchBox(true, null, "Search")}<button type="button" class="dir-btn dir-home" id="go-directions">Directions</button></div>` : ""}</header>
-    ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes");
+    ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes" || view === "lines");
   if (view === "reach") wireReach();
   if (view === "timelapse") wireTimelapse();
   // Directions is a mode: a button beside the search box goes in, "Back to routes" comes out. (Desktop also has
@@ -3807,7 +3905,7 @@ let hoverRow = null;
 function rehover() { if (hoverRow && hidden.has(hoverRow)) { hoverRow = null; unhover(); } else if (!hoverRow && highlighted.some((id) => hidden.has(id)) && !openStopId) unhover(); }
 let lastMap = "frequency"; // which map the Maps tab opens: "frequency" or "reach" (Travel time)
 function setView(v) {
-  if (v === "frequency" || v === "reach" || v === "timelapse") lastMap = v;
+  if (v === "frequency" || v === "lines" || v === "reach" || v === "timelapse") lastMap = v;
   if (v === view) return;
   view = v;
   if (v !== "routes" && pickingSpot) { // "Choose a location" belongs to the route map: leaving it turns it off
@@ -4914,7 +5012,7 @@ function appState() {
   // The route list's own choice -- not a temporary one made by an open stop or a clicked bus.
   const base = busFocus?.hidden || stopFocus?.hidden || hidden;
   return { gmt: 1, v: view, s: openStopId && !near && !openStopId.includes(":") ? openStopId : null, n: near,
-    h: view === "routes" ? [...base].sort() : null, t: view === "plan" && planState.expanded && !planState.alt ? planState.selected : null,
+    h: view === "routes" || view === "lines" ? [...base].sort() : null, t: view === "plan" && planState.expanded && !planState.alt ? planState.selected : null,
     p: view === "plan" ? tripOf() : null };
 }
 // The trip as it stands (start, destination, time), for Back and for Undo.
@@ -6270,6 +6368,7 @@ function transferImage() { // a dark circle with two arrows: "change buses here"
 }
 // Route badges are made the first time each color is needed (and again after a basemap change).
 map.on("styleimagemissing", (e) => {
+  if (e.id.startsWith("pill:") && !map.hasImage(e.id)) { const [, lo, hi] = e.id.split(":").map(Number); map.addImage(e.id, pillImage(lo / 2, hi / 2), { pixelRatio: 2 }); return; }
   if (!e.id.startsWith("pb-") || map.hasImage(e.id)) return;
   map.addImage(e.id, badgeImage("#" + e.id.slice(3)), { pixelRatio: 2, stretchX: [[9, 19]], stretchY: [[9, 19]], content: [6, 5, 22, 23] });
 });
