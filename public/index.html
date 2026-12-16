@@ -487,6 +487,13 @@
   .ctrl-tip.below { transform: none; }
   .expand-ctrl[hidden] { display: none; }
   .three-ctrl[hidden] { display: none; }
+  .traffic-ctrl[hidden] { display: none; }
+  .traffic-btn { width: 36px !important; height: 30px !important; display: grid !important; place-items: center; color: var(--ink); }
+  .traffic-btn svg { width: 18px; height: 18px; } .traffic-btn[aria-pressed=true] { background: var(--gmt) !important; color: #fff; }
+  #traffic-key { position: absolute; left: 10px; bottom: 34px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 5px 10px; background: rgba(255,255,255,.94);
+    border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.2); font-size: .75rem; color: var(--ink); }
+  #traffic-key[hidden] { display: none; } #traffic-key span { display: inline-flex; align-items: center; gap: 4px; }
+  #traffic-key i { display: block; width: 14px; height: 4px; border-radius: 2px; }
   .three-btn { width: 36px !important; height: 30px !important; font-weight: 800; font-size: .75rem; color: var(--ink); }
   .three-btn[aria-pressed=true] { background: var(--gmt) !important; color: #fff; }
   #follow-bar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px;
@@ -1390,6 +1397,45 @@ map.addControl({
     return el;
   }, onRemove() {},
 }, "top-right");
+// ---------- Live traffic (computers): a button under 3D shows where roads are slow right now ----------
+// From Mapbox's live traffic (part of GMT's Mapbox account; no extra service). Only slow, heavy and stopped traffic is
+// drawn, so the map isn't covered in green, and it sits under the route lines.
+const traffic = { on: false };
+const TRAFFIC_COLORS = { moderate: "#f29d0c", heavy: "#dc3b26", severe: "#7f1313" };
+function addTraffic() {
+  if (!traffic.on || map.getLayer("traffic")) return;
+  try {
+    if (!map.getSource("traffic")) map.addSource("traffic", { type: "vector", url: "mapbox://mapbox.mapbox-traffic-v1" });
+    map.addLayer({ id: "traffic", type: "line", source: "traffic", "source-layer": "traffic", minzoom: 9,
+      filter: ["in", ["get", "congestion"], ["literal", Object.keys(TRAFFIC_COLORS)]],
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: { "line-color": ["match", ["get", "congestion"], "moderate", TRAFFIC_COLORS.moderate, "heavy", TRAFFIC_COLORS.heavy, TRAFFIC_COLORS.severe],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 13, 3, 17, 7], "line-offset": ["interpolate", ["linear"], ["zoom"], 12, 0, 17, 4], "line-opacity": 0.9 } },
+      map.getLayer("route-casing") ? "route-casing" : undefined);
+  } catch (e) { console.warn("GMT: live traffic unavailable", e); }
+}
+function setTraffic(on) {
+  traffic.on = on; haptic();
+  document.querySelector(".traffic-btn")?.setAttribute("aria-pressed", String(on));
+  document.getElementById("traffic-key").hidden = !on;
+  if (on) addTraffic(); else { try { if (map.getLayer("traffic")) map.removeLayer("traffic"); } catch {} }
+  document.getElementById("announce").textContent = on ? "Live traffic shown: slow roads in orange, heavy in red, stopped in dark red." : "Live traffic hidden.";
+}
+map.addControl({
+  onAdd() {
+    const el = document.createElement("div"); el.className = "mapboxgl-ctrl mapboxgl-ctrl-group traffic-ctrl";
+    el.innerHTML = `<button type="button" class="traffic-btn" aria-pressed="false" title="Live traffic" aria-label="Live traffic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/></svg></button>`; // (a traffic light)
+    el.hidden = !desktopTools();
+    addEventListener("resize", () => { el.hidden = !desktopTools(); if (el.hidden && traffic.on) setTraffic(false); });
+    el.querySelector(".traffic-btn").onclick = () => setTraffic(!traffic.on);
+    return el;
+  }, onRemove() {},
+}, "top-right");
+{ // the key, bottom left while traffic is on
+  const k = document.createElement("div"); k.id = "traffic-key"; k.hidden = true;
+  k.innerHTML = `<strong>Traffic</strong>${[["moderate", "Slow"], ["heavy", "Heavy"], ["severe", "Stopped"]].map(([c, t]) => `<span><i style="background:${TRAFFIC_COLORS[c]}"></i>${t}</span>`).join("")}`;
+  document.getElementById("map").appendChild(k);
+}
 // ---------- 3D night mode ----------
 // Sunrise and sunset for Burlington, worked out each day (NOAA's simplified solar formula; within a minute or two).
 function sunTimes(d = new Date(), lat = 44.4759, lon = -73.2121) {
@@ -2060,6 +2106,7 @@ function toggleHelp(force) {
   ] : [
     [".mapboxgl-ctrl-zoom-in", "Zoom in"], [".mapboxgl-ctrl-zoom-out", "Zoom out"],
     [".three-ctrl:not([hidden]) .three-btn", "View in 3D (click a bus to follow it)"],
+    [".traffic-ctrl:not([hidden]) .traffic-btn", "Live traffic"],
     [".mapboxgl-ctrl-geolocate", "See next service near you"],
     [".spot-btn", `${t} a location on the map to see nearby service`],
     [".expand-ctrl:not([hidden]) .expand-btn", isFullscreen() ? "Minimize" : "Expand to full screen"],
@@ -2539,6 +2586,7 @@ map.on("style.load", async () => {
   ensureBusLayer();
   // Place the route-number badges over the map overlays.
   try { if (map.getLayer("buses")) map.moveLayer("buses"); } catch {}
+  addTraffic(); // (back after a map style change, if it was on)
   if (!addOverlay.built) { addOverlay.built = true; animateBuild(); } // first load only
   if (!addOverlay.fitted && routeParam && routes[routeParam]) {
     fitTo(linesData.features.filter((f) => f.properties.route_id === routeParam));
