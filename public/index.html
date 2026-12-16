@@ -2510,7 +2510,23 @@ setInterval(() => {
 }, 3000);
 
 // Overlay layers are re-added whenever the basemap changes.
+// Satellite, zoomed in: Vermont's own aerial photos (VCGI, 15 cm per pixel, flown leaf-off in spring 2023) over
+// Mapbox's, so streets, stops and sidewalks are sharp up close. Where the state photos don't cover (or can't load),
+// Mapbox's imagery shows through underneath. To turn this off, set VT_IMAGERY to false.
+const VT_IMAGERY = true;
+const VT_IMAGERY_TILES = "https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services/IMG_VCGI_CLR2023_WM_CACHE/ImageServer/tile/{z}/{y}/{x}";
+function addVtImagery() {
+  if (!VT_IMAGERY || basemap.id !== "satellite" || map.getLayer("vt-imagery")) return;
+  try {
+    if (!map.getSource("vt-imagery")) map.addSource("vt-imagery", { type: "raster", tiles: [VT_IMAGERY_TILES], tileSize: 256, minzoom: 14, maxzoom: 19,
+      bounds: [-73.44, 42.72, -71.46, 45.02], attribution: "Aerial photos: VCGI, Sanborn Map Company" });
+    // Just above the satellite photos, under the street names and roads drawn on them.
+    const above = map.getStyle().layers.find((l) => l.type !== "raster" && l.type !== "background")?.id;
+    map.addLayer({ id: "vt-imagery", type: "raster", source: "vt-imagery", minzoom: 14, paint: { "raster-fade-duration": 200 } }, above);
+  } catch (e) { console.warn("GMT: Vermont aerial photos unavailable", e); }
+}
 map.on("style.load", async () => {
+  addVtImagery();
   if (basemap.standard) for (const [k, v] of Object.entries({ show3dObjects: three.on, showTransitLabels: false, lightPreset: three.on ? lightNow() : "day" }))
     try { map.setConfigProperty("basemap", k, v); } catch {}
   await dataReady.catch(() => {});
