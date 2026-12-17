@@ -2804,7 +2804,7 @@ const freqHeadline = (h) => FREQ[tierOf(h) - 1].label;
 // Evening view: when each route on this street last leaves the Downtown Transit Center on weekdays.
 function lastTripsHtml(shortNames) {
   const rows = String(shortNames).split(",").map((x) => x.trim()).map((sn) => Object.values(routes).find((r) => r.short_name === sn)).filter((r) => r?.last_from_dtc);
-  return rows.length ? `<p class="t-last">Last weekday departure from Downtown Transit Center: ${rows.map((r) => `Route ${esc(r.short_name)} ${esc(r.last_from_dtc)}`).join(" ∙ ")}</p>` : "";
+  return rows.length ? `<p class="t-last">Last weekday departure from Downtown Transit Center: ${rows.map((r) => `Route ${esc(r.short_name)} ${esc(r.last_from_dtc)}`).join(", ")}</p>` : "";
 }
 const waitText = (h) => (h >= 120 ? `About every ${Math.round(h / 60)} hours` : `About every ${h} min on average`);
 const tierExpr = () => { const h = ["get", "h_" + freqPeriod];
@@ -3251,14 +3251,14 @@ map.on("mousemove", (e) => {
   } else {
     const r = routes[p.route_id];
     highlight([p.route_id]);
-    showTip(e.point, `<h3>${chip(r)} ${esc(r.long_name)}</h3>${r.description ? `<p style="margin:0">${esc(r.description)}</p>` : ""}<p class="t-freq" style="margin:4px 0 0">${esc(freqText(r))}</p>`);
+    showTip(e.point, `<h3>${chip(r)} ${esc(r.long_name)}</h3>${r.description ? `<p style="margin:0">${esc(r.description)}</p>` : ""}<p class="t-freq" style="margin:4px 0 0">${esc(freqLine(r))}</p>`);
   }
 });
 map.getCanvasContainer().addEventListener("mouseleave", () => { hideTip(); unhover(); });
 // Back to the open stop's routes (or to all routes) when the pointer leaves the hovered one.
 function unhover() { if (openPopup?.isOpen?.()) return; if (openStopId && hlBase) highlight(hlBase, true); else if (!openStopId) highlight([]); }
 function routeTipRow(r, withDesc) {
-  return `<div class="t-route">${chip(r)}<div><p><strong>${esc(r.long_name)}</strong></p>${withDesc && r.description ? `<p class="t-desc">${esc(r.description)}</p>` : ""}<p class="t-freq">${esc(freqText(r))}</p></div></div>`;
+  return `<div class="t-route">${chip(r)}<div><p><strong>${esc(r.long_name)}</strong></p>${withDesc && r.description ? `<p class="t-desc">${esc(r.description)}</p>` : ""}<p class="t-freq">${esc(freqLine(r))}</p></div></div>`;
 }
 function showTip(pt, html) {
   tip.innerHTML = html; tip.hidden = false;
@@ -3358,7 +3358,7 @@ map.on("click", (e) => {
     const r = routes[p.route_id];
     highlight([r.route_id]);
     html = `<div class="pop"><h2>${chip(r)} ${esc(r.long_name)}</h2>${r.description ? `<p class="route-about" style="margin:0 0 6px">${esc(r.description)}</p>` : ""}
-      <p class="sub">${esc(freqText(r))}</p>
+      <p class="sub">${esc(freqLine(r))}</p>
       <div class="pop-actions">${routeParam ? "" : `<button type="button" data-solo="${esc(r.route_id)}">Show only this route</button>`}
       ${routeParam ? "" : `<a href="${routeLink(r)}">Stops and times ›</a>`}</div></div>`;
   } else {
@@ -3840,13 +3840,13 @@ function buildRoutePanel() {
   const r = routes[routeParam], dirs = Object.keys(routeStops[routeParam] || {});
   activeDir = dirs[0];
   document.documentElement.style.setProperty("--route", r.color);
-  document.title = `Route ${r.short_name} ${r.long_name} ∙ GMT system map`;
+  document.title = `Route ${r.short_name} ${r.long_name} - GMT system map`;
   const ids = [...new Set(dirs.flatMap((d) => routeStops[routeParam][d].stops))];
   panel(`
     <header>${toggleBtn("Stops")}${showBack ? `<a class="back" href="?">${ICON.back} All routes</a>` : ""}
       <h1>${chip(r)} ${esc(r.long_name)}</h1>
       ${r.description ? `<p class="route-about">${esc(r.description)}</p>` : ""}
-      ${isPhone() ? `<details class="svc-box"><summary><strong>Service hours:</strong> ${esc(freqText(r) || "see times")}</summary>${serviceTable(r)}</details>` : serviceTable(r)}
+      ${isPhone() ? `<details class="svc-box"><summary><strong>Service hours:</strong> ${esc(freqLine(r) || "see times")}</summary>${serviceTable(r)}</details>` : serviceTable(r)}
       <div id="route-alerts">${routeAlertsBox(alertsFor({ route: routeParam }))}</div>
       <div style="margin-top:8px">${statusRow()}</div>
       ${searchBox(false, ids)}</header>
@@ -5870,9 +5870,9 @@ function costHtml(o) {
   // A month of commuting: a round trip on 20 weekdays, with Ride Ready's daily and monthly fare caps.
   const days = 20, perDay = Math.min(2 * paidRides * c.bus_fare, c.bus_fare_daily_cap || Infinity);
   const monthBus = Math.min(perDay * days, c.bus_fare_monthly_cap || Infinity), monthDrive = 2 * days * drive, monthSave = monthDrive - monthBus;
-  const month = paidRides ? `<p class="pl-cost-sub">Round trip every weekday for a month: <strong>${whole(monthBus)}</strong> by bus with Ride Ready vs. ${whole(monthDrive)} driving${monthSave >= 5 ? ` · <b>save about ${whole(monthSave)}</b>` : ""}</p>` : "";
+  const month = paidRides ? `<p class="pl-cost-sub">Round trip every weekday for a month: <strong>${whole(monthBus)}</strong> by bus with Ride Ready vs. ${whole(monthDrive)} driving${monthSave >= 5 ? `, <b>save about ${whole(monthSave)}</b>` : ""}</p>` : "";
   return `<div class="pl-cost">
-      <p>Bus fare <strong>${fare ? money(fare) : "free"}</strong>${paidRides > 1 ? ` (${paidRides} rides)` : ""} · driving about ${money(drive)}
+      <p>Bus fare <strong>${fare ? money(fare) : "free"}</strong>${paidRides > 1 ? ` (${paidRides} rides)` : ""}, driving about ${money(drive)}
         <button type="button" class="pl-why" aria-expanded="false" aria-controls="pl-why-${o.depart}" title="How is this worked out?" aria-label="How these costs are worked out">?</button></p>
       ${month}
       <div class="pl-why-box" id="pl-why-${o.depart}" hidden>
@@ -5949,9 +5949,9 @@ function stepsHtml(o) {
     out.push(row("tl-stop", t(l.dep, l.live && !planState.dayOffset), `${before?.kind === "ride" && sameBus ? "a-ride" : "a-walk"} b-ride`,
       `${transfer}${nm(l.fromName)}`, before?.kind === "ride" && sameBus ? before.color : "", l.color));
     // Ride
-    // "Ride 11 stops · 8 min": tap to show each stop along the line, in the timeline itself (as Google Maps does).
+    // "Ride 11 stops, 8 min": tap to show each stop along the line, in the timeline itself (as Google Maps does).
     const mids = (l.stopList || []).slice(1, -1), key = `${o.depart}|${i}`, shown = openStopLegs.has(key);
-    const stops = mids.length ? `<button type="button" class="tl-stops-btn" data-legkey="${key}" aria-expanded="${shown}">Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"} · ${dur(mins * 60)}</button>`
+    const stops = mids.length ? `<button type="button" class="tl-stops-btn" data-legkey="${key}" aria-expanded="${shown}">Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"}, ${dur(mins * 60)}</button>`
       : `<span class="st-sub">Ride ${l.stopsCount} stop${l.stopsCount === 1 ? "" : "s"}, ${dur(mins * 60)}</span>`;
     out.push(row("tl-seg tl-ridebox", "", "s-ride",
       `<span class="tl-route">${chip({ short_name: l.short, color: l.color, text_color: l.text })}<span>${toward ? `Toward ${esc(toward)}` : `Route ${esc(l.short)}`}</span></span>`
@@ -6622,6 +6622,8 @@ function freqHtml(text, id) {
   const more = rest.join(", ");
   return `<span class="rdays">${esc(days)}<span class="rlive" data-live="${esc(id)}"></span></span>${more ? `<span class="rdetail">${esc(more.charAt(0).toUpperCase() + more.slice(1))}</span>` : ""}`;
 }
+// The same wording on one line, for tooltips and popups: "Mon–Sat, weekdays every 30 min".
+function freqLine(r) { return String(freqText(r) || "").replace(/\s+[·∙]\s+/g, ", "); }
 function freqText(r) {
   if (r.legend) return r.legend; // written by staff in route-info.json "legend_lines"
   const s = r.service; if (!s) return "";
