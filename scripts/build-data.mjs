@@ -201,8 +201,11 @@ for (const [routeId, list] of tripsByRoute) {
     stopRoutes.get(sid).add(routeId);
   }
 
+  // The days the route runs in a normal week: holiday closures (calendar_dates removals) don't count, so a week with no
+  // service on Christmas Day still says "Weekdays" on the route's page, not "Mon, Tue, Wed, Thu".
   const days = [0, 1, 2, 3, 4, 5, 6].map((dow) => upcoming.filter((u) => u.dow === dow).some((u) => {
-    const on = servicesOn(u.ymd, u.dow); return sched.some((x) => on.has(x.s));
+    const base = new Set(cal.cal.filter((c) => c.a <= u.ymd && u.ymd <= c.b && c.d[dow]).map((c) => c.s));
+    const on = servicesOn(u.ymd, u.dow); return sched.some((x) => base.has(x.s) || on.has(x.s));
   }));
   const pick = (dows) => { for (const u of upcoming) if (dows.includes(u.dow)) { const s = daySummary(sched, u.ymd, u.dow); if (s) return s; } return null; };
   service[routeId] = { days, weekday: pick([0, 1, 2, 3, 4]), saturday: pick([5]), sunday: pick([6]) };
@@ -214,16 +217,22 @@ for (const [routeId, list] of tripsByRoute) {
 // Mistakes are warnings in the build summary, never a failed build: a route number that isn't in the schedule, or a
 // value that isn't text, is skipped and the rest publishes normally.
 const staffDesc = (short) => { const v = routeInfo.routes?.[short]; return typeof v === "string" ? v.trim() : ""; };
-// Staff's short line for the route list (route-info.json "legend_lines"); blank keeps the line worked out from the schedule.
+// Staff's two lines for the route list (route-info.json "legend_lines"): ["days it runs", "how often"]. Always written by
+// hand, so holidays and schedule changes never change them. Passed to the page as "days ∙ how often" (the page splits it).
 // Staff's route name (route-info.json "names"); blank keeps the GTFS name.
 const staffName = (short) => { const v = routeInfo.names?.[short]; return typeof v === "string" ? v.trim() : ""; };
-const staffLegend = (short) => { const v = routeInfo.legend_lines?.[short]; return typeof v === "string" ? v.trim() : ""; };
+const staffLegend = (short) => {
+  const v = routeInfo.legend_lines?.[short];
+  const parts = (Array.isArray(v) ? v : typeof v === "string" ? v.split(/\s+[·∙]\s+/) : []).map((x) => String(x ?? "").trim()).filter(Boolean);
+  return parts.join(" ∙ ");
+};
 {
   const known = new Set(routes.map((r) => String(r.route_short_name || "").trim()));
   for (const [k, v] of [...Object.entries(routeInfo.routes || {}), ...Object.entries(routeInfo.legend_lines || {}), ...Object.entries(routeInfo.names || {})]) {
     if (k.startsWith("_")) continue;
-    if (!known.has(k)) console.log(`::warning::route-info.json describes route "${k}", which isn't in the current schedule (check the route number).`);
-    else if (typeof v !== "string") console.log(`::warning::route-info.json: route ${k}'s description isn't text in quotes, so it was skipped.`);
+    const lines = Array.isArray(v) && v.every((x) => typeof x === "string");
+    if (!known.has(k)) { if (typeof v === "string" ? v.trim() : lines && v.join("").trim()) console.log(`::warning::route-info.json describes route "${k}", which isn't in the current schedule (check the route number).`); }
+    else if (typeof v !== "string" && !lines) console.log(`::warning::route-info.json: route ${k}'s text isn't in quotes, so it was skipped.`);
   }
 }
 function groupFor(short) {
@@ -800,6 +809,8 @@ try {
 
 const routeList = [...tripsByRoute.keys()].map((id) => routeMeta(routeById[id])).sort((a, b) =>
   (a.sort - b.sort) || a.short_name.localeCompare(b.short_name, undefined, { numeric: true }));
+// Every published route needs its route list lines written by hand in route-info.json.
+for (const r of routeList) if (!r.legend) console.log(`::warning::route-info.json: route ${r.short_name} has no route list lines under "legend_lines", so its lines are blank.`);
 
 write("routes.geojson", { type: "FeatureCollection", features: lineFeatures });
 // The start card shown in embeds (public/embed-card.html): a picture of the routes, centered on the Downtown Transit
