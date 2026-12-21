@@ -180,6 +180,8 @@
       const queue = new Map();
       for (const s of marked) for (const [pi, pos] of n.stopPatterns[s]) if (!queue.has(pi) || pos < queue.get(pi)) queue.set(pi, pos);
       const newly = new Set(), cutoff = opt.reachUntil || targetBest(); // reach(): every stop up to a time limit
+      // The bus you came on (in the previous round) when you're at stop s: you rode it there, or changed bays in a station.
+      const busAt = (s) => { const l = label[k - 1][s]; return l?.kind === "ride" ? l.trip : l?.kind === "walk" && (l.station || l.timed) ? label[k - 1][l.from]?.trip : null; };
       for (const [pi, start] of queue) {
         const p = n.patterns[pi];
         let trip = null, boardPos = -1, boardStop = -1;
@@ -198,6 +200,10 @@
             let t = null; // the trip that actually leaves soonest (live delays can reorder buses)
             for (const x of p.trips) { const d = x.times[pos]; if (d >= ready && isFinite(d) && (!t || d < t.times[pos])) t = x; }
             if (t && t !== trip) { trip = t; boardPos = pos; boardStop = s; }
+            // The same next bus, but the bus you're already on also gets here first: stay on it and change here instead.
+            // E.g. the 756 runs on to the Downtown Transit Center, so change there to the Route 2 bus rather than catching
+            // that same bus earlier while it's still Route 1 (a tight 2-minute connection, and paying again).
+            else if (t && t === trip && k > 1 && busAt(s) && busAt(s) === busAt(boardStop)) { boardPos = pos; boardStop = s; }
           }
         }
       }
@@ -256,9 +262,10 @@
     function put(k, node) {
       if (nodes >= maxLabels) { capped = true; return false; }
       const bag = perRound[k][node.stop];
-      if (bag.some(x => x.ready <= node.ready && x.walk <= node.walk)) return false;
+      // (chg: buses boarded or paid for, so the same trip without an extra route change wins a tie)
+      if (bag.some(x => x.ready <= node.ready && x.walk <= node.walk && x.chg <= node.chg)) return false;
       // Keep all non-dominated alternatives. Only cap genuinely excessive labels.
-      for (let i=bag.length-1; i>=0; i--) if (node.ready <= bag[i].ready && node.walk <= bag[i].walk) bag.splice(i,1);
+      for (let i=bag.length-1; i>=0; i--) if (node.ready <= bag[i].ready && node.walk <= bag[i].walk && node.chg <= bag[i].chg) bag.splice(i,1);
       if (bag.length >= maxPerStop) {
         capped = true;
         const worst = bag.reduce((a,b) => a.walk>b.walk ? a : b);
@@ -270,7 +277,7 @@
     }
     for (const [i,m] of n.near(from,ACCESS_M)) if (accessible(i)) {
       const seconds=walkSecs(m);
-      put(0,{stop:i,ready:depart+seconds,walk:seconds,prev:null,kind:'access',seconds});
+      put(0,{stop:i,ready:depart+seconds,walk:seconds,chg:0,prev:null,kind:'access',seconds});
     }
     const candidateSet = new Set();
     const addResult = node => {
@@ -298,7 +305,8 @@
             for (let a=pos+1;a<pattern.stops.length;a++) {
               const stop=pattern.stops[a], arr=trip.times[a];
               if (stop==null || !accessible(stop) || !Number.isFinite(arr) || arr<dep || arr>horizon) continue;
-              put(k,{stop,ready:arr,walk:state.walk,prev:state,kind:'ride',pattern:pi,trip,b:pos,a});
+              const turns = trip.parts && trip.thenRoute && trip.stayAt != null && pos < trip.stayAt && a > trip.stayAt; // becomes another route
+              put(k,{stop,ready:arr,walk:state.walk,chg:state.chg+1+(turns?1:0),prev:state,kind:'ride',pattern:pi,trip,b:pos,a});
             }
           }
         }
@@ -314,7 +322,7 @@
         for (const [j, seconds, timed, station] of n.footpaths[x.stop]) {
           if (!accessible(j) || seconds>walkSecs(TRANSFER_M) || x.ready+seconds>horizon) continue;
           // In-station changes and timed transfers aren't walking (they don't add to walking cost).
-          const node={stop:j,ready:x.ready+seconds,walk:x.walk+(station||timed?0:seconds),prev:x,kind:'walk',seconds,timed,station};
+          const node={stop:j,ready:x.ready+seconds,walk:x.walk+(station||timed?0:seconds),chg:x.chg,prev:x,kind:'walk',seconds,timed,station};
           if (put(k,node)) queue.push(node);
         }
       }
@@ -406,7 +414,9 @@
     const arrive = legs[legs.length - 1].end;
     const trueWalkingSecs = legs.filter(l => l.kind === "walk").reduce((a,l) => a+l.secs,0);
     return { _walkSecs: trueWalkingSecs, legs: legs.filter((l) => l.kind === "ride" || l.secs > 30), depart: legs[0].kind !== "ride" ? legs[0].start : firstRide.dep, arrive,
-      rides: legs.filter((l) => l.kind === "ride").length, leaveBy: start };
+      rides: legs.filter((l) => l.kind === "ride").length, leaveBy: start,
+      // Buses you board or pay for: a bus that becomes another route on the way counts twice (you tap or pay again).
+      changes: legs.filter((l) => l.kind === "ride").length + legs.filter((l) => l.stayOn?.then).length };
   }
 
   // Least walking for the same buses: board the first bus at whichever of its stops is the shortest walk from
@@ -645,10 +655,11 @@
   const bikeTotal = (o) => o.legs.filter((l) => l.kind === "bike").reduce((a, l) => a + l.secs, 0);
   // Time spent getting around under your own steam (walking, or biking in Bike and bus): compared between trips.
   const effort = (o) => walkTotal(o) + bikeTotal(o);
+  const chg = (o) => o.changes ?? o.rides;
   function sortByPref(options, sort) {
-    const by = { fastest: (a, b) => a.arrive - b.arrive || a.rides - b.rides || effort(a) - effort(b),
-      walk: (a, b) => effort(a) - effort(b) || a.arrive - b.arrive || a.rides - b.rides,
-      transfers: (a, b) => a.rides - b.rides || a.arrive - b.arrive || effort(a) - effort(b) }[sort] || ((a, b) => a.arrive - b.arrive || a.rides - b.rides);
+    const by = { fastest: (a, b) => a.arrive - b.arrive || a.rides - b.rides || chg(a) - chg(b) || effort(a) - effort(b),
+      walk: (a, b) => effort(a) - effort(b) || a.arrive - b.arrive || a.rides - b.rides || chg(a) - chg(b),
+      transfers: (a, b) => a.rides - b.rides || chg(a) - chg(b) || a.arrive - b.arrive || effort(a) - effort(b) }[sort] || ((a, b) => a.arrive - b.arrive || a.rides - b.rides || chg(a) - chg(b));
     // The same buses at the same times, just getting off at a different stop: show it once (the one with less walking).
     const seen = new Map();
     for (const o of options.filter(sensibleBusSequence)) {
@@ -690,8 +701,8 @@
   function finish(options, from, to) {
     options = options.filter(sensibleBusSequence);
     // Drop options another option beats: leaving no earlier, arriving no later, with no more buses and no more walking.
-    let keep = options.filter((o) => !options.some((x) => x !== o && x.depart >= o.depart && x.arrive <= o.arrive && x.rides <= o.rides && effort(x) <= effort(o) &&
-      (x.depart > o.depart || x.arrive < o.arrive || x.rides < o.rides || effort(x) < effort(o))));
+    let keep = options.filter((o) => !options.some((x) => x !== o && x.depart >= o.depart && x.arrive <= o.arrive && x.rides <= o.rides && chg(x) <= chg(o) && effort(x) <= effort(o) &&
+      (x.depart > o.depart || x.arrive < o.arrive || x.rides < o.rides || chg(x) < chg(o) || effort(x) < effort(o))));
     const direct = meters(from, to);
     const walkOnly = direct <= DIRECT_WALK_M ? { walkOnly: true, secs: walkSecs(direct), meters: Math.round(direct * DETOUR) } : null;
     return { options: keep, walkOnly };

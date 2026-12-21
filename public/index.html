@@ -829,7 +829,7 @@
     #stop-panel.leaving { transform: translateY(105%); pointer-events: none; } /* below the screen: it slides up as it opens, down as it closes */
     #panel.dragging, #stop-panel.dragging { transition: none; }
     #panel .scroll, .sp-body { touch-action: pan-y; }
-    /* Stop and "service near" panel below its top step: swipes move the tray only (no content scrolling at the same time,
+    /* Stop and "bus stops near" panel below its top step: swipes move the tray only (no content scrolling at the same time,
        which flickered); at the top step (three-quarters) the content scrolls natively. */
     #stop-panel:not([data-snap="open"]) .sp-body { overflow-y: hidden; touch-action: none; }
     #panel header input { touch-action: manipulation; }
@@ -1298,9 +1298,9 @@ async function restoreViewState(raw = new URLSearchParams(location.search).get("
     await settle();
     if (st.p) map.setMaxPitch(Math.max(map.getMaxPitch(), st.p));
     if (Array.isArray(st.c) && isFinite(st.z)) map.jumpTo({ center: st.c, zoom: st.z, bearing: st.b || 0, pitch: st.p || 0 }); // (a link with no camera keeps the opening view)
-    // 5. An open stop, or a "service near" point.
+    // 5. An open stop, or a "bus stops near" point.
     if (st.o && stopsById[st.o]) showStop(st.o, false);
-    else if (st.n?.length === 2) showNearby(st.n, "Service near this location", null);
+    else if (st.n?.length === 2) showNearby(st.n, "Bus stops near this location", null);
   } catch {}
 }
 // Minimize in the full-page tab sends its view back here (the embedded map that opened it) before closing.
@@ -1348,8 +1348,8 @@ addEventListener("keydown", (e) => { if (e.key !== "Tab" && e.key !== "Shift") d
   // Three at once, for 6 seconds: the location button, the pick-a-location button and the full-screen button.
   const hintOnce = () => { if (hinted) return; hinted = true;
     setTimeout(() => {
-      ctrlHint("See service near your current location", ".mapboxgl-ctrl-geolocate", true);
-      ctrlHint(isPhone() || tapOrClick() === "Tap" ? "Press and hold the map for nearby service and directions" : "Click anywhere on the map for nearby service and directions", ".spot-btn", true);
+      ctrlHint("See bus stops near you", ".mapboxgl-ctrl-geolocate", true);
+      ctrlHint(isPhone() || tapOrClick() === "Tap" ? "Press and hold the map for nearby stops and directions" : "Click anywhere on the map for nearby stops and directions", ".spot-btn", true);
       ctrlHint(isFullscreen() || new URLSearchParams(location.search).get("full") === "1" ? "Minimize" : "Expand to full screen", ".expand-ctrl:not([hidden]) .expand-btn", true);
       spreadHints();
     }, 500); };
@@ -2071,7 +2071,7 @@ let myFix = null, onFix = null, fixHandled = false; // latest position; a one-of
 geolocate.on("trackuserlocationstart", () => { fixHandled = false; askCompass(); });
 // iPhones only share the compass after asking (from a tap); other phones share it freely.
 function askCompass() { try { DeviceOrientationEvent?.requestPermission?.().catch(() => {}); } catch {} }
-// Your location for the trip planner and "Service near you": from the blue dot when it's on (turning it on if needed).
+// Your location for the trip planner and "Bus stops near you": from the blue dot when it's on (turning it on if needed).
 function withMyLocation(apply, fail) {
   if (myFix && Date.now() - myFix.t < 60000) return apply(myFix.c);
   onFix = apply;
@@ -2100,15 +2100,15 @@ function toggleHelp(force) {
   const t = tapOrClick(), touch = matchMedia("(hover: none) and (pointer: coarse)").matches, small = touch || document.getElementById("wrap").clientWidth < 560;
   // Small screens (phones, narrow embeds): short labels and only the essential buttons, so the map stays visible.
   const labels = small ? [
-    [".mapboxgl-ctrl-geolocate", "Service near you"],
+    [".mapboxgl-ctrl-geolocate", "Bus stops near you"],
     [".spot-btn", "Pick a location"],
     [".expand-ctrl:not([hidden]) .expand-btn", isFullscreen() ? "Minimize" : "Full screen"],
   ] : [
     [".mapboxgl-ctrl-zoom-in", "Zoom in"], [".mapboxgl-ctrl-zoom-out", "Zoom out"],
     [".three-ctrl:not([hidden]) .three-btn", "View in 3D (click a bus to follow it)"],
     [".traffic-ctrl:not([hidden]) .traffic-btn", "Live traffic"],
-    [".mapboxgl-ctrl-geolocate", "See next service near you"],
-    [".spot-btn", `${t} a location on the map to see nearby service`],
+    [".mapboxgl-ctrl-geolocate", "See bus stops near you"],
+    [".spot-btn", `${t} a location on the map to see nearby stops`],
     [".expand-ctrl:not([hidden]) .expand-btn", isFullscreen() ? "Minimize" : "Expand to full screen"],
   ];
   for (const [sel, text] of labels) ctrlHint(text, sel, true, true);
@@ -2130,7 +2130,7 @@ map.addControl({
   onAdd() {
     const el = document.createElement("div"); el.className = "mapboxgl-ctrl mapboxgl-ctrl-group spot-ctrl";
     const verb = matchMedia("(hover: none) and (pointer: coarse)").matches ? "Tap" : "Click";
-    el.innerHTML = `<button type="button" class="spot-btn" aria-pressed="false" aria-label="Choose a location on the map to see nearby service" title="Choose a location on the map to see nearby service">
+    el.innerHTML = `<button type="button" class="spot-btn" aria-pressed="false" aria-label="Choose a location on the map to see nearby stops" title="Choose a location on the map to see nearby stops">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.2-6-10.2a6 6 0 0 1 12 0C18 15.8 12 21 12 21z"/><circle cx="12" cy="10.8" r="2.2"/></svg></button>`;
     el.querySelector("button").onclick = () => setPickingSpot(!pickingSpot);
     return el;
@@ -2141,7 +2141,7 @@ map.addControl(expandControl, "top-right"); // full screen, directly under "Choo
 function spotWords(moved) {
   const small = document.getElementById("map").clientWidth < 560;
   if (moved) return small ? `${tapOrClick()} elsewhere to move it` : `${tapOrClick()} anywhere else to move the location`;
-  return small ? `${tapOrClick()} the map to pick a spot` : `${tapOrClick()} a location on the map to see nearby service`;
+  return small ? `${tapOrClick()} the map to pick a spot` : `${tapOrClick()} a location on the map to see nearby stops`;
 }
 function setPickingSpot(on) {
   pickingSpot = on;
@@ -2166,8 +2166,8 @@ const HOVER_LABELS = {
   '.basemaps button[data-id="satellite"]': () => BASEMAP_HINTS.satellite,
   ".mapboxgl-ctrl-zoom-in": () => "Zoom in",
   ".mapboxgl-ctrl-zoom-out": () => "Zoom out",
-  ".mapboxgl-ctrl-geolocate": () => `${tapOrClick()} to see next service near you`,
-  ".spot-btn": () => `${tapOrClick()} a location on the map to see nearby service`,
+  ".mapboxgl-ctrl-geolocate": () => `${tapOrClick()} to see bus stops near you`,
+  ".spot-btn": () => `${tapOrClick()} a location on the map to see nearby stops`,
   ".three-btn": () => (three.on ? "Leave 3D view" : "View in 3D"),
   ".night-btn": () => (lightNow() === "night" ? "Switch to daylight" : "Switch to night lighting"),
   ".expand-btn": () => (isFullscreen() || new URLSearchParams(location.search).get("full") === "1" ? "Minimize" : "Expand to full screen"),
@@ -2205,9 +2205,9 @@ geolocate.on("geolocate", (e) => {
   if (fixHandled) return; // later updates just move the dot
   fixHandled = true;
   if (view === "plan") { planState.from = { c: here, label: "My location" }; buildSystemPanel(); planTrip(); return; }
-  showNearby(here, "Service near you", null); // right away: its one camera move takes over from the location button's
+  showNearby(here, "Bus stops near you", null); // right away: its one camera move takes over from the location button's
 });
-// The map for "Service near you" / a pinned location: one smooth move that puts the spot in the middle of the map
+// The map for "Bus stops near you" / a pinned location: one smooth move that puts the spot in the middle of the map
 // that's showing (above the tray on phones) at neighborhood level (zoom 15, a few blocks around), zoomed out only as
 // far as needed to keep the nearest stop in view.
 const NEAR_ZOOM = 15;
@@ -2235,7 +2235,7 @@ function releaseLocationLock() {
     geolocate._geolocateButton?.classList.remove("mapboxgl-ctrl-geolocate-active");
   } catch {}
 }
-// "Service near you": nearby stops with one closest stop per route and direction.
+// "Bus stops near you": nearby stops with one closest stop per route and direction.
 const WALK = { mps: 1.25, detour: 1.3, maxM: 8000 }; // show the nearest stops up to ~5 miles away; beyond that, "no service nearby"
 // "4 min walk (300 m)", or for long distances "1.8 mi away (about 45 min walk)".
 const walkText = (m) => m < 1600 ? `${walkMin(m)} min walk (${Math.round(m / 10) * 10} m)` : `${(m / 1609).toFixed(1)} mi away (about ${walkMin(m)} min walk)`;
@@ -2243,7 +2243,7 @@ const walkMin = (m) => Math.max(1, Math.round((m * WALK.detour) / WALK.mps / 60)
 const meters = (a, b) => { const k = Math.cos((a[1] * Math.PI) / 180); return Math.hypot((b[0] - a[0]) * k, b[1] - a[1]) * 111320; };
 // place: { label } for a searched or picked place: labeled on the map, with Directions to it (and it becomes the
 // trip planner's destination, like Google Maps).
-let nearPlace = null; // the open "Service near…" panel's place: { label } (searched), { pinned } (dropped pin) or null (you)
+let nearPlace = null; // the open "Bus stops near…" panel's place: { label } (searched), { pinned } (dropped pin) or null (you)
 async function showNearby(here, title, onlyRoutes, place) {
   nearPlace = place || null; nearLoading.active = false; // ("Finding your location…" is replaced by the real thing)
   if (!openStopId && !stopView) rememberPanelView(); // closing it glides back to the view from before (the opening view, at launch)
@@ -2305,7 +2305,7 @@ async function showNearby(here, title, onlyRoutes, place) {
   wireStopNavigation(); wireList(stopPanel);
   stopPanel.querySelector(".sp-close").onclick = () => { stopNav = []; closeStop(); map.getSource("near")?.setData({ type: "FeatureCollection", features: [] }); };
   if (isPhone()) { setSheet(false); snapSheet(stopPanel, "half"); fitStopTray(); } // just tall enough for the list
-  // A red pin marks a dropped pin or a searched address (with its name); for "Service near you" the map's blue dot is you.
+  // A red pin marks a dropped pin or a searched address (with its name); for "Bus stops near you" the map's blue dot is you.
   map.getSource("near")?.setData({ type: "FeatureCollection", features: place ? [{ type: "Feature", properties: { name: place.label || "", pinned: 1 }, geometry: { type: "Point", coordinates: here } }] : [] });
   map.getSource("near-walk")?.setData({ type: "FeatureCollection", features: [] });
   document.getElementById("near-dir")?.addEventListener("click", () => {
@@ -2317,13 +2317,12 @@ async function showNearby(here, title, onlyRoutes, place) {
   // The list of nearby stops. Before the times arrive it's drawn in its final shape (every stop, route and direction,
   // with "Checking times…"), so the tray opens at its proper size and nothing jumps when the times fill in.
   function listHtml(result) { // (declared this way so it can be used above, when the panel is first drawn)
-      // Soonest first: each stop's services by their next departure, and stops by their soonest departure, then distance.
+      // Closest stop first; at each stop, its routes by their next departure. A stop with no more buses today goes last.
       const nowS = Date.now() / 1000, nextOf = (st, rid, dir) => !result ? 0 : Math.min(Infinity, ...((result[rid]?.[st.stop_id] || {})[dir] || [])
         .filter((a) => a && Number.isFinite(a.time) && a.time >= nowS - 90).map((a) => a.time));
-      const ordered = near.map((o) => ({ ...o, services: [...o.services].sort((x, y) => nextOf(o.st, x.rid, x.dir) - nextOf(o.st, y.rid, y.dir) || 0) }))
-        .map((o) => ({ ...o, soonest: Math.min(Infinity, ...o.services.map((e) => nextOf(o.st, e.rid, e.dir))) }))
-        .sort((a, b) => (a.soonest === b.soonest ? 0 : a.soonest - b.soonest || 0) || a.m - b.m)
-        .sort((a, b) => (isFinite(a.soonest) === isFinite(b.soonest) ? 0 : isFinite(a.soonest) ? -1 : 1)); // stops with no more trips last
+      const ordered = near.map((o) => ({ ...o, services: [...o.services].sort((x, y) => nextOf(o.st, x.rid, x.dir) - nextOf(o.st, y.rid, y.dir) || 0) })) // (near is closest first)
+        .map((o) => ({ ...o, done: !o.services.some((e) => isFinite(nextOf(o.st, e.rid, e.dir))) }))
+        .sort((a, b) => a.done - b.done);
       return ordered.map(({st, m, services: directions}) => {
         const services = directions.map(({rid, dir, headsign}) => {
           const byDirection = result?.[rid]?.[st.stop_id] || {};
@@ -2723,7 +2722,7 @@ function addOverlay() {
   add({ id: "stop-names", type: "symbol", source: "stops", minzoom: 13, layout: { visibility: "none", "text-field": ["get", "name"], "text-size": 12,
       "text-anchor": "top", "text-offset": [0, 0.8], "text-max-width": 10, "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 1.6 } }, "top");
-  // Walking route from a "Service near…" point to the stop chosen from its list (dotted, like walks in the planner)
+  // Walking route from a "Bus stops near…" point to the stop chosen from its list (dotted, like walks in the planner)
   if (!map.getSource("near-walk")) map.addSource("near-walk", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   add({ id: "near-walk", type: "line", source: "near-walk", layout: { "line-cap": "round", "line-join": "round" },
     paint: { "line-color": sat ? "#fff" : "#1c2a22", "line-width": ["interpolate", ["linear"], ["zoom"], 12, 3, 16, 5], "line-dasharray": [0.1, 1.8] } }, "top");
@@ -3274,7 +3273,7 @@ function hideTip() { tip.hidden = true; }
 // Computers: click an empty spot (or right-click anywhere). Phones: press and hold anywhere on the map.
 const canDropPin = () => view === "routes" && !routeParam && !three.on && !followState && !pickingSpot;
 let pinDroppedAt = 0;
-function dropPin(c) { pinDroppedAt = Date.now(); hideTip(); if (openPopup) openPopup.remove(); showNearby(c, "Service near pinned location", null, { pinned: true }); }
+function dropPin(c) { pinDroppedAt = Date.now(); hideTip(); if (openPopup) openPopup.remove(); showNearby(c, "Bus stops near pinned location", null, { pinned: true }); }
 // Was something open when the click began? (Mapbox closes popups before the click arrives, so check on press.)
 const downState = { busy: false };
 map.on("mousedown", () => { downState.busy = !!openStopId || !!busFocus || !!openPopup?.isOpen?.(); });
@@ -3304,7 +3303,7 @@ map.on("click", (e) => {
   if (pickingSpot) { // Choose a location: nearby service for wherever was tapped; tap again to move it (Cancel to stop)
     const c = [e.lngLat.lng, e.lngLat.lat], near = nearestStop(c, 400);
     const bar = document.querySelector("#spot-bar span"); if (bar) bar.textContent = spotWords(true);
-    showNearby(c, "Service near pinned location", null, { pinned: true });
+    showNearby(c, "Bus stops near pinned location", null, { pinned: true });
     return;
   }
   if (Date.now() - followDragged < 400) return; // the end of a look-around drag isn't a click
@@ -3896,7 +3895,7 @@ stopPanel.addEventListener("click", (e) => e.stopPropagation());
 stopPanel.addEventListener("pointerup", (e) => e.stopPropagation());
 
 
-// From a "Service near…" list to one of its stops: the walking route there on the map (along streets), and the walk
+// From a "Bus stops near…" list to one of its stops: the walking route there on the map (along streets), and the walk
 // time under the stop's name. The marker stays put. Cleared when the stop closes.
 async function showWalkToStop(near, s) {
   const src = map.getSource("near-walk"); if (!src) return;
@@ -3919,7 +3918,7 @@ async function showWalkToStop(near, s) {
 let stopNav = [], suppressStopNav = false;
 function rememberStopNavigation() {
   if (suppressStopNav || !openStopId || openStopId.startsWith("bus:")) return;
-  const cur = openStopId.startsWith("near:") ? { kind: "near", c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service", place: nearPlace }
+  const cur = openStopId.startsWith("near:") ? { kind: "near", c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Bus stops nearby", place: nearPlace }
     : openStopId.startsWith("temp:") ? { kind: "temp", id: openStopId.slice(5) } : { kind: "stop", id: openStopId };
   if (!stopNav.length || JSON.stringify(stopNav[stopNav.length - 1]) !== JSON.stringify(cur)) stopNav.push(cur);
   if (stopNav.length > 12) stopNav.shift();
@@ -3976,7 +3975,7 @@ function showStop(id, fly) {
   const s = stopsById[id]; if (!s) return;
   if (!openStopId && !stopView) rememberPanelView();
   if (openStopId !== id) rememberStopNavigation();
-  const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Service near…" list
+  const fromNear = stopNav.length && stopNav[stopNav.length - 1].kind === "near" ? stopNav[stopNav.length - 1] : null; // opened from a "Bus stops near…" list
   const wasOpen = !!openStopId;
   openStopId = id; hideTip(); dismissHints(); showAllTimes = false; stopMore = false; riderOpen = false; navCommit();
   openPopup?.remove();
@@ -4371,7 +4370,7 @@ async function refreshPopup(announce) {
     if (t && el) { const list = await tempStopTimes(t); if (openStopId === id && list.length) el.querySelectorAll(".when").forEach((w, i) => list[i] && (w.firstChild.textContent = when(list[i].time))); }
     return;
   }
-  if (id.startsWith("near:")) return; // "service near you" panel refreshes itself
+  if (id.startsWith("near:")) return; // "Bus stops near you" panel refreshes itself
   if (id.startsWith("bus:")) return follow2DStops(); // a followed bus: its next stops
   let arrivals = "error", allTimes = null, feedLive = false;
   const only = routeParam ? [routeParam] : null; // on a route page, only that route's buses
@@ -4888,10 +4887,10 @@ async function searchPlaces(q, limit = 6) {
 }
 
 // ---------- Back and Forward (and the phone's swipe back) step through the map's own views ----------
-// Each new tab, opened stop or "Service near…" panel, opened trip, or change to which routes show is a step in the
+// Each new tab, opened stop or "Bus stops near…" panel, opened trip, or change to which routes show is a step in the
 // browser's history (the tab is also in the address), so Back returns to the previous view instead of leaving the map.
 function appState() {
-  const near = openStopId?.startsWith("near:") ? { c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Nearby service", place: nearPlace || null } : null;
+  const near = openStopId?.startsWith("near:") ? { c: openStopId.slice(5).split(",").map(Number), title: document.querySelector("#sp-title")?.textContent || "Bus stops nearby", place: nearPlace || null } : null;
   // The route list's own choice -- not a temporary one made by an open stop or a clicked bus.
   const base = busFocus?.hidden || stopFocus?.hidden || hidden;
   return { gmt: 1, v: view, s: openStopId && !near && !openStopId.includes(":") ? openStopId : null, n: near,
@@ -4974,12 +4973,12 @@ async function openNearMe() {
     // ("Finding your location…" stays up -- and closable -- until the nearby panel actually takes its place)
     // The blue dot (location button), then the nearby panel once it has a fix -- after which moving the map is the
     // rider's: the dot keeps updating without pulling the map back.
-    onFix = (c) => showNearby(c, "Service near you", null);
-    try { geolocate.trigger(); } catch { onFix = null; showNearby(here, "Service near you", null); }
+    onFix = (c) => showNearby(c, "Bus stops near you", null);
+    try { geolocate.trigger(); } catch { onFix = null; showNearby(here, "Bus stops near you", null); }
   });
 }
 // Phones that already allow location: start finding the rider as the page opens (well before the map is ready), and
-// show "Finding service near you…" straight away, so the nearby panel doesn't appear by surprise seconds later.
+// show "Finding bus stops near you…" straight away, so the nearby panel doesn't appear by surprise seconds later.
 const earlyFix = (async () => {
   const q = new URLSearchParams(location.search);
   if (!isPhone() || !mobileOS() || !navigator.geolocation || ["s", "go", "view", "to", "stop", "route"].some((k) => q.has(k))) return null;
@@ -5000,7 +4999,7 @@ function nearLoading(on) {
   const show = () => {
     if (openStopId || view !== "routes" || nearLoading.cancelled) return;
     nearLoading.active = true;
-    stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span><div class="sp-titles"><h2 id="sp-title">Service near you</h2></div>
+    stopPanel.innerHTML = `<div class="sp-head"><span class="sp-grip" aria-hidden="true"></span><div class="sp-titles"><h2 id="sp-title">Bus stops near you</h2></div>
         <button type="button" class="sp-close" aria-label="Close">×</button></div>
       <div class="sp-body"><div class="pop"><p class="finding" role="status"><span class="spin" aria-hidden="true"></span>Finding your location…</p></div></div>`;
     stopPanel.querySelector(".sp-close").onclick = cancelNearMe;
@@ -5009,7 +5008,7 @@ function nearLoading(on) {
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show, { once: true }); else show();
 }
-// The rider doesn't want "Service near you" this time: one tap on the ×, a swipe down, touching the map, tapping
+// The rider doesn't want "Bus stops near you" this time: one tap on the ×, a swipe down, touching the map, tapping
 // anything in the main tray, or Esc closes "Finding your location…" at once -- and the location, when it comes, just
 // moves the blue dot instead of opening the panel.
 function cancelNearMe() {
@@ -6670,7 +6669,7 @@ const dayEpoch = (secs) => {
 // ---------- helpers ----------
 // The footer at the end of every view: estimates note, and a "Report a problem" link to GMT planning, pre-filled with
 // the page's address (which includes the view, route and trip) so staff can see what the rider was looking at.
-const REPORT_EMAIL = "info@ridegmt.com";
+const REPORT_EMAIL = "planning@ridegmt.com";
 function reportFooter() {
   return `<footer class="report"><p>Times and trip plans are estimates.</p>
     <p><a href="mailto:${REPORT_EMAIL}" class="report-link" target="_blank" rel="noopener">Report a problem with this map</a>
@@ -6833,7 +6832,7 @@ function stopSwipe(el, up, far) {
   }
   snapSheet(el, "compact");
 }
-// Phones: the stop / "Service near" tray is sized to what's in it -- no empty space, nothing cut off -- so nobody has
+// Phones: the stop / "Bus stops near" tray is sized to what's in it -- no empty space, nothing cut off -- so nobody has
 // to drag it. Its middle step is that fitted height (up to three-quarters of the screen; longer content opens to the
 // top step and scrolls). It re-fits as its content changes (times arriving, a stop opened from the list), but only
 // while it's on that middle step: a tray the rider has moved stays where they put it.
