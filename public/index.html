@@ -1639,6 +1639,12 @@ function startFollow(p) {
   bar.hidden = false;
   document.getElementById("follow-stop").onclick = stopFollow;
   if (map.getLayer("stop-names")) { map.setFilter("stop-names", ["in", `|${p.route_id}|`, ["get", "routes_key"]]); map.setLayoutProperty("stop-names", "visibility", "visible"); }
+  // Name only the stops on this bus's trip (not the other direction's stops across the street), once they're known.
+  const fs = followState;
+  if (p.trip_id) GMTPlanner.tripStops(p.trip_id).then((list) => {
+    const ids = (list || []).map((x) => String(x.id));
+    if (followState === fs && ids.length && map.getLayer("stop-names")) map.setFilter("stop-names", ["in", ["to-string", ["get", "stop_id"]], ["literal", ids]]);
+  }).catch(() => {});
   applyFilters(); // hides the followed bus's flat badge; the 3D bus takes its place
   loadBusModel(p); // detailed model; until it's ready (or if it can't load) the simpler box bus shows
   // Look around the bus: drag to orbit (left/right) and tilt (up/down); scroll to zoom. The bus stays centered.
@@ -2719,8 +2725,9 @@ function addOverlay() {
   if (!map.getSource("bus3d")) map.addSource("bus3d", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   add({ id: "bus3d", type: "fill-extrusion", source: "bus3d",
     paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-base": ["get", "base"], "fill-extrusion-height": ["get", "top"], "fill-extrusion-opacity": 1 } }, "top");
+  // Stop names while following a bus. Names that would overlap are left out (and try another side of the stop first).
   add({ id: "stop-names", type: "symbol", source: "stops", minzoom: 13, layout: { visibility: "none", "text-field": ["get", "name"], "text-size": 12,
-      "text-anchor": "top", "text-offset": [0, 0.8], "text-max-width": 10, "text-allow-overlap": true, "text-ignore-placement": true },
+      "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.8, "text-justify": "auto", "text-max-width": 10, "text-padding": 4 },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 1.6 } }, "top");
   // Walking route from a "Bus stops near…" point to the stop chosen from its list (dotted, like walks in the planner)
   if (!map.getSource("near-walk")) map.addSource("near-walk", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
@@ -3174,7 +3181,7 @@ function applyFilters() {
   map.setFilter("timepoint-labels", ["all", stopFilter, ["==", ["get", "timepoint"], true]]);
   // Timepoints (bigger dots and "Scheduled timepoint" labels) only when a single route is showing.
   const single = !!routeParam || vis.length === 1;
-  map.setLayoutProperty("timepoint-labels", "visibility", single && (view === "routes" || routeParam) ? "visible" : "none");
+  map.setLayoutProperty("timepoint-labels", "visibility", single && (view === "routes" || routeParam) && !followState ? "visible" : "none"); // (following a bus names its stops instead)
   const tp = single ? ["==", ["get", "timepoint"], true] : false;
   map.setPaintProperty("stops", "circle-radius", ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 4, 2.5], 16, ["case", tp, 8, 6]]);
   map.setPaintProperty("stops", "circle-stroke-width", ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 2, 1.2], 16, ["case", tp, 3.5, 2.5]]);
