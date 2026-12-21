@@ -6621,35 +6621,11 @@ function freqHtml(text, id) {
   const more = rest.join(", ");
   return `<span class="rdays">${esc(days)}<span class="rlive" data-live="${esc(id)}"></span></span>${more ? `<span class="rdetail">${esc(more.charAt(0).toUpperCase() + more.slice(1))}</span>` : ""}`;
 }
-// The same wording on one line, for tooltips and popups: "Mon–Sat, weekdays every 30 min".
-function freqLine(r) { return String(freqText(r) || "").replace(/\s+[·∙]\s+/g, ", "); }
-function freqText(r) {
-  if (r.legend) return r.legend; // written by staff in route-info.json "legend_lines"
-  const s = r.service; if (!s) return "";
-  const days = daysLabel(s.days);
-  const main = s.weekday || s.saturday || s.sunday;
-  if (!main) return days;
-  // One consistent wording for every route (staff can override any route in route-info.json "legend_lines"):
-  //   Neighborhood Specials: "School days · morning trip" / "afternoon trip" (Wednesday early-release runs count as afternoon)
-  //   Shopping Specials:     "Thursdays only · free morning shuttle"
-  //   frequent routes:       "Mon–Sat · weekdays every 20–30 min, evenings every 60 min" (always "every N min", never "hourly")
-  //   limited routes:        "Weekdays · 3 morning and 4 afternoon trips"
-  if (r.group === "neighborhood") {
-    const p = main.parts || {}, am = (p.morning || 0) > 0, pm = (p.midday || 0) + (p.afternoon || 0) + (p.evening || 0) > 0;
-    return `School days ∙ ${am && pm ? "morning and afternoon trips" : am ? "morning trip" : "afternoon trip"}`;
-  }
-  if (r.group === "shopping") return `${days} ∙ free morning shuttle`;
-  const weekend = main === s.weekday && (s.days[5] || s.days[6]) && s.days.slice(0, 5).filter(Boolean).length > 1;
-  const pre = weekend ? "weekdays " : "", P = main.periods || {};
-  const day = [P.am, P.mid, P.pm].filter((x) => x > 0);
-  if (!day.length && main.headway && main.trips >= 6) day.push(main.headway); // e.g. the Sunday circulators: every 90 min
-  if (main.trips >= 6 && day.length && r.group !== "express") { // commuter routes list their trips instead // regular all-day service: every N min (a range when rush hour is more frequent)
-    const lo = Math.min(...day), hi = Math.max(...day);
-    const eve = P.eve > hi ? `, evenings every ${P.eve} min` : "";
-    return `${days} ∙ ${pre}every ${lo === hi ? lo : `${lo}–${hi}`} min${eve}`;
-  }
-  return `${days} ∙ ${pre}${tripCounts(main)}`; // a few trips a day
-}
+// The same wording on one line, for tooltips and popups: "Mon-Sat, weekdays every 30 min".
+function freqLine(r) { return String(freqText(r) || "").replace(/\s+[·∙]\s+(\S)/g, (m, c) => ", " + c.toLowerCase()); }
+// The route list's two lines ("Daily", then "Weekdays every 20 min"), written by staff in route-info.json "legend_lines".
+// Always by hand, never worked out from the schedule, so a holiday week doesn't change them.
+function freqText(r) { return r.legend || ""; }
 function serviceTable(r) {
   const s = r.service; if (!s) return "";
   // e.g. "Every 20 min peak, 30 min other times" then "From Downtown Transit Center 6:00 AM–10:30 PM"
