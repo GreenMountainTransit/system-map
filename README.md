@@ -36,6 +36,7 @@ minutes. Check progress under the **Actions** tab.
 | Stop amenities | `amenities.csv` | Columns: `stop_id, shelter, seating, schedule_box, ada_pad`, each `yes`, `no` or blank. |
 | One stop's amenities, without editing the CSV | `route-info.json` → `amenity_overrides` | |
 | Wording on the ridegmt.com start card | `public/embed-card.html` | |
+| The look of the base map (colors, street names, which places are labeled) | Mapbox Studio → style **GMT System Map** (`gmtplanning` account) | Edit, then **Publish**: the map and the start card pick it up, nothing to change here. 3D mode uses Mapbox Standard instead. |
 
 To check whether a JSON edit is valid, paste the file into https://jsonlint.com. If the build fails after an edit,
 the error is in the Actions log, and the site stays on the last good version.
