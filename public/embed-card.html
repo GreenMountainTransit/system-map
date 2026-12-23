@@ -14,14 +14,20 @@
   index.html sends embeds here (see "Embedded on a web page" at the top of it). The route picture, data/preview.svg,
   is redrawn by every data build. To change the wording, edit the text below.
 -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* TeX Gyre Adventor: a free (GUST Font License, in fonts/) relative of Century Gothic, the typeface of GMT's printed
+     bus map and guides. Served from this site, so no font requests go to other companies. Drawn a little smaller
+     (it's a wide face), with line spacing set to match ordinary fonts (its own is very tight). */
+  @font-face { font-family: "Adventor"; src: url("fonts/texgyreadventor-regular.woff2") format("woff2"); font-weight: 100 500; font-display: swap; size-adjust: 93%;
+    ascent-override: 98%; descent-override: 30%; line-gap-override: 0%; }
+  @font-face { font-family: "Adventor"; src: url("fonts/texgyreadventor-bold.woff2") format("woff2"); font-weight: 600 900; font-display: swap; size-adjust: 93%;
+    ascent-override: 98%; descent-override: 30%; line-gap-override: 0%; }
+</style>
 <style>
   :root { --ink: #1c2a22; --muted: #56655c; --gmt: #00703c; --gmt-dark: #005a30; --focus: #0b5cad; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
-  body { font-family: "Overpass", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); background: #eef1ec; overflow: hidden; }
+  body { font-family: "Adventor", "Century Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); background: #eef1ec; overflow: hidden; }
   .card { position: relative; height: 100%; min-height: 300px; display: flex; flex-direction: column; background: #fff; }
   .map { position: relative; flex: 1; min-height: 140px; overflow: hidden; background: #eef1ec; } /* phones: the picture above, the buttons below */
   /* The basemap and the routes are drawn for the same view, centered on the Downtown Transit Center, so they stay

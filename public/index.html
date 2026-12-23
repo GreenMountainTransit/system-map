@@ -33,10 +33,15 @@
 <script src="planner.js"></script>
 <script src="bus3d.js"></script>
 <script src="bus3d-layer.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Overpass: an open-source take on Highway Gothic, the typeface of U.S. road signs, for a wayfinding feel. -->
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* TeX Gyre Adventor: a free (GUST Font License, in fonts/) relative of Century Gothic, the typeface of GMT's printed
+     bus map and guides. Served from this site, so no font requests go to other companies. Drawn a little smaller
+     (it's a wide face), with line spacing set to match ordinary fonts (its own is very tight). */
+  @font-face { font-family: "Adventor"; src: url("fonts/texgyreadventor-regular.woff2") format("woff2"); font-weight: 100 500; font-display: swap; size-adjust: 93%;
+    ascent-override: 98%; descent-override: 30%; line-gap-override: 0%; }
+  @font-face { font-family: "Adventor"; src: url("fonts/texgyreadventor-bold.woff2") format("woff2"); font-weight: 600 900; font-display: swap; size-adjust: 93%;
+    ascent-override: 98%; descent-override: 30%; line-gap-override: 0%; }
+</style>
 <style>
   :root {
     --ink: #1c2a22; --muted: #36443c; --faint: #5f6b64;
@@ -45,7 +50,7 @@
        controls. Hierarchy comes from size and weight more than from grey. */ --panel: #fff; --line: #e1e7e3; --hover: #f1f5f2;
     --gmt: #00703c; --focus: #0b5cad; --live: #0a7d3b; --warn: #a3361b; --chip-bg: #eef3ef;
     --panel-w: 340px; --stop-w: 320px;
-    font-family: "Overpass", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-family: "Adventor", "Century Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif;
     font-feature-settings: "tnum" 1; /* times and counts line up in columns */
     -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
   }
@@ -399,7 +404,7 @@
   .rname { font-size: 1rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
   .rfreq { font-size: .75rem; color: var(--muted); line-height: 1.3; }
   /* The days, the live symbol and "2 live" share one line, centered on each other (same size and line height, so the
-     words line up too). Overpass sits a touch high in its line, so the symbol is nudged up to match. */
+     words line up too). (The symbol is nudged to sit level with the text.) */
   .rdays, .rdetail { display: block; }
   .rdays { color: var(--ink); display: flex; align-items: center; flex-wrap: nowrap; line-height: 1.3; }
   .rdays .rlive { display: flex; align-items: center; }
@@ -450,6 +455,8 @@
   #tip .more { color: var(--muted); margin: 6px 0 0; font-size: .75rem; }
 
   /* ---------- popup ---------- */
+  .mapboxgl-ctrl-top-right .help-ctrl { clear: none; } /* on the same row as the basemap buttons, to their left */
+  .mapboxgl-ctrl-top-right .help-ctrl .help-btn { width: 32px; height: 32px; } /* (as tall as the basemap buttons) */
   .help-btn { width: 29px; height: 29px; font: 800 1rem/1 inherit; color: var(--ink); }
   .help-btn[aria-pressed=true] { background: var(--ink) !important; color: #fff; }
   @media (max-width: 640px) { #map #alert-banner { left: 50px; max-width: calc(100% - 265px); } } /* room for ? on phones */
@@ -487,13 +494,6 @@
   .ctrl-tip.below { transform: none; }
   .expand-ctrl[hidden] { display: none; }
   .three-ctrl[hidden] { display: none; }
-  .traffic-ctrl[hidden] { display: none; }
-  .traffic-btn { width: 36px !important; height: 30px !important; display: grid !important; place-items: center; color: var(--ink); }
-  .traffic-btn svg { width: 18px; height: 18px; } .traffic-btn[aria-pressed=true] { background: var(--gmt) !important; color: #fff; }
-  #traffic-key { position: absolute; left: 10px; bottom: 34px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 5px 10px; background: rgba(255,255,255,.94);
-    border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,.2); font-size: .75rem; color: var(--ink); }
-  #traffic-key[hidden] { display: none; } #traffic-key span { display: inline-flex; align-items: center; gap: 4px; }
-  #traffic-key i { display: block; width: 14px; height: 4px; border-radius: 2px; }
   .three-btn { width: 36px !important; height: 30px !important; font-weight: 800; font-size: .75rem; color: var(--ink); }
   .three-btn[aria-pressed=true] { background: var(--gmt) !important; color: #fff; }
   #follow-bar { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px;
@@ -581,30 +581,8 @@
   #route-alerts .alerts { margin: 10px 0 0; }
   .rc { padding: 4px 16px 16px; font-size: .875rem; }
   .rc-intro { margin: 8px 0; color: var(--muted); line-height: 1.45; }
-  .rc-from { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin: 8px 0; }
-  .rc-btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 5px 9px; font: inherit; font-size: .875rem; cursor: pointer; color: var(--ink); }
-  .rc-btn svg { width: 14px; height: 14px; }
-  .rc-when { display: flex; gap: 8px; margin: 8px 0; } .rc-when select { font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); max-width: 100%; }
-  .rc-mode { display: flex; margin: 10px 0; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
-  .rc-mode button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 0; background: #fff; padding: 8px; font: inherit; font-weight: 600; cursor: pointer; color: var(--ink); }
-  .rc-mode button svg { width: 15px; height: 15px; } .rc-mode button[aria-checked="true"] { background: var(--gmt); color: #fff; }
-  /* Time-lapse */
-  .tl-now { display: flex; align-items: baseline; gap: 10px; margin: 4px 0 8px; } .tl-now strong { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .tl-now span { font-size: .875rem; color: var(--muted); }
-  .tl-ctrls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-  .tl-play { min-width: 76px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font: inherit; font-weight: 700; font-size: .875rem; padding: 7px 14px; cursor: pointer; }
-  .tl-speed { display: flex; border: 1px solid #c9d3cc; border-radius: 4px; overflow: hidden; }
-  .tl-speed button { border: 0; border-left: 1px solid #c9d3cc; background: #fff; font: inherit; font-size: .75rem; font-weight: 600; color: var(--faint); padding: 5px 9px; cursor: pointer; }
-  .tl-speed button:first-child { border-left: 0; } .tl-speed button[aria-checked=true] { background: var(--ink); color: #fff; }
-  .tl-chart { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 46px; border-bottom: 1px solid var(--line); }
-  .tl-chart span { flex: 1; background: #cfdbd3; border-radius: 1px 1px 0 0; } .tl-chart span.past { background: #6fa585; }
-  .tl-chart-label { margin: 0 0 4px; font-size: .75rem; color: var(--faint); }
-  .tl-chart i { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--gmt); }
-  #tl-clock { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; background: rgba(255,255,255,.94); border-radius: 4px; padding: 6px 14px;
-    box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); text-align: center; pointer-events: none; }
-  #tl-clock strong { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; } #tl-clock span { font-size: .75rem; color: var(--muted); }
   /* Small pill buttons: a bigger invisible touch area (about 44px tall) so they're easy to hit with cold hands or gloves. */
-  .pl-pager button, .pl-cshare, .sp-save, .pl-reset button, .saved-trip, .dir-btn, .pl-sort button, .tl-speed button { position: relative; }
+  .pl-pager button, .pl-cshare, .sp-save, .pl-reset button, .saved-trip, .dir-btn, .pl-sort button { position: relative; }
   .pl-pager button::after, .pl-cshare::after, .sp-save::after, .pl-reset button::after, .saved-trip::after, .dir-btn::after { content: ""; position: absolute; inset: -9px -4px; }
   /* Saved stops */
   .sp-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -672,15 +650,11 @@
   .saved-dep .chip { font-size: .75rem; } .saved-none { font-style: normal; }
   .bus-id { white-space: nowrap; }
   .ev { font-weight: 700; color: #1f8a4c; } .ev svg { display: inline; width: 11px; height: 11px; margin-right: 2px; vertical-align: -1px; fill: currentColor; stroke: none; }
-  #tl-clock[hidden] { display: none; } body.tl-on #alert-banner { display: none; }
-  .rc-slider { margin: 10px 0; } .rc-slider-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .rc-slider input[type=range] { width: 100%; accent-color: var(--gmt); cursor: pointer; margin: 0; }
-  .rc-slider input[type=range]:focus-visible { outline: 3px solid var(--gmt); outline-offset: 3px; }
-  .rc-btn[aria-pressed="true"] { background: var(--gmt); color: #fff; border-color: var(--gmt); }
-  .rc-scale { display: flex; justify-content: space-between; font-size: .75rem; color: var(--faint); margin-top: 2px; }
-  .rc-keys { margin: 4px 0 0; font-size: .75rem; color: var(--muted); }
-  .rc-legend { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 10px; } .rc-legend li { display: flex; align-items: center; gap: 6px; }
-  .rc-legend .sw { width: 18px; height: 12px; border-radius: 2px; opacity: .85; }
+  .rc-when { margin: 10px 0; } .rc-bike { margin: 4px 0 12px; }
+  /* The shading key: one bar, darkest (quickest) first, each step labeled underneath. */
+  .rc-key { display: flex; margin: 12px 0 6px; font-size: .75rem; color: var(--muted); }
+  .rc-key span { flex: 1; display: grid; gap: 4px; text-align: right; }
+  .rc-key i { display: block; height: 10px; opacity: .85; }
   .rc-summary { margin: 10px 0; font-weight: 600; line-height: 1.45; } .rc-note { margin: 8px 0; font-size: .75rem; color: var(--muted); line-height: 1.4; }
   .viewtoggle button { white-space: nowrap; }
   .ra-box { margin: 10px 0 0; border: 1px solid #f0c89a; border-radius: 4px; background: #fff7ef; }
@@ -690,11 +664,9 @@
   .ra-box > summary svg { flex: 0 0 auto; width: 16px; height: 16px; }
   .ra-box .alerts { margin: 0 !important; padding: 0 8px 8px; max-height: min(38vh, 320px); overflow-y: auto; overscroll-behavior: contain; } /* scrolls inside; the stop list stays reachable */
   .mapboxgl-popup { z-index: 3; } /* popups sit above the map controls, important on small screens */
-  /* Mapbox sets Helvetica on the map, which popups and map buttons would inherit: use the site's Overpass (Highway
-     Gothic style) there too, so hover tips, popups and controls all match. */
-  .mapboxgl-map, .mapboxgl-map button, .mapboxgl-popup, .mapboxgl-ctrl { font-family: "Overpass", "Helvetica Neue", Helvetica, Arial, sans-serif; }
-  /* Mapbox sets Helvetica on the map; use the page's Overpass (Highway Gothic style) for popups and map controls too. */
-  .mapboxgl-map, .mapboxgl-popup, .mapboxgl-ctrl, .mapboxgl-ctrl button { font-family: "Overpass", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  /* Mapbox sets Helvetica on the map, which popups and map buttons would inherit: use the site's font there
+     too, so hover tips, popups and controls all match. */
+  .mapboxgl-map, .mapboxgl-map button, .mapboxgl-popup, .mapboxgl-ctrl { font-family: "Adventor", "Century Gothic", "Helvetica Neue", Helvetica, Arial, sans-serif; }
   .mapboxgl-popup-content { font-family: inherit; padding: 14px 16px 12px; border-radius: 4px; box-shadow: 0 1px 3px rgba(20,30,25,.14), 0 0 0 1px rgba(20,30,25,.08); }
   .mapboxgl-popup-close-button { font-size: 20px; width: 28px; height: 28px; right: 4px; top: 4px; color: var(--muted); }
   .pop { min-width: 240px; }
@@ -870,7 +842,7 @@
     .search input { font-size: 16px; } /* stops iOS zooming in on focus */
     #q-list { max-height: 45vh; }
     #tip { display: none !important; }
-    .basemaps button { padding: 7px 9px; }
+    .basemaps button { padding: 7px 9px; } .mapboxgl-ctrl-top-right .help-ctrl .help-btn { width: 34px; height: 34px; }
     .mapboxgl-popup-content { padding: 12px 14px 10px; }
     .alltimes { max-height: 160px; }
   }
@@ -950,7 +922,7 @@ function mobileOS() {
     || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // iPadOS reports itself as a Mac
 }
 function desktopTools() { return innerWidth > 640 && !mobileOS(); }
-let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["reach", "timelapse"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
+let view = ["plan", ...(innerWidth <= 640 ? [] : ["frequency"]), ...(desktopTools() ? ["reach"] : [])].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "routes";
 const appNav = { ready: false, restoring: false, queued: false }; // Back/Forward through the map's views (see appState)
 let tripCosts = null; // driving-cost settings from route-info.json (trip_costs)
 // Electric buses (route-info.json "electric_buses"): a small lightning bolt beside their bus number.
@@ -1065,6 +1037,16 @@ map.addControl({
   },
   onRemove() {},
 }, "top-right"); // added first, so it sits in the corner with zoom and locate below it
+// "?" just left of the Map / Grayscale / Satellite buttons: Helpful hints. Shows a label beside every map button;
+// click ? again to hide them.
+map.addControl({
+  onAdd() {
+    const el = document.createElement("div"); el.className = "mapboxgl-ctrl mapboxgl-ctrl-group help-ctrl";
+    el.innerHTML = `<button type="button" class="help-btn" aria-pressed="false" aria-label="Helpful hints">?</button>`;
+    el.querySelector("button").onclick = (e) => { e.stopPropagation(); toggleHelp(); };
+    return el;
+  }, onRemove() {},
+}, "top-right");
 map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
 // ---------- Expand / Minimize (bottom right) ----------
 // Desktop, Android and iPad: the browser's full-screen mode (the iframe needs allow="fullscreen").
@@ -1397,45 +1379,6 @@ map.addControl({
     return el;
   }, onRemove() {},
 }, "top-right");
-// ---------- Live traffic (computers): a button under 3D shows where roads are slow right now ----------
-// From Mapbox's live traffic (part of GMT's Mapbox account; no extra service). Only slow, heavy and stopped traffic is
-// drawn, so the map isn't covered in green, and it sits under the route lines.
-const traffic = { on: false };
-const TRAFFIC_COLORS = { moderate: "#f29d0c", heavy: "#dc3b26", severe: "#7f1313" };
-function addTraffic() {
-  if (!traffic.on || map.getLayer("traffic")) return;
-  try {
-    if (!map.getSource("traffic")) map.addSource("traffic", { type: "vector", url: "mapbox://mapbox.mapbox-traffic-v1" });
-    map.addLayer({ id: "traffic", type: "line", source: "traffic", "source-layer": "traffic", minzoom: 9,
-      filter: ["in", ["get", "congestion"], ["literal", Object.keys(TRAFFIC_COLORS)]],
-      layout: { "line-join": "round", "line-cap": "round" },
-      paint: { "line-color": ["match", ["get", "congestion"], "moderate", TRAFFIC_COLORS.moderate, "heavy", TRAFFIC_COLORS.heavy, TRAFFIC_COLORS.severe],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 13, 3, 17, 7], "line-offset": ["interpolate", ["linear"], ["zoom"], 12, 0, 17, 4], "line-opacity": 0.9 } },
-      map.getLayer("route-casing") ? "route-casing" : undefined);
-  } catch (e) { console.warn("GMT: live traffic unavailable", e); }
-}
-function setTraffic(on) {
-  traffic.on = on; haptic();
-  document.querySelector(".traffic-btn")?.setAttribute("aria-pressed", String(on));
-  document.getElementById("traffic-key").hidden = !on;
-  if (on) addTraffic(); else { try { if (map.getLayer("traffic")) map.removeLayer("traffic"); } catch {} }
-  document.getElementById("announce").textContent = on ? "Live traffic shown: slow roads in orange, heavy in red, stopped in dark red." : "Live traffic hidden.";
-}
-map.addControl({
-  onAdd() {
-    const el = document.createElement("div"); el.className = "mapboxgl-ctrl mapboxgl-ctrl-group traffic-ctrl";
-    el.innerHTML = `<button type="button" class="traffic-btn" aria-pressed="false" title="Live traffic" aria-label="Live traffic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="20" rx="2"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/></svg></button>`; // (a traffic light)
-    el.hidden = !desktopTools();
-    addEventListener("resize", () => { el.hidden = !desktopTools(); if (el.hidden && traffic.on) setTraffic(false); });
-    el.querySelector(".traffic-btn").onclick = () => setTraffic(!traffic.on);
-    return el;
-  }, onRemove() {},
-}, "top-right");
-{ // the key, bottom left while traffic is on
-  const k = document.createElement("div"); k.id = "traffic-key"; k.hidden = true;
-  k.innerHTML = `<strong>Traffic</strong>${[["moderate", "Slow"], ["heavy", "Heavy"], ["severe", "Stopped"]].map(([c, t]) => `<span><i style="background:${TRAFFIC_COLORS[c]}"></i>${t}</span>`).join("")}`;
-  document.getElementById("map").appendChild(k);
-}
 // ---------- 3D night mode ----------
 // Sunrise and sunset for Burlington, worked out each day (NOAA's simplified solar formula; within a minute or two).
 function sunTimes(d = new Date(), lat = 44.4759, lon = -73.2121) {
@@ -2088,15 +2031,6 @@ function withMyLocation(apply, fail) {
 }
 geolocate.on("error", () => { if (nearLoading.active) nearLoading(false); if (onFix) { onFix = null; haptic("warn"); document.getElementById("announce").textContent = "Couldn’t get your location."; const b = document.getElementById("pl-from"); if (b && !b.value) b.placeholder = "Choose starting point"; } });
 map.addControl(geolocate, "top-right");
-// "?" in the top-left corner: Helpful hints. Shows a label beside every map button; click ? again to hide them.
-map.addControl({
-  onAdd() {
-    const el = document.createElement("div"); el.className = "mapboxgl-ctrl mapboxgl-ctrl-group help-ctrl";
-    el.innerHTML = `<button type="button" class="help-btn" aria-pressed="false" aria-label="Helpful hints">?</button>`;
-    el.querySelector("button").onclick = (e) => { e.stopPropagation(); toggleHelp(); };
-    return el;
-  }, onRemove() {},
-}, "top-left");
 function toggleHelp(force) {
   const btn = document.querySelector(".help-btn");
   const on = force ?? !document.querySelector(".fs-hint.persistent");
@@ -2112,7 +2046,6 @@ function toggleHelp(force) {
   ] : [
     [".mapboxgl-ctrl-zoom-in", "Zoom in"], [".mapboxgl-ctrl-zoom-out", "Zoom out"],
     [".three-ctrl:not([hidden]) .three-btn", "View in 3D (click a bus to follow it)"],
-    [".traffic-ctrl:not([hidden]) .traffic-btn", "Live traffic"],
     [".mapboxgl-ctrl-geolocate", "See bus stops near you"],
     [".spot-btn", `${t} a location on the map to see nearby stops`],
     [".expand-ctrl:not([hidden]) .expand-btn", isFullscreen() ? "Minimize" : "Expand to full screen"],
@@ -2191,7 +2124,7 @@ const HOVER_LABELS = {
     btn.removeAttribute("title");
     if (!sel.startsWith(".basemaps")) btn.setAttribute("aria-label", text); // basemap buttons keep their own names
     tipEl.textContent = text; tipEl._for = btn;
-    const r = btn.getBoundingClientRect(), w = document.getElementById("wrap").getBoundingClientRect(), left = sel === ".help-btn", below = sel.startsWith(".basemaps");
+    const r = btn.getBoundingClientRect(), w = document.getElementById("wrap").getBoundingClientRect(), left = false, below = sel.startsWith(".basemaps") || sel === ".help-btn";
     tipEl.hidden = false; tipEl.classList.toggle("below", below);
     if (below) { // the Map / Detailed / Satellite switcher runs along the top edge: show the hint underneath
       tipEl.style.top = (r.bottom - w.top + 6) + "px"; tipEl.style.right = Math.max(8, w.right - r.right) + "px"; tipEl.style.left = "";
@@ -2591,7 +2524,6 @@ map.on("style.load", async () => {
   ensureBusLayer();
   // Place the route-number badges over the map overlays.
   try { if (map.getLayer("buses")) map.moveLayer("buses"); } catch {}
-  addTraffic(); // (back after a map style change, if it was on)
   if (!addOverlay.built) { addOverlay.built = true; animateBuild(); } // first load only
   if (!addOverlay.fitted && routeParam && routes[routeParam]) {
     fitTo(linesData.features.filter((f) => f.properties.route_id === routeParam));
@@ -2616,7 +2548,7 @@ function addOverlay() {
   if (!addOverlay.fontsHooked) { addOverlay.fontsHooked = true;
     // Replace (not update) each badge: Mapbox only allows updating an image at the same size, and the new font can
     // make a badge a few pixels wider or narrower. A failed update can stall every layer that uses images.
-    document.fonts?.load('800 26px "Overpass"').then(() => Object.values(routes).forEach((r) => {
+    document.fonts?.load('800 26px "Adventor"').then(() => Object.values(routes).forEach((r) => {
       for (const ev of [false, true]) {
         const id = `bus-${ev ? "ev-" : ""}${r.route_id}`;
         try { if (map.hasImage(id)) { map.removeImage(id); map.addImage(id, busBadge(r, ev), { pixelRatio: 2 }); } } catch {}
@@ -2646,14 +2578,6 @@ function addOverlay() {
     paint: { "fill-color": ["match", ["get", "band"], 30, REACH_COLORS[30], 45, REACH_COLORS[45], REACH_COLORS[60]], "fill-opacity": 0.55, "fill-antialias": false } }, "bottom");
   add({ id: "reach-origin", type: "circle", source: "reach", filter: ["==", ["get", "kind"], "origin"], layout: { visibility: "none" },
     paint: { "circle-radius": 8, "circle-color": "#0b6b3a", "circle-stroke-color": "#fff", "circle-stroke-width": 3 } }, "top");
-  // Time-lapse (Maps > Day of service): faint route lines, and a dot for every scheduled bus, glowing in its route color.
-  if (!map.getSource("tl")) map.addSource("tl", { type: "geojson", data: tl.geo || { type: "FeatureCollection", features: [] } });
-  add({ id: "tl-lines", type: "line", source: "routes", layout: { visibility: "none", "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": ["get", "color"], "line-width": width(1, 3), "line-opacity": sat ? 0.6 : 0.4 } }, "middle");
-  add({ id: "tl-glow", type: "circle", source: "tl", layout: { visibility: "none" },
-    paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 7, 14, 14], "circle-blur": 1, "circle-opacity": 0.5 } }, "top");
-  add({ id: "tl-dots", type: "circle", source: "tl", layout: { visibility: "none" },
-    paint: { "circle-color": ["get", "color"], "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 3, 14, 6], "circle-stroke-color": "#fff", "circle-stroke-width": 1.2 } }, "top");
   add({ id: "route-glow", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
     paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35 } }, "middle");
   add({ id: "route-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
@@ -2833,14 +2757,11 @@ function applyView() {
   document.querySelector(".spot-ctrl")?.toggleAttribute("hidden", inPlan);
   const geo = document.querySelector(".mapboxgl-ctrl-geolocate")?.closest(".mapboxgl-ctrl"); if (geo) geo.style.display = inPlan ? "none" : "";
   if (!map.getLayer("route-lines")) return;
-  const freq = view === "frequency" && !routeParam, plan = view === "plan" && !routeParam, reachV = view === "reach" && !routeParam, tlV = view === "timelapse" && !routeParam;
-  const routesOn = !freq && !plan && !tlV;
+  const freq = view === "frequency" && !routeParam, plan = view === "plan" && !routeParam, reachV = view === "reach" && !routeParam;
+  const routesOn = !freq && !plan;
   const vis = (on) => (on ? "visible" : "none");
-  ["tl-lines", "tl-glow", "tl-dots"].forEach((l) => map.getLayer(l) && map.setLayoutProperty(l, "visibility", vis(tlV)));
-  document.body.classList.toggle("tl-on", tlV);
   document.body.dataset.view = view;
   try { geolocate.options.fitBoundsOptions = { maxZoom: view === "plan" ? PLAN_POINT_ZOOM : 15 }; } catch {} // the location button: neighborhood level in the planner // (phones: the bus count line steps aside in the trip planner, for room) // (the service alerts button steps aside for the time-lapse clock)
-  if (tlV) startTimelapse(); else stopTimelapse();
   ["freq-casing", "freq-lines", "freq-low"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(freq)));
   ["route-glow", "route-casing", "route-lines", "route-arrows"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(routesOn)));
   ["stops", "stop-selected", "timepoint-labels"].forEach((l) => map.setLayoutProperty(l, "visibility", vis(routesOn && !reachV))); // the frequency and travel time maps are about areas and streets, not stops
@@ -2850,175 +2771,7 @@ function applyView() {
   applyFilters();
 }
 
-// ---------- Time-lapse ("A day of GMT service", Maps tab on computers) ----------
-// Every trip in the published timetable for a regular weekday, Saturday or Sunday, played back as moving dots from the
-// first trip to the last. Positions come from the timetable (each bus moves along its route's shape between its stop
-// times), so it shows the planned service, never where buses actually were.
-const tl = { kind: "weekday", playing: false, t: 5 * 3600, speed: 600, raf: 0, last: 0, data: {}, geo: null, start: 0, end: 0, busy: false };
-const TL_KINDS = { weekday: { label: "Weekday", dows: [0, 1, 2, 3, 4] }, saturday: { label: "Saturday", dows: [5] }, sunday: { label: "Sunday", dows: [6] } };
-const TL_SPEEDS = [["Slow", 180], ["Normal", 600], ["Fast", 1800]]; // timetable seconds per real second
-const tlClock = (secs) => { const m = Math.floor(secs / 60) % 1440, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-// Flat x/y in meters (close enough across GMT's area), for measuring along route shapes.
-const tlXY = ([lon, lat]) => [lon * 111320 * Math.cos(44.47 * Math.PI / 180), lat * 110540];
-const tlShapes = new Map(); // shape_id -> { pts, xy, cum }
-function tlShape(id) {
-  if (tlShapes.has(id)) return tlShapes.get(id);
-  const f = linesData.features.find((x) => x.properties.shape_id === id); if (!f) return null;
-  const pts = f.geometry.type === "MultiLineString" ? f.geometry.coordinates.flat() : f.geometry.coordinates, xy = pts.map(tlXY), cum = [0];
-  for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
-  const sh = { pts, xy, cum }; tlShapes.set(id, sh); return sh;
-}
-// How far along the shape each stop is (searching forward, so loops that pass a stop twice stay in order).
-function tlStopDists(sh, stopIds) {
-  let seg = 0; const out = [];
-  for (const id of stopIds) {
-    const st = stopsById[id]; if (!st) { out.push(out.length ? out[out.length - 1] : 0); continue; }
-    const [px, py] = tlXY(st.coords); let best = Infinity, bestD = out.length ? out[out.length - 1] : 0, bestSeg = seg;
-    for (let i = seg; i < sh.xy.length - 1; i++) {
-      const [ax, ay] = sh.xy[i], [bx, by] = sh.xy[i + 1], dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
-      const u = L2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L2)) : 0, d = Math.hypot(ax + u * dx - px, ay + u * dy - py);
-      if (d < best) { best = d; bestSeg = i; bestD = sh.cum[i] + u * Math.sqrt(L2); }
-      if (best < 30 && d > 200) break; // found it close by; don't jump ahead to a later pass
-    }
-    seg = bestSeg; out.push(bestD);
-  }
-  return out;
-}
-function tlPointAt(sh, d) {
-  const c = sh.cum; let lo = 0, hi = c.length - 1;
-  if (d <= 0) return sh.pts[0]; if (d >= c[hi]) return sh.pts[hi];
-  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (c[mid] <= d) lo = mid; else hi = mid; }
-  const u = (d - c[lo]) / ((c[hi] - c[lo]) || 1), a = sh.pts[lo], b = sh.pts[hi];
-  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-}
-// The timetable for one kind of day: the date in the next three weeks with the most trips (so a holiday isn't used).
-async function tlLoad(kind) {
-  if (tl.data[kind]) return tl.data[kind];
-  const cal = await GMTLive.data("calendar.json"), today = GMTLive.localClock().ymd;
-  const scheds = await Promise.all(Object.keys(routes).map(async (rid) => [rid, await GMTLive.data(`sched/${encodeURIComponent(rid)}.json`).catch(() => [])]));
-  let best = null;
-  for (let i = 0; i < 21; i++) {
-    const { ymd, dow } = GMTLive.shiftYmd(today, i); if (!TL_KINDS[kind].dows.includes(dow)) continue;
-    const on = GMTLive.servicesOn(cal, ymd, dow), n = scheds.reduce((a, [, list]) => a + list.filter((x) => on.has(x.s)).length, 0);
-    if (!best || n > best.n) best = { ymd, dow, on, n };
-  }
-  const trips = [], patterns = new Map();
-  for (const [rid, list] of scheds) for (const x of list) {
-    if (!best?.on.has(x.s) || !x.p || !x.st?.length) continue;
-    const sh = tlShape(x.p); if (!sh) continue;
-    const key = x.p + "|" + x.st.map((v) => v[0]).join(",");
-    if (!patterns.has(key)) patterns.set(key, tlStopDists(sh, x.st.map((v) => v[0])));
-    trips.push({ rid, color: routes[rid].color, sh, times: x.st.map((v) => v[1]), dists: patterns.get(key) });
-  }
-  trips.sort((a, b) => a.times[0] - b.times[0]);
-  const start = trips.length ? Math.floor(trips[0].times[0] / 600) * 600 - 600 : 5 * 3600, end = trips.length ? Math.max(...trips.map((x) => x.times[x.times.length - 1])) + 600 : 24 * 3600;
-  const bins = []; // buses on the road every 10 minutes, for the little chart
-  for (let t = start; t <= end; t += 600) bins.push(trips.filter((x) => x.times[0] <= t && t <= x.times[x.times.length - 1]).length);
-  const d = new Date(Date.UTC(+best.ymd.slice(0, 4), +best.ymd.slice(4, 6) - 1, +best.ymd.slice(6, 8), 12));
-  return (tl.data[kind] = { trips, start, end, bins, date: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }) });
-}
-function tlFrame(t) {
-  const D = tl.data[tl.kind]; if (!D) return 0;
-  const feats = [];
-  for (const x of D.trips) {
-    const n = x.times.length; if (x.times[0] > t) break; if (t > x.times[n - 1]) continue;
-    let i = 0; while (i < n - 2 && x.times[i + 1] <= t) i++;
-    const span = x.times[i + 1] - x.times[i], u = span > 0 ? Math.min(1, Math.max(0, (t - x.times[i]) / span)) : 1;
-    feats.push({ type: "Feature", properties: { color: x.color, route_id: x.rid }, geometry: { type: "Point", coordinates: tlPointAt(x.sh, x.dists[i] + (x.dists[i + 1] - x.dists[i]) * u) } });
-  }
-  tl.geo = { type: "FeatureCollection", features: feats };
-  map.getSource("tl")?.setData(tl.geo);
-  return feats.length;
-}
-function tlRender() {
-  const D = tl.data[tl.kind]; if (!D) return;
-  const n = tlFrame(tl.t), clk = tlClock(tl.t);
-  const badge = document.getElementById("tl-clock");
-  if (badge) badge.innerHTML = `<strong>${clk}</strong><span>${TL_KINDS[tl.kind].label}, ${n} bus${n === 1 ? "" : "es"} on the road</span>`;
-  const el = (id) => document.getElementById(id);
-  if (el("tl-time")) el("tl-time").textContent = clk;
-  if (el("tl-count")) el("tl-count").textContent = `${n} bus${n === 1 ? "" : "es"} on the road`;
-  if (el("tl-range") && document.activeElement !== el("tl-range")) { el("tl-range").value = Math.round(tl.t / 60); el("tl-range").setAttribute("aria-valuetext", clk); }
-  const head = el("tl-head"); if (head) head.style.left = `${((tl.t - D.start) / (D.end - D.start)) * 100}%`;
-  const bars = document.querySelectorAll(".tl-chart span"), upTo = Math.floor((tl.t - D.start) / 600); // the part of the day already played
-  bars.forEach((b, i) => b.classList.toggle("past", i <= upTo));
-}
-function tlTick(now) {
-  if (view !== "timelapse") return;
-  const D = tl.data[tl.kind];
-  if (tl.playing && D) {
-    tl.t += Math.min(0.1, (now - tl.last) / 1000) * tl.speed;
-    if (tl.t >= D.end) { tl.t = D.end; tlPlay(false); }
-  }
-  tl.last = now; tlRender();
-  if (tl.playing) tl.raf = requestAnimationFrame(tlTick);
-}
-function tlPlay(on) {
-  tl.playing = on; cancelAnimationFrame(tl.raf);
-  const b = document.getElementById("tl-play"), D = tl.data[tl.kind];
-  if (b) { b.innerHTML = on ? "Pause" : D && tl.t >= D.end ? "Replay" : "Play"; b.setAttribute("aria-pressed", String(on)); }
-  if (on) { if (D && tl.t >= D.end) tl.t = D.start; tl.last = performance.now(); tl.raf = requestAnimationFrame(tlTick); }
-}
-async function startTimelapse() {
-  let badge = document.getElementById("tl-clock");
-  if (!badge) { badge = document.createElement("div"); badge.id = "tl-clock"; badge.setAttribute("aria-hidden", "true"); document.getElementById("map").appendChild(badge); }
-  badge.hidden = false;
-  if (tl.busy) return;
-  if (!tl.data[tl.kind]) {
-    tl.busy = true; badge.innerHTML = `<span>Loading the timetable…</span>`;
-    try { await tlLoad(tl.kind); } catch (e) { noteError?.("time-lapse", e); badge.innerHTML = `<span>The timetable couldn’t be loaded.</span>`; tl.busy = false; return; }
-    tl.busy = false;
-    if (view !== "timelapse") return;
-    tl.t = Math.max(tl.data[tl.kind].start, Math.min(tl.t, tl.data[tl.kind].end));
-    buildSystemPanel();
-  }
-  tlRender();
-  if (!startTimelapse.started) { startTimelapse.started = true; if (three.on) setThreeD(false); goHome(); if (!reduceMotion) tlPlay(true); }
-}
-function stopTimelapse() {
-  if (tl.playing) tlPlay(false);
-  startTimelapse.started = false;
-  const badge = document.getElementById("tl-clock"); if (badge) badge.hidden = true;
-}
-function timelapseHtml() {
-  const D = tl.data[tl.kind], max = D ? Math.max(1, ...D.bins) : 1;
-  return `<div class="scroll rc tl">
-    <p class="rc-intro">One day of GMT’s published timetable, from the first bus to the last.</p>
-    <div class="periods" role="radiogroup" aria-label="Day">${Object.entries(TL_KINDS).map(([k, v]) =>
-      `<button type="button" role="radio" data-tl-kind="${k}" aria-checked="${tl.kind === k}">${v.label}</button>`).join("")}</div>
-    ${D ? `<div class="tl-now"><strong id="tl-time">${tlClock(tl.t)}</strong><span id="tl-count"></span></div>
-    <div class="tl-ctrls"><button type="button" id="tl-play" class="tl-play" aria-pressed="${tl.playing}">${tl.playing ? "Pause" : "Play"}</button>
-      <div class="tl-speed" role="radiogroup" aria-label="Speed">${TL_SPEEDS.map(([l, v]) => `<button type="button" role="radio" data-tl-speed="${v}" aria-checked="${tl.speed === v}">${l}</button>`).join("")}</div></div>
-    <p class="tl-chart-label">Buses on the road through the day</p>
-    <div class="tl-chart" aria-hidden="true">${D.bins.map((n) => `<span style="height:${Math.max(2, Math.round((n / max) * 100))}%"></span>`).join("")}<i id="tl-head"></i></div>
-    <div class="rc-slider"><label for="tl-range" class="sr-only">Time of day</label>
-      <input type="range" id="tl-range" min="${Math.floor(D.start / 60)}" max="${Math.ceil(D.end / 60)}" step="1" value="${Math.round(tl.t / 60)}">
-      <div class="rc-scale"><span>${tlClock(D.start)}</span><span>${tlClock((D.start + D.end) / 2)}</span><span>${tlClock(D.end)}</span></div></div>
-    <p class="rc-note">${esc(D.date)}. First bus ${tlClock(D.trips[0]?.times[0] ?? D.start)}, last bus ${tlClock(Math.max(...D.trips.map((x) => x.times[0])))}</p>`
-    : `<p class="none">Loading the timetable…</p>`}
-  </div>`;
-}
-function wireTimelapse() {
-  document.querySelectorAll("[data-tl-kind]").forEach((b) => (b.onclick = async () => {
-    if (tl.kind === b.dataset.tlKind) return;
-    const was = tl.playing; tlPlay(false); tl.kind = b.dataset.tlKind;
-    buildSystemPanel(); await startTimelapse(); if (was || !reduceMotion) tlPlay(true);
-  }));
-  document.querySelectorAll("[data-tl-speed]").forEach((b) => (b.onclick = () => {
-    haptic();
-    tl.speed = +b.dataset.tlSpeed; document.querySelectorAll("[data-tl-speed]").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-  }));
-  const play = document.getElementById("tl-play"); if (play) play.onclick = () => { haptic(); tlPlay(!tl.playing); };
-  const range = document.getElementById("tl-range");
-  if (range) range.oninput = () => { tl.t = +range.value * 60; tlRender(); };
-  tlRender();
-}
-addEventListener("keydown", (e) => { // space bar: play / pause (unless typing or on a button, where space already clicks)
-  if (view !== "timelapse" || e.key !== " " || e.target.closest?.("input:not([type=range]), textarea, select, button")) return;
-  e.preventDefault(); tlPlay(!tl.playing);
-});
-
-// ---------- Travel time map ("how far can you go?") ----------
+// ---------- Travel time map ----------
 // From a starting point, day and time: everywhere reachable within 30, 45 and 60 minutes by bus plus walking (or
 // biking) at either end, on that day's GTFS service. The planner gives the earliest bus arrival at every stop; each
 // 200 m grid square gets the quickest of walking/biking there directly, or riding to a stop and walking/biking from it.
@@ -3029,8 +2782,8 @@ const reachState = { from: null, dayOffset: 0, when: "now", time: "", mode: "wal
 // to Routes, and crossing that size redraws the tabs (shows or hides Maps).
 let wasPhone = isPhone();
 addEventListener("resize", () => {
-  if ((view === "frequency" || view === "reach" || view === "timelapse") && isPhone()) setView("routes");
-  else if ((view === "reach" || view === "timelapse") && !desktopTools()) setView("routes");
+  if ((view === "frequency" || view === "reach") && isPhone()) setView("routes");
+  else if (view === "reach" && !desktopTools()) setView("routes");
   else if (wasPhone !== isPhone() && !routeParam) buildSystemPanel();
   wasPhone = isPhone();
 });
@@ -3040,76 +2793,54 @@ let reachGeo = null;
 const minToHHMM = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const hhmmToMin = (t) => { const [h, m] = (t || "08:00").split(":").map(Number); return h * 60 + m; };
 const t12 = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
-function reachSliderHtml() {
-  const now = !reachState.dayOffset && reachState.when === "now", val = hhmmToMin(now ? nowHHMM() : reachState.time);
-  return `<div class="rc-slider">
-    <div class="rc-slider-top"><label for="rc-range"><strong id="rc-time-label">${now ? `Leave now (${t12(minToHHMM(val))})` : `Leave around ${t12(minToHHMM(val))}`}</strong></label>
-      ${reachState.dayOffset ? "" : `<button type="button" id="rc-now" class="rc-btn" aria-pressed="${now}">Leave now</button>`}</div>
-    <input type="range" id="rc-range" min="0" max="1439" step="1" value="${val}" aria-valuetext="${t12(minToHHMM(val))}">
-    <div class="rc-scale" aria-hidden="true"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div>
-    <p class="rc-keys">${isPhone() ? "Drag to change the time." : "Arrow keys: 1 min. Shift + arrows: 15 min."}</p>
-  </div>`;
-}
 // The current time, rounded to the minute, as "HH:MM" in Vermont.
 const nowHHMM = () => new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+// Travel time panel: click the map for a starting point, then the day, the time (to the minute) and walk or bike.
+// The same row of boxes as the trip planner's.
+function reachTimeSelects(hhmm) {
+  const [H, M] = hhmm.split(":").map(Number), h12 = H % 12 || 12;
+  const opt = (v, t, on) => `<option value="${v}" ${on ? "selected" : ""}>${t}</option>`;
+  return `<label class="sr-only" for="rc-hh">Hour</label><select id="rc-hh">${Array.from({ length: 12 }, (_, i) => opt(i + 1, i + 1, i + 1 === h12)).join("")}</select>
+    <span aria-hidden="true">:</span><label class="sr-only" for="rc-mm">Minute</label><select id="rc-mm">${Array.from({ length: 60 }, (_, i) => opt(i, String(i).padStart(2, "0"), i === M)).join("")}</select>
+    <label class="sr-only" for="rc-ap">AM or PM</label><select id="rc-ap">${opt("AM", "AM", H < 12)}${opt("PM", "PM", H >= 12)}</select>`;
+}
 function reachHtml() {
-  const t12 = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+  const now = !reachState.dayOffset && reachState.when === "now";
+  const pick = isPhone() ? "Tap" : "Click";
   return `<div class="scroll rc">
-    <p class="rc-intro">${isPhone() ? "Tap" : "Click"} the map to pick a start and see how far the bus can take you.</p>
-    <p class="rc-from"><span><strong>From:</strong> ${reachState.from ? esc(reachState.from.label) : `<em>${isPhone() ? "tap" : "click"} the map</em>`}</span>
-      <button type="button" id="rc-locate" class="rc-btn">${ICON.locate || ""}Use my location</button></p>
-    <div class="rc-when">
-      <label><span class="sr-only">Day</span><select id="rc-day">${planDays().map((d, i) => `<option value="${i}" ${i === reachState.dayOffset ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></label>
+    <p class="rc-intro">${reachState.from ? `From <strong>${esc(reachState.from.label.replace(/^Near /, "near "))}</strong>. ${pick} the map to change it.` : `${pick} the map to choose a starting point.`}</p>
+    <div class="pl-when rc-when">
+      <label for="rc-day" class="sr-only">Day</label>
+      <select id="rc-day">${planDays().map((d, i) => `<option value="${i}" ${i === reachState.dayOffset ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
+      <label for="rc-leave" class="sr-only">When</label>
+      <select id="rc-leave">${reachState.dayOffset ? "" : `<option value="now" ${now ? "selected" : ""}>Leave now</option>`}<option value="at" ${now ? "" : "selected"}>Leave at</option></select>
+      <span class="pl-timesel" id="rc-timesel" role="group" aria-label="Departure time" ${now ? "hidden" : ""}>${reachTimeSelects(now ? nowHHMM() : reachState.time || "08:00")}</span>
     </div>
-    ${reachSliderHtml()}
-    <div class="rc-mode" role="radiogroup" aria-label="How you get to and from the bus">
-      <button type="button" role="radio" data-mode="walk" aria-checked="${reachState.mode === "walk"}">${ICON.walk}Walk + bus</button>
-      <button type="button" role="radio" data-mode="bike" aria-checked="${reachState.mode === "bike"}">${ICON.bike}Bike + bus</button>
-    </div>
-    <ul class="rc-legend" aria-label="Travel time">${[30, 45, 60].map((m) => `<li><span class="sw" style="background:${REACH_COLORS[m]}"></span>${m === 30 ? "Up to" : m === 45 ? "30 to" : "45 to"} ${m} min</li>`).join("")}</ul>
+    <label class="pl-acc rc-bike"><input type="checkbox" id="rc-bike" ${reachState.mode === "bike" ? "checked" : ""}>Bike and bus</label>
+    <div class="rc-key" role="img" aria-label="Shading: reachable within 30, 45 or 60 minutes">${[30, 45, 60].map((m) => `<span><i style="background:${REACH_COLORS[m]}"></i>${m} min</span>`).join("")}</div>
     <p class="rc-summary" id="rc-summary" role="status">${reachState.summary || ""}</p>
-    <p class="rc-note">Approximate, including ${reachState.mode === "bike" ? "biking" : "walking"} and waiting for the bus.</p>
+    <p class="rc-note">Includes ${reachState.mode === "bike" ? "biking" : "walking"} and waiting for the bus.</p>
   </div>`;
 }
-function wireReachSlider() {
-  const range = document.getElementById("rc-range"); if (!range) return;
-  const label = document.getElementById("rc-time-label");
-  let timer = null;
-  const set = (m, immediate) => {
-    m = Math.max(0, Math.min(1439, m)); range.value = m;
-    const hhmm = minToHHMM(m); reachState.when = "at"; reachState.time = hhmm;
-    label.textContent = `Leave around ${t12(hhmm)}`; range.setAttribute("aria-valuetext", t12(hhmm));
-    document.getElementById("rc-now")?.setAttribute("aria-pressed", "false");
-    clearTimeout(timer); timer = setTimeout(computeReach, immediate ? 0 : 120); // redraw as it moves (debounced)
-  };
-  range.addEventListener("input", () => set(+range.value));
-  range.addEventListener("keydown", (e) => {
-    const step = e.shiftKey ? 15 : 1, v = +range.value;
-    if (e.key === "ArrowLeft" || e.key === "ArrowDown") { e.preventDefault(); set(v - step); }
-    else if (e.key === "ArrowRight" || e.key === "ArrowUp") { e.preventDefault(); set(v + step); }
-    else if (e.key === "Home") { e.preventDefault(); set(0); }
-    else if (e.key === "End") { e.preventDefault(); set(1439); }
-    else if (e.key === "PageDown") { e.preventDefault(); set(v - 60); }
-    else if (e.key === "PageUp") { e.preventDefault(); set(v + 60); }
-  });
-  const nowBtn = document.getElementById("rc-now");
-  if (nowBtn) nowBtn.onclick = () => { reachState.when = "now"; buildSystemPanel(); computeReach(); };
-}
 function wireReach() {
-  wireReachSlider();
+  const redo = () => { buildSystemPanel(); computeReach(); };
   document.getElementById("rc-day").onchange = (e) => {
     reachState.dayOffset = +e.target.value;
-    if (reachState.dayOffset && !reachState.time) reachState.time = "08:00"; // another day: pick a time (no "now")
-    buildSystemPanel(); computeReach();
+    if (reachState.dayOffset) { reachState.when = "at"; if (!reachState.time) reachState.time = "08:00"; } // another day: a time, not "now"
+    redo();
   };
-  document.querySelectorAll(".rc-mode [data-mode]").forEach((b) => (b.onclick = () => { reachState.mode = b.dataset.mode; buildSystemPanel(); computeReach(); }));
-  document.getElementById("rc-locate").onclick = () => {
-    if (!navigator.geolocation) return;
-    const el = document.getElementById("rc-summary"); if (el) el.textContent = "Finding your location…";
-    navigator.geolocation.getCurrentPosition((pos) => {
-      reachState.from = { c: [pos.coords.longitude, pos.coords.latitude], label: "Your location" }; buildSystemPanel(); computeReach();
-    }, () => { const el2 = document.getElementById("rc-summary"); if (el2) el2.textContent = "Couldn’t get your location. Click the map instead."; }, { enableHighAccuracy: true, timeout: 10000 });
+  document.getElementById("rc-leave").onchange = (e) => {
+    reachState.when = e.target.value;
+    if (reachState.when === "at" && !reachState.time) reachState.time = nowHHMM();
+    redo();
   };
+  const ts = document.getElementById("rc-timesel");
+  ts.onchange = () => {
+    const h = +ts.querySelector("#rc-hh").value, m = +ts.querySelector("#rc-mm").value, ap = ts.querySelector("#rc-ap").value;
+    reachState.time = `${String((h % 12) + (ap === "PM" ? 12 : 0)).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+    computeReach();
+  };
+  document.getElementById("rc-bike").onchange = (e) => { reachState.mode = e.target.checked ? "bike" : "walk"; redo(); };
 }
 async function computeReach() {
   const src = map.getSource("reach");
@@ -3174,7 +2905,7 @@ function applyFilters() {
   const onRoute = ["in", ["get", "route_id"], ["literal", vis]];
   const atStop = vis.length ? ["any", ...vis.map((id) => ["in", `|${id}|`, ["get", "routes_key"]])] : ["==", ["get", "stop_id"], "__none__"];
   ["route-casing", "route-lines", "route-arrows"].forEach((l) => map.getLayer(l) && map.setFilter(l, onRoute));
-  if (map.getLayer("buses")) map.setLayoutProperty("buses", "visibility", liveBusesOn && view !== "timelapse" ? "visible" : "none"); // the time-lapse shows the timetable only
+  if (map.getLayer("buses")) map.setLayoutProperty("buses", "visibility", liveBusesOn ? "visible" : "none");
   map.setFilter("route-glow", ["all", onRoute, ["in", ["get", "route_id"], ["literal", highlighted]]]);
   const stopFilter = atStop;
   map.setFilter("stops", stopFilter);
@@ -3694,20 +3425,18 @@ function buildSystemPanel() {
       </section>`).join("")}
     </div>`;
   panel(`
-    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "How far can you go?" : view === "timelapse" ? "A day of GMT service" : "All routes and live buses"}</h1>`}
+    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "Travel time" : "All routes and live buses"}</h1>`}
       ${view === "plan" ? `<p class="pl-next" id="pl-next" hidden></p>` : ""}${statusRow()}
       ${view !== "plan" && !isPhone() ? `<div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
-        <button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach" || view === "timelapse"}">Maps</button>
+        <button type="button" data-view="maps" aria-pressed="${view === "frequency" || view === "reach"}">Maps</button>
       </div>` : ""}
-      ${(view === "frequency" || view === "reach" || view === "timelapse") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
+      ${(view === "frequency" || view === "reach") && desktopTools() ? `<div class="mapswitch" role="group" aria-label="Map type">
         <button type="button" data-map="frequency" aria-pressed="${view === "frequency"}">Frequency</button>
-        <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button>
-        <button type="button" data-map="timelapse" aria-pressed="${view === "timelapse"}">Time-lapse</button></div>` : ""}
+        <button type="button" data-map="reach" aria-pressed="${view === "reach"}">Travel time</button></div>` : ""}
       ${view === "routes" ? `<div class="search-row">${searchBox(true, null, "Search")}<button type="button" class="dir-btn dir-home" id="go-directions">Directions</button></div>` : ""}</header>
-    ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : view === "timelapse" ? timelapseHtml() : legend}`, view === "routes");
+    ${view === "plan" ? plannerHtml() : view === "reach" ? reachHtml() : legend}`, view === "routes");
   if (view === "reach") wireReach();
-  if (view === "timelapse") wireTimelapse();
   // Directions is a mode: a button beside the search box goes in, "Back to routes" comes out. (Desktop also has
   // Routes / Maps; Maps opens the last map used, Frequency or Travel time.)
   document.querySelectorAll(".viewtoggle button").forEach((b) => b.onclick = () =>
@@ -3726,7 +3455,7 @@ function buildSystemPanel() {
   });
   refreshBuses();
   if (view === "plan") { wirePlanner(); return; }
-  if (view === "frequency" || view === "reach" || view === "timelapse") return; // no route list in these views
+  if (view === "frequency" || view === "reach") return; // no route list in these views
 
   const syncGroups = () => byGroup.forEach((g) => {
     const cb = document.querySelector(`[data-group-cb="${g.id}"]`), on = g.ids.filter((id) => !hidden.has(id)).length;
@@ -3794,7 +3523,7 @@ let hoverRow = null;
 function rehover() { if (hoverRow && hidden.has(hoverRow)) { hoverRow = null; unhover(); } else if (!hoverRow && highlighted.some((id) => hidden.has(id)) && !openStopId) unhover(); }
 let lastMap = "frequency"; // which map the Maps tab opens: "frequency" or "reach" (Travel time)
 function setView(v) {
-  if (v === "frequency" || v === "reach" || v === "timelapse") lastMap = v;
+  if (v === "frequency" || v === "reach") lastMap = v;
   if (v === view) return;
   view = v;
   if (v !== "routes" && pickingSpot) { // "Choose a location" belongs to the route map: leaving it turns it off
@@ -4116,8 +3845,9 @@ async function tempStopTimes(t) {
 // A departure in the stop panel: that trip's times at every remaining stop to the end of the line (live delay applied
 // when the bus is reporting). Tap again to close; it stays open through live updates.
 let openTripEtas = null; // trip id currently expanded
-// Does this bus carry on past the end of its trip? The same bus (same GTFS block) leaving the last stop again within
-// 10 minutes -- a short pause, not a real layover -- on the same route or as another route (interlining).
+// Does this bus carry on as another route past the end of its trip? The same bus (same GTFS block) leaving the last
+// stop again within 10 minutes as a different route (interlining) -- a short pause, not a real layover. A bus that just
+// turns around as the same route isn't noted.
 const CONTINUE_MAX = 10 * 60;
 async function continuation(t, rid) {
   if (!t?.b) return null;
@@ -4126,11 +3856,11 @@ async function continuation(t, rid) {
   for (const r of rids) {
     const sched = await GMTLive.data(`sched/${encodeURIComponent(r)}.json`).catch(() => []);
     const next = sched.find((x) => x.b === t.b && x.s === t.s && x.t !== t.t && x.st[0][0] === lastStop && x.st[0][1] >= lastTime && x.st[0][1] - lastTime <= CONTINUE_MAX);
-    if (next) return { route: r, short: routes[r]?.short_name || r, to: next.h || stopsById[next.st[next.st.length - 1][0]]?.name || "" , sameRoute: r === rid };
+    if (next) return r === rid ? null : { route: r, short: routes[r]?.short_name || r, to: next.h || stopsById[next.st[next.st.length - 1][0]]?.name || "" };
   }
   return null;
 }
-const continuesText = (c) => (c.sameRoute ? `continues to ${c.to}` : `continues as Route ${c.short} to ${c.to}`);
+const continuesText = (c) => `continues as Route ${c.short} to ${c.to}`;
 // After the departures are drawn: note on each one whose bus continues past the end of its trip.
 // Works on the panel's next version before it's shown, so rows don't grow (and the list jump) after it appears.
 const contCache = new Map(); // trip -> what the bus does after it (or null); the schedule doesn't change during a visit
@@ -7015,7 +6745,7 @@ function chevronImage() {
 // ev: an electric bus -- a small lightning bolt after the route number, inside the badge.
 function busBadge(r, ev) {
   const k = 2, h = 24 * k, pad = 5 * k, icon = 14 * k, gap = 4 * k, radius = 7 * k, stroke = 2 * k, bolt = ev ? 9 * k : 0;
-  const font = `800 ${13 * k}px "Overpass", "Helvetica Neue", Arial, sans-serif`;
+  const font = `800 ${13 * k}px "Adventor", "Century Gothic", "Helvetica Neue", Arial, sans-serif`;
   const label = String(r.short_name || "");
   const m = document.createElement("canvas").getContext("2d"); m.font = font;
   const w = Math.ceil(pad + icon + (label ? gap + m.measureText(label).width : 0) + (bolt ? 3 * k + bolt : 0) + pad);
