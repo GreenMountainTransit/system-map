@@ -440,7 +440,7 @@
   .stop-dot { position: relative; z-index: 1; width: 12px; height: 12px; margin: 3px 0 0 2px; border-radius: 50%; background: #fff; border: 3px solid var(--route); box-sizing: border-box; }
   .stop-row.tp .stop-dot { width: 16px; height: 16px; margin: 1px 0 0; border-width: 4px; }
   .stop-name { display: block; font-size: .875rem; font-weight: 600; line-height: 1.3; }
-  .tp-tag { display: inline-block; margin-left: 6px; font-size: .75rem; font-weight: 600; color: var(--muted); background: var(--chip-bg); border-radius: 3px; padding: 1px 5px; vertical-align: 1px; }
+  .tp-tag { display: block; margin: 1px 0 0; font-size: .75rem; font-weight: 600; color: var(--muted); }
   .stop-next { display: block; font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
   .stop-next .now { color: var(--live); font-weight: 600; }
 
@@ -687,13 +687,11 @@
   .pop .when small { display: block; font-weight: 400; font-size: .75rem; color: var(--faint); }
   .pop .when.live small { color: var(--live); }
   .pop .none { font-size: .875rem; color: var(--muted); margin: 4px 0 10px; }
-  .feats { list-style: none; margin: 0 0 4px; padding: 10px 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px; }
-  .feats li { display: inline-flex; align-items: center; gap: 5px; font-size: .75rem; background: var(--chip-bg); border-radius: 4px; padding: 3px 9px 3px 4px; }
-  .feats .ico { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #fff; color: var(--gmt); }
-  .feats .ico svg { width: 16px; height: 16px; }
-  .feats li.no { background: #f7efe9; color: #7a3b22; } .feats li.no .ico { color: #a3361b; }
+  .feats { list-style: none; margin: 0 0 4px; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: .875rem; line-height: 1.45; color: var(--ink); }
   .pop details { margin-top: 8px; font-size: .875rem; }
   .pop summary { cursor: pointer; color: var(--gmt); font-weight: 600; }
+  .pop .sp-about > summary { list-style: none; text-decoration: underline; text-underline-offset: 2px; } /* a plain link, no triangle */
+  .pop .sp-about > summary::-webkit-details-marker { display: none; }
   .pop .about { margin-top: 8px; } .pop .about .ab-route { margin: 0 0 12px; }
   .pop .about p { margin: 0 0 3px; line-height: 1.4; } .pop .about .ab-name { font-weight: 700; } .pop .about .ab-svc { color: var(--muted); font-size: .875rem; }
   .pop .src { font-size: .75rem; color: var(--faint); margin: 8px 0 0; }
@@ -3425,7 +3423,7 @@ function buildSystemPanel() {
       </section>`).join("")}
     </div>`;
   panel(`
-    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "Travel time" : "All routes and live buses"}</h1>`}
+    <header>${toggleBtn("Routes")}${view === "plan" ? `<div class="dir-head"><a class="back" href="./" id="back-to-map">${ICON.back}<span>Back to routes</span></a><h1>Directions</h1><span aria-hidden="true"></span></div>` : `<h1>${view === "frequency" ? "Local route weekday frequency" : view === "reach" ? "Travel time" : "GMT system map"}</h1>`}
       ${view === "plan" ? `<p class="pl-next" id="pl-next" hidden></p>` : ""}${statusRow()}
       ${view !== "plan" && !isPhone() ? `<div class="viewtoggle" role="group" aria-label="Map view">
         <button type="button" data-view="routes" aria-pressed="${view === "routes"}">Routes</button>
@@ -4180,25 +4178,27 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
       ${a.trip ? `<button type="button" class="dep-open" aria-expanded="false" title="Show this trip's times at each stop">${esc(a.headsign ? "To " + a.headsign : "This trip")}</button>` : `<span>${esc(a.headsign ? "To " + a.headsign : "")}</span>`}
       <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small>${a.trip && busForTrip(a.trip, a.route_id) ? busTag(a) : ""}</span></div></li>`).join("")}</ol>`;
 
+  // At and near the stop, as plain lines: "No ADA boarding pad", "Shelter, seating and a posted schedule",
+  // "Food, shopping and a public restroom nearby".
+  const listOf = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const feats = [];
-  if (s.ada_pad === "yes") feats.push(["wheelchair", "ADA boarding pad"]);
-  else if (s.ada_pad === "no") feats.push(["wheelchair", "No ADA boarding pad", true]);
-  else if (s.wheelchair === "yes") feats.push(["wheelchair", "Wheelchair accessible"]);
-  else if (s.wheelchair === "no") feats.push(["wheelchair", "Not wheelchair accessible", true]);
+  if (s.ada_pad === "yes") feats.push("ADA boarding pad");
+  else if (s.ada_pad === "no") feats.push("No ADA boarding pad");
+  else if (s.wheelchair === "yes") feats.push("Wheelchair accessible");
+  else if (s.wheelchair === "no") feats.push("Not wheelchair accessible");
   const has = (x) => (s.amenities || []).includes(x);
-  if (has("Shelter")) feats.push(["shelter", "Shelter"]);
-  if (has("Seating")) feats.push(["seat", "Seating"]);
-  if (has("Schedule box")) feats.push(["schedule", "Posted schedule"]);
+  const at = [has("Shelter") && "shelter", has("Seating") && "seating", has("Schedule box") && "a posted schedule"].filter(Boolean);
+  if (at.length) feats.push(cap(listOf(at)));
   const n = s.nearby;
-  if (n?.food) feats.push(["food", "Food nearby"]);
-  if (n?.shopping) feats.push(["shop", "Shopping nearby"]);
-  if (n?.restroom) feats.push(["restroom", "Public restroom nearby"]);
-  const featHtml = feats.length ? `<ul class="feats" aria-label="At and near this stop">${feats.map(([icon, label, no]) =>
-    `<li class="${no ? "no" : ""}"><span class="ico" aria-hidden="true">${ICON[icon]}</span>${esc(label)}</li>`).join("")}</ul>` : "";
+  const near = [n?.food && "food", n?.shopping && "shopping", n?.restroom && "a public restroom"].filter(Boolean);
+  if (near.length) feats.push(`${cap(listOf(near))} nearby`);
+  const featHtml = feats.length ? `<ul class="feats" aria-label="At and near this stop">${feats.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
 
   const rs = (routeParam ? [routeParam] : (todayStopRoutesCache.get(s.stop_id) || s.routes)).map((id) => routes[id]).filter(Boolean);
   const rider = ridershipHtml(s);
-  const about = `<details><summary>About ${rs.length === 1 ? "this route" : `these ${rs.length} routes`}</summary><div class="about">${rs.map((r) => { // plain words: the route, what it does, when and how often
+  const nums = rs.map((r) => r.short_name), routeNames = nums.length < 2 ? `Route ${nums[0] || ""}` : `Routes ${nums.slice(0, -1).join(", ")} and ${nums[nums.length - 1]}`;
+  const about = `<details class="sp-about"><summary>About ${esc(routeNames)}</summary><div class="about">${rs.map((r) => { // plain words: the route, what it does, when and how often
     const [days, ...rest] = String(freqText(r) || "").split(/\s+[·∙]\s+/), more = rest.join(", ");
     return `<div class="ab-route"><p class="ab-name">Route ${esc(r.short_name)} ${esc(r.long_name)}</p>${r.description ? `<p>${esc(r.description)}</p>` : ""}
       ${days ? `<p class="ab-svc">${esc(days)}${more ? `<br>${esc(more.charAt(0).toUpperCase() + more.slice(1))}` : ""}</p>` : ""}</div>`; }).join("")}</div></details>`;
@@ -4227,7 +4227,7 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
   )) : "";
   const dirBtn = ""; // (Directions sits beside Save, under the stop's name)
   if (short) return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}
-    <button type="button" id="sp-more" class="see-all">More times and stop details</button></div>`;
+    <button type="button" id="sp-more" class="see-all">More departures</button></div>`;
   return `<div class="pop">${dirBtn}${closedNote}${stopAlerts}<h3 class="sp-sub" id="next-h">Next departures</h3>${source}${body}${seeAll}${featHtml}${rider}${about}
 </div>`;
 }
