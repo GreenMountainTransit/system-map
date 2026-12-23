@@ -81,7 +81,7 @@ feed's link, tick **Test only**, and view it at `.../system-map/?preview=1`. The
 | `public/live.js` | Live buses, departures and alerts, read from the relay. |
 | `public/bus3d.js`, `public/bus3d-layer.js`, `public/vendor/three/` | The 3D buses: the 3D button on computers, and a hidden extra on phones (turn the phone sideways: the map goes full screen in 3D; tap a bus to ride along). three.js is a fixed copy (MIT license). |
 | `public/embed-card.html` | The start card shown on ridegmt.com before the map opens. |
-| `public/fonts/` | The map's typeface, TeX Gyre Adventor: a free relative of Century Gothic (used in GMT's printed bus map and guides). Its license is in the same folder. |
+| `public/fonts/` | The map's two typefaces, both free: TeX Gyre Adventor (a relative of Century Gothic, used in GMT's printed bus map and guides) for headings and route names, and Overpass (in the style of Interstate and road signs) for everything else. Their licenses are in the same folder. |
 | `scripts/build-data.mjs` | Turns the GTFS, `route-info.json`, `amenities.csv` and ridership into `public/data/`. |
 | `scripts/preview-basemap.mjs` | Downloads the start card's basemap picture during each build. |
 | `src/worker.js` | The live-data relay (reference copy of the Cloudflare Worker). |
