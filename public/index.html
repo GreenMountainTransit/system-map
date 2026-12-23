@@ -886,13 +886,17 @@ const REFRESH_MS = 15000;                       // how often live buses and arri
 // little less, as their screens are narrow). To change it, edit the center (longitude, latitude) or the zoom levels.
 const HOME_CENTER = [-73.1946, 44.4797], HOME_ZOOM_PHONE = 11.4, HOME_ZOOM_WIDE = 11.8;
 const homeCamera = () => ({ center: HOME_CENTER, zoom: isPhone() ? HOME_ZOOM_PHONE : HOME_ZOOM_WIDE, padding: panelPad() });
-// The first is the default. Mapbox Standard: a soft, detailed map with 3D buildings (the closest to Trillium's system map
-// that GMT's Mapbox account can use); then a plain grayscale map; then satellite photos.
+// The first is the default: GMT's own map style, made in Mapbox Studio (GMT's "gmtplanning" Mapbox account) to look like
+// the printed bus map and guide. To change its look, edit "GMT System Map" in Mapbox Studio and publish: the map picks
+// it up, no change here. Then a plain grayscale map, then satellite photos.
 const BASEMAPS = [
-  { id: "standard", label: "Map", url: "mapbox://styles/mapbox/standard", standard: true },
+  { id: "map", label: "Map", url: "mapbox://styles/gmtplanning/cvx0x5p1ugeq7he007su1y223" },
   { id: "light", label: "Grayscale", url: "mapbox://styles/mapbox/light-v11" },
   { id: "satellite", label: "Satellite", url: "mapbox://styles/mapbox/satellite-streets-v12" },
 ];
+// 3D uses Mapbox Standard (3D buildings, and light for the time of day) in place of the Map style while it's on.
+const STANDARD_3D = { id: "standard", label: "Map", url: "mapbox://styles/mapbox/standard", standard: true };
+let basemapBefore3D = null; // the basemap to go back to when 3D is turned off
 // --------------------------------
 
 let routeParam = new URLSearchParams(location.search).get("route"), missingRoute = null;
@@ -1038,10 +1042,12 @@ map.addControl({
     el.onclick = (e) => {
       const b = BASEMAPS.find((x) => x.id === e.target.dataset.id);
       if (!b || b.id === basemap.id) return;
-      basemap = b;
+      if (b.id === "map" && basemap === STANDARD_3D) { basemapBefore3D = b; try { localStorage.setItem("gmt-basemap", b.id); } catch {} return; } // (already showing Map's 3D version)
+      // In 3D, "Map" means its 3D version (Standard); Grayscale or Satellite show as themselves.
+      if (three.on && b.id === "map") { basemapBefore3D = b; basemap = STANDARD_3D; } else { basemap = b; if (three.on) basemapBefore3D = b; }
       try { localStorage.setItem("gmt-basemap", b.id); } catch {}
       el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === b.id));
-      map.setStyle(b.url, { diff: false }); // full reload so our layers are re-added on style.load
+      map.setStyle(basemap.url, { diff: false }); // full reload so our layers are re-added on style.load
     };
     return el;
   },
@@ -1485,9 +1491,10 @@ function setThreeD(on) {
     map.setMaxPitch(80); map.dragRotate.enable(); map.keyboard.enableRotation();
     BUS_GL()?.init(map).then((ok) => { if (ok) applyLighting(); }); // loads three.js the first time 3D is turned on
     startFleet();
-    if (!basemap.standard) { // 3D buildings come with the Detailed basemap
-      basemap = BASEMAPS.find((b) => b.standard);
-      document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === basemap.id));
+    if (!basemap.standard) { // 3D buildings and lighting come with Mapbox Standard: switch to it while 3D is on
+      basemapBefore3D = basemap; // (back to this basemap after 3D)
+      basemap = STANDARD_3D;
+      document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === "map"));
       map.setStyle(basemap.url, { diff: false });
     } else try { map.setConfigProperty("basemap", "show3dObjects", true); } catch {}
     // Tilt and frame the routes shown (the legend's selection, or this page's route) -- on the system map, only the
@@ -1506,6 +1513,11 @@ function setThreeD(on) {
     setTimeout(() => { if (!three.on) { map.setMaxPitch(0); map.dragRotate.disable(); map.keyboard.disableRotation(); } }, reduceMotion ? 0 : 750);
     try { map.setConfigProperty("basemap", "show3dObjects", false); } catch {}
     headlights.clear(); applyLighting(); // back to daylight in 2D
+    if (basemap === STANDARD_3D) { // back to the basemap from before 3D (normally GMT's Map style)
+      basemap = basemapBefore3D || BASEMAPS[0]; basemapBefore3D = null;
+      document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === basemap.id));
+      setTimeout(() => { if (!three.on && basemap !== STANDARD_3D) map.setStyle(basemap.url, { diff: false }); }, reduceMotion ? 0 : 750); // after the camera levels out
+    }
   }
 }
 const FOLLOW_MS = 5000; // while following a bus, ask for its position every 5 seconds
@@ -2111,10 +2123,10 @@ function setPickingSpot(on) {
 }
 // Hover labels on map buttons (location, choose a location, 3D, full screen). Mapbox adds some buttons a moment
 // after the map starts, so this listens on the page and reads each button's label when hovered.
-const BASEMAP_HINTS = { standard: "Map with buildings, places and 3D", light: "Grayscale map: routes stand out", satellite: "Satellite photos with street names" };
+const BASEMAP_HINTS = { map: "GMT map, like the printed bus guide", light: "Grayscale map", satellite: "Satellite photos with street names" };
 const HOVER_LABELS = {
   '.basemaps button[data-id="light"]': () => BASEMAP_HINTS.light,
-  '.basemaps button[data-id="standard"]': () => BASEMAP_HINTS.standard,
+  '.basemaps button[data-id="map"]': () => BASEMAP_HINTS.map,
   '.basemaps button[data-id="satellite"]': () => BASEMAP_HINTS.satellite,
   ".mapboxgl-ctrl-zoom-in": () => "Zoom in",
   ".mapboxgl-ctrl-zoom-out": () => "Zoom out",
