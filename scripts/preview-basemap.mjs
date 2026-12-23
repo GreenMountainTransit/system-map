@@ -6,8 +6,9 @@
 // Needs MAPBOX_TOKEN. If anything goes wrong it only warns: the card then shows the routes on a plain background.
 import fs from "node:fs";
 
-const STYLE = "mapbox/light-v11"; // a quiet gray map, so the route colors stand out. (Mapbox's Standard style can't be
-                                  // used for static pictures yet.) Another option: "mapbox/streets-v12".
+// GMT's own map style (Mapbox Studio, "gmtplanning" account), the same as the map's Map button, so the card matches.
+// If it ever fails, try "mapbox/light-v11" (a quiet gray Mapbox map) here instead.
+const STYLE = "gmtplanning/cvx0x5p1ugeq7he007su1y223";
 const OUT = "public/data";
 const warn = (m) => { console.log(`::warning::Start card basemap: ${m} The card will show the routes on a plain background.`); process.exit(0); };
 
