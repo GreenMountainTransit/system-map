@@ -33,7 +33,7 @@ minutes. Check progress under the **Actions** tab.
 | Route descriptions, route names, route-list lines, route groups | `route-info.json` | Step-by-step instructions are inside the file. Keep the quotes and commas. |
 | Gas price and driving-cost figures (trip planner) | `route-info.json` → `trip_costs` | Update `gas_price` and `gas_price_as_of` every few months. |
 | Fares (trip planner) | `route-info.json` → `trip_costs` | `bus_fare`, `bus_fare_daily_cap`, `bus_fare_monthly_cap`, `bus_fare_discounted`. |
-| Stop amenities | `amenities.csv` | Columns: `stop_id, shelter, seating, schedule_box, ada_pad`, each `yes`, `no` or blank. |
+| Stop amenities | `amenities.csv` | Columns: `stop_id, shelter, seating, schedule_box, ada_pad`, each `yes`, `no` or blank. Blank shows as "Not known" on the stop's amenity table. |
 | One stop's amenities, without editing the CSV | `route-info.json` → `amenity_overrides` | |
 | Wording on the ridegmt.com start card | `public/embed-card.html` | |
 | The look of the base map (colors, street names, which places are labeled) | Mapbox Studio → style **GMT System Map** (`gmtplanning` account) | Edit, then **Publish**: the map and the start card pick it up, nothing to change here. 3D mode uses Mapbox Standard instead. |
