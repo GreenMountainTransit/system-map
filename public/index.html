@@ -1095,6 +1095,29 @@ const ICON_MIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" st
 const embedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
 
+// Route outlines. Light route colors (yellow, gold, orange, pink, teal, light green) barely show against the light
+// basemap, so routes with less than 3:1 contrast against the map's land color get an outline in a darker shade of
+// their own color; the rest keep a white outline. On Satellite every route gets the dark outline.
+const MAP_LAND = "#eceee9"; // (the land color in GMT's Mapbox Studio style -- change both together)
+function routeEdge(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "")); if (!m) return "#fff";
+  const rgb = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
+  const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const land = lum([0, 2, 4].map((i) => parseInt(MAP_LAND.slice(1 + i, 3 + i), 16))), l = lum(rgb);
+  if ((Math.max(l, land) + 0.05) / (Math.min(l, land) + 0.05) >= 3) return "#fff";
+  return "#" + rgb.map((v) => Math.round(v * 0.62).toString(16).padStart(2, "0")).join(""); // (38% darker)
+}
+function casingColor() {
+  if (basemap.id === "satellite") return "#000";
+  const pairs = Object.values(routes).map((r) => [r.route_id, routeEdge(r.color)]).filter(([, c]) => c !== "#fff").flat();
+  return pairs.length ? ["match", ["get", "route_id"], ...pairs, "#fff"] : "#fff";
+}
+// The darker outline is thinner than the white one, so those routes don't look heavier than the rest.
+function casingWidth() {
+  const light = basemap.id === "satellite" ? [] : Object.values(routes).filter((r) => routeEdge(r.color) !== "#fff").map((r) => r.route_id);
+  const w = (white, dark) => (light.length ? ["match", ["get", "route_id"], light, dark, white] : white);
+  return ["interpolate", ["linear"], ["zoom"], 9, w(3.5, 2.8), 15, w(10, 7.6)];
+}
 // Route lines draw themselves along their paths when the map first loads (skipped for reduced motion).
 // A temporary copy of the lines grows a little each frame; then the real route layers take over.
 function animateBuild() {
@@ -1108,7 +1131,7 @@ function animateBuild() {
   map.addSource("build", { type: "geojson", data: empty });
   const width = (a, b) => ["interpolate", ["linear"], ["zoom"], 9, a, 15, b];
   map.addLayer({ id: "build-casing", type: "line", source: "build", layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": "#fff", "line-width": width(3.5, 10) }, ...slot }, basemap.standard ? undefined : "stops");
+    paint: { "line-color": casingColor(), "line-width": casingWidth() }, ...slot }, basemap.standard ? undefined : "stops");
   map.addLayer({ id: "build-lines", type: "line", source: "build", layout: { "line-join": "round", "line-cap": "round" },
     paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) }, ...slot }, basemap.standard ? undefined : "stops");
   const partial = (coords, f) => {
@@ -2630,7 +2653,7 @@ function addOverlay() {
   add({ id: "route-glow", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
     paint: { "line-color": ["get", "color"], "line-width": width(6, 14), "line-blur": width(3, 6), "line-opacity": 0.35 } }, "middle");
   add({ id: "route-casing", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
-    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10) } }, "middle");
+    paint: { "line-color": casingColor(), "line-opacity": sat ? 0.5 : 1, "line-width": casingWidth() } }, "middle");
   add({ id: "route-lines", type: "line", source: "routes", layout: { "line-join": "round", "line-cap": "round", "line-sort-key": onTop },
     paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) } }, "middle");
 
@@ -2674,7 +2697,7 @@ function addOverlay() {
   add({ id: "detour-closed-line", type: "line", source: "detours", filter: ["==", ["get", "kind"], "closed"], layout: { "line-join": "round" },
     paint: { "line-color": ["get", "color"], "line-opacity": 0.45, "line-width": width(1, 2.5), "line-dasharray": [2, 2] } }, "middle");
   add({ id: "detour-casing", type: "line", source: "detours", filter: ["==", ["get", "kind"], "path"], layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": sat ? "#000" : "#fff", "line-opacity": sat ? 0.5 : 1, "line-width": width(3.5, 10) } }, "middle");
+    paint: { "line-color": casingColor(), "line-opacity": sat ? 0.5 : 1, "line-width": casingWidth() } }, "middle");
   add({ id: "detour-line", type: "line", source: "detours", filter: ["==", ["get", "kind"], "path"], layout: { "line-join": "round", "line-cap": "round" },
     paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) } }, "middle");
   add({ id: "detour-arrows", type: "symbol", source: "detours", filter: ["==", ["get", "kind"], "path"], minzoom: 12, maxzoom: 17,
