@@ -644,6 +644,7 @@ if (amenitiesFile) for (const row of parseCsv(fs.readFileSync(amenitiesFile, "ut
   const yes = (v) => /^(y|yes|true|1|x)$/i.test(v || ""), no = (v) => /^(n|no|false|0)$/i.test(v || "");
   amenities.set(row.stop_id, {
     have: Object.keys(AMENITY_COLUMNS).filter((col) => yes(row[col])),
+    lack: Object.keys(AMENITY_COLUMNS).filter((col) => no(row[col])), // ("no", as opposed to blank: not surveyed)
     ada_pad: yes(row.ada_pad) ? "yes" : no(row.ada_pad) ? "no" : "",
     notes: row.notes || "",
   });
@@ -708,9 +709,9 @@ for (const [sid, rs] of stopRoutes) {
   // schedule and an ADA pad, whatever the stop survey says.
   for (const o of routeInfo.amenity_overrides || []) {
     if (!o.name_contains || !s.stop_name.toLowerCase().includes(o.name_contains.toLowerCase())) continue;
-    const set = o.set || {}, have = new Set(a?.have || []);
-    for (const [col, v] of Object.entries(set)) if (col !== "ada_pad" && AMENITY_COLUMNS[col]) { if (v === "yes") have.add(col); else have.delete(col); }
-    a = { ...(a || { notes: "" }), have: Object.keys(AMENITY_COLUMNS).filter((c) => have.has(c)), ada_pad: set.ada_pad ?? a?.ada_pad ?? "" };
+    const set = o.set || {}, have = new Set(a?.have || []), lack = new Set(a?.lack || []);
+    for (const [col, v] of Object.entries(set)) if (col !== "ada_pad" && AMENITY_COLUMNS[col]) { if (v === "yes") { have.add(col); lack.delete(col); } else { have.delete(col); lack.add(col); } }
+    a = { ...(a || { notes: "" }), have: Object.keys(AMENITY_COLUMNS).filter((c) => have.has(c)), lack: Object.keys(AMENITY_COLUMNS).filter((c) => lack.has(c)), ada_pad: set.ada_pad ?? a?.ada_pad ?? "" };
     overriddenStops++;
   }
   stopFeatures.push({
@@ -721,7 +722,8 @@ for (const [sid, rs] of stopRoutes) {
       timepoint: timepointStops.has(sid),
       wheelchair: s.wheelchair_boarding === "1" ? "yes" : s.wheelchair_boarding === "2" ? "no" : "",
       ada_pad: a ? a.ada_pad : "",
-      amenities: a ? a.have.map((c) => AMENITY_COLUMNS[c]) : [], amenity_notes: a ? a.notes : "",
+      amenities: a ? a.have.map((c) => AMENITY_COLUMNS[c]) : [], amenities_no: a ? (a.lack || []).map((c) => AMENITY_COLUMNS[c]) : [],
+      amenity_notes: a ? a.notes : "",
       nearby: nearby.get(sid) || null,
     },
     geometry: { type: "Point", coordinates: [+(+s.stop_lon).toFixed(6), +(+s.stop_lat).toFixed(6)] },
