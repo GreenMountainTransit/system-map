@@ -1118,6 +1118,13 @@ function casingWidth() {
   const w = (white, dark) => (light.length ? ["match", ["get", "route_id"], light, dark, white] : white);
   return ["interpolate", ["linear"], ["zoom"], 9, w(3.5, 2.8), 15, w(10, 7.6)];
 }
+// Map layers that go under the basemap's street and place names (in this order), and the first of those names.
+const UNDER_LABELS = ["reach-cells", "freq-casing", "freq-lines", "freq-low", "route-glow", "route-casing", "route-lines", "route-arrows",
+  "detour-closed-mask", "detour-closed-line", "detour-casing", "detour-line", "detour-arrows"];
+function firstBasemapLabel() {
+  const style = map.getStyle(), ours = (l) => style.sources[l.source]?.type === "geojson";
+  return style.layers.find((l) => l.type === "symbol" && !ours(l))?.id || "stops";
+}
 // Route lines draw themselves along their paths when the map first loads (skipped for reduced motion).
 // A temporary copy of the lines grows a little each frame; then the real route layers take over.
 function animateBuild() {
@@ -1126,14 +1133,14 @@ function animateBuild() {
   const vis = visibleRoutes(), feats = linesData.features.filter((f) => vis.includes(f.properties.route_id));
   if (!feats.length) return;
   real.forEach((l) => map.setLayoutProperty(l, "visibility", "none"));
-  const slot = {}; // the route-drawing animation, like the routes: above the basemap's labels
+  const slot = {}; // the route-drawing animation, like the routes: under the basemap's labels
   const empty = { type: "FeatureCollection", features: [] };
   map.addSource("build", { type: "geojson", data: empty });
   const width = (a, b) => ["interpolate", ["linear"], ["zoom"], 9, a, 15, b];
   map.addLayer({ id: "build-casing", type: "line", source: "build", layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": casingColor(), "line-width": casingWidth() }, ...slot }, basemap.standard ? undefined : "stops");
+    paint: { "line-color": casingColor(), "line-width": casingWidth() }, ...slot }, basemap.standard ? undefined : firstBasemapLabel());
   map.addLayer({ id: "build-lines", type: "line", source: "build", layout: { "line-join": "round", "line-cap": "round" },
-    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) }, ...slot }, basemap.standard ? undefined : "stops");
+    paint: { "line-color": ["get", "color"], "line-width": width(1.8, 6) }, ...slot }, basemap.standard ? undefined : firstBasemapLabel());
   const partial = (coords, f) => {
     const n = coords.length - 1, pos = f * n, i = Math.floor(pos), t = pos - i;
     const out = coords.slice(0, i + 1);
@@ -2782,8 +2789,10 @@ function addOverlay() {
   add({ id: "plan-ends-label", type: "symbol", source: "plan", filter: ["==", ["get", "kind"], "none"], // (names: in the From and To boxes)
     layout: { "text-field": ["get", "name"], "text-size": 12.5, "text-anchor": "left", "text-offset": [1.6, -1.6], "text-max-width": 12, "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.85)" : "#fff", "text-halo-width": 2 } }, "top");
-  // Keep detour lines under the stop circles (classic basemaps stack layers in the order they're added).
-  if (!basemap.standard) for (const l of ["detour-closed-mask", "detour-closed-line", "detour-casing", "detour-line", "detour-arrows"]) if (map.getLayer(l)) map.moveLayer(l, "stops");
+  // On the Map and Satellite basemaps, route lines go under the basemap's labels, so street and place names stay
+  // readable where a route runs along them. Stops, buses and planned trips stay on top. (Mapbox Standard, used in 3D,
+  // places layers with slots instead.)
+  if (!basemap.standard) { const before = firstBasemapLabel(); for (const l of UNDER_LABELS) if (map.getLayer(l)) map.moveLayer(l, before); }
   if (BUS_GL()?.ok) BUS_GL().attach(); // our 3D bus layer (the basemap change removed it)
   if (followState?.model && !followState.model.gl) addBusModelLayer();
   if (fleet.on) addFleetLayer();
