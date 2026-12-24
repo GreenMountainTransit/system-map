@@ -1095,29 +1095,12 @@ const ICON_MIN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" st
 const embedded = (() => { try { return window.self !== window.top; } catch { return true; } })();
 
 
-// Route outlines. Light route colors (yellow, gold, orange, pink, teal, light green) barely show against the light
-// basemap, so routes with less than 3:1 contrast against the map's land color get an outline in a darker shade of
-// their own color; the rest keep a white outline. On Satellite every route gets the dark outline.
-const MAP_LAND = "#eceee9"; // (the land color in GMT's Mapbox Studio style -- change both together)
-function routeEdge(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "")); if (!m) return "#fff";
-  const rgb = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16));
-  const lum = (c) => c.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const land = lum([0, 2, 4].map((i) => parseInt(MAP_LAND.slice(1 + i, 3 + i), 16))), l = lum(rgb);
-  if ((Math.max(l, land) + 0.05) / (Math.min(l, land) + 0.05) >= 3) return "#fff";
-  return "#" + rgb.map((v) => Math.round(v * 0.62).toString(16).padStart(2, "0")).join(""); // (38% darker)
-}
-function casingColor() {
-  if (basemap.id === "satellite") return "#000";
-  const pairs = Object.values(routes).map((r) => [r.route_id, routeEdge(r.color)]).filter(([, c]) => c !== "#fff").flat();
-  return pairs.length ? ["match", ["get", "route_id"], ...pairs, "#fff"] : "#fff";
-}
-// The darker outline is thinner than the white one, so those routes don't look heavier than the rest.
-function casingWidth() {
-  const light = basemap.id === "satellite" ? [] : Object.values(routes).filter((r) => routeEdge(r.color) !== "#fff").map((r) => r.route_id);
-  const w = (white, dark) => (light.length ? ["match", ["get", "route_id"], light, dark, white] : white);
-  return ["interpolate", ["linear"], ["zoom"], 9, w(3.5, 2.8), 15, w(10, 7.6)];
-}
+// Route outlines: white on the Map style, dark on Satellite. (Route lines keep their exact GTFS colors.)
+function casingColor() { return basemap.id === "satellite" ? "#000" : "#fff"; }
+function casingWidth() { return ["interpolate", ["linear"], ["zoom"], 9, 3.5, 15, 10]; }
+// Zoom level where stop circles appear on the main map (six clicks of a mouse wheel zoom in about one level).
+// Route pages show their stops at every zoom.
+const STOPS_FROM = 13.5;
 // Map layers that go under the basemap's street and place names (in this order), and the first of those names.
 const UNDER_LABELS = ["reach-cells", "freq-casing", "freq-lines", "freq-low", "route-glow", "route-casing", "route-lines", "route-arrows",
   "detour-closed-mask", "detour-closed-line", "detour-casing", "detour-line", "detour-arrows"];
@@ -2528,8 +2511,8 @@ function ensureBusLayer() {
             "icon-image": ["concat", ["case", ["==", ["get", "ev"], true], "bus-ev-", "bus-"], ["get", "route_id"]],
             "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
             "icon-allow-overlap": true, "icon-ignore-placement": true,
-            "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) from zoom 12
-              12, ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon",
+            "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) once stops show
+              STOPS_FROM, ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon",
                 ["case", ["==", ["get", "dest"], ""], "", ["concat", "to ", ["get", "dest"]]]]],
             "text-size": 11, "text-anchor": "top", "text-offset": [0, 1.25],
             "text-optional": true, "text-max-width": 14
@@ -2674,9 +2657,9 @@ function addOverlay() {
     paint: { "icon-color": "#fff", "icon-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, 0.95, 16.3, 0.95, 17, 0] } }, "middle");
   const stopStroke = routeParam ? routes[routeParam].color : "#2b3a31";
   const tp = ["==", ["get", "timepoint"], true];
-  add({ id: "stops", type: "circle", source: "stops", minzoom: routeParam ? 0 : 12,
+  add({ id: "stops", type: "circle", source: "stops", minzoom: routeParam ? 0 : STOPS_FROM,
     paint: { "circle-color": "#fff", "circle-stroke-color": stopStroke,
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 4, 2.5], 16, ["case", tp, 8, 6]],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, ["case", tp, 5, 3.5], 16, ["case", tp, 8, 6]],
       "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, ["case", tp, 2, 1.2], 16, ["case", tp, 3.5, 2.5]] } }, "top");
   add({ id: "stop-selected", type: "circle", source: "stops", filter: ["==", ["get", "stop_id"], openStopId || ""],
     paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 7, 16, 13], "circle-color": "rgba(0,0,0,0)",
@@ -2689,8 +2672,8 @@ function addOverlay() {
     layout: { "icon-image": ["concat", ["case", ["==", ["get", "ev"], true], "bus-ev-", "bus-"], ["get", "route_id"]], "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 14, 1],
       "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": ["-", 1, onTop],
       // Where the bus is headed, under its badge once zoomed in a little (hidden if it would overlap another label).
-      "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) from zoom 12
-              12, ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon",
+      "text-field": ["step", ["zoom"], "", // all bus labels (destination, Now boarding, Leaving soon) once stops show
+              STOPS_FROM, ["match", ["get", "service_status"], "now_boarding", "Now boarding", "leaving_soon", "Leaving soon",
                 ["case", ["==", ["get", "dest"], ""], "", ["concat", "to ", ["get", "dest"]]]]],
       "text-size": 11, "text-anchor": "top", "text-offset": [0, 1.25], "text-optional": true, "text-max-width": 14 },
     paint: { "text-color": sat ? "#fff" : "#1c2a22", "text-halo-color": sat ? "rgba(0,0,0,.8)" : "#fff", "text-halo-width": 1.6 } }, "top"); // local buses drawn last (on top)
@@ -2713,12 +2696,12 @@ function addOverlay() {
       "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.65, 14, 0.95, 16, 1.2], "icon-allow-overlap": true, "icon-ignore-placement": true },
     paint: { "icon-color": "#fff", "icon-opacity": ["interpolate", ["linear"], ["zoom"], 12, 0, 12.6, 0.95, 16.3, 0.95, 17, 0] } }, "middle");
   // Closed and temporary detour stops follow the regular stops: same zoom to appear, same size as you zoom.
-  add({ id: "detour-closed-stops", type: "circle", source: "detours", filter: ["==", ["get", "kind"], "closedstop"], minzoom: routeParam ? 0 : 12,
+  add({ id: "detour-closed-stops", type: "circle", source: "detours", filter: ["==", ["get", "kind"], "closedstop"], minzoom: routeParam ? 0 : STOPS_FROM,
     paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 16, 6], "circle-color": "#fff", "circle-stroke-color": "#c2410c", "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 1.2, 16, 2.5] } }, "top");
-  add({ id: "detour-closed-x", type: "symbol", source: "detours", filter: ["==", ["get", "kind"], "closedstop"], minzoom: routeParam ? 0 : 12,
+  add({ id: "detour-closed-x", type: "symbol", source: "detours", filter: ["==", ["get", "kind"], "closedstop"], minzoom: routeParam ? 0 : STOPS_FROM,
     layout: { "text-field": "×", "text-size": ["interpolate", ["linear"], ["zoom"], 11, 8, 16, 15], "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": "#c2410c" } }, "top");
-  add({ id: "detour-temp", type: "circle", source: "detours", filter: ["==", ["get", "kind"], "temp"], minzoom: routeParam ? 0 : 12,
+  add({ id: "detour-temp", type: "circle", source: "detours", filter: ["==", ["get", "kind"], "temp"], minzoom: routeParam ? 0 : STOPS_FROM,
     paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 16, 6], "circle-color": "#fff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 11, 1.2, 16, 2.5] } }, "top");
   add({ id: "detour-temp-label", type: "symbol", source: "detours", filter: ["==", ["get", "kind"], "temp"], minzoom: 14.5, // same as stop name labels
     layout: { "text-field": ["format", ["get", "name"], {}, "\n", {}, "Temporary stop", { "font-scale": 0.82 }], "text-size": 12,
