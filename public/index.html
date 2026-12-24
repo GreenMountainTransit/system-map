@@ -583,8 +583,6 @@
   .near-times { display: inline; white-space: normal; }
   .temp-tag { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font-size: .875rem; color: #7c2d12; background: #fff7ef; border-radius: 4px; padding: 7px 9px; }
   .temp-tag svg { width: 16px; height: 16px; color: #ea580c; flex: none; }
-  .rwarn { display: inline-flex; vertical-align: -2px; margin-left: 5px; color: #ea580c; } .rwarn svg { width: 14px; height: 14px; }
-  .route-row label .rwarn { grid-column: 3; grid-row: 1; margin: 0; }
   #route-alerts .alerts { margin: 10px 0 0; }
   .rc { padding: 4px 16px 16px; font-size: .875rem; }
   .rc-intro { margin: 8px 0; color: var(--muted); line-height: 1.45; }
@@ -696,7 +694,10 @@
   .pop .when small { display: block; font-weight: 400; font-size: .75rem; color: var(--faint); }
   .pop .when.live small { color: var(--live); }
   .pop .none { font-size: .875rem; color: var(--muted); margin: 4px 0 10px; }
-  .feats { list-style: none; margin: 0 0 4px; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: .875rem; line-height: 1.45; color: var(--ink); }
+  .style-fade { position: absolute; top: 0; left: 0; pointer-events: none; transition: opacity .45s ease; }
+  .feats { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: .875rem; }
+  .feats th, .feats td { padding: 5px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; }
+  .feats td { text-align: right; font-weight: 600; } .feats td.unk { font-weight: 400; color: var(--muted); }
   .pop details { margin-top: 8px; font-size: .875rem; }
   .pop summary { cursor: pointer; color: var(--gmt); font-weight: 600; }
   .pop .sp-about > summary { list-style: none; text-decoration: underline; text-underline-offset: 2px; } /* a plain link, no triangle */
@@ -888,10 +889,9 @@ const HOME_CENTER = [-73.1946, 44.4797], HOME_ZOOM_PHONE = 11.4, HOME_ZOOM_WIDE 
 const homeCamera = () => ({ center: HOME_CENTER, zoom: isPhone() ? HOME_ZOOM_PHONE : HOME_ZOOM_WIDE, padding: panelPad() });
 // The first is the default: GMT's own map style, made in Mapbox Studio (GMT's "gmtplanning" Mapbox account) to look like
 // the printed bus map and guide. To change its look, edit "GMT System Map" in Mapbox Studio and publish: the map picks
-// it up, no change here. Then a plain grayscale map, then satellite photos.
+// it up, no change here. Then satellite photos.
 const BASEMAPS = [
   { id: "map", label: "Map", url: "mapbox://styles/gmtplanning/cvx0x5p1ugeq7he007su1y223" },
-  { id: "light", label: "Grayscale", url: "mapbox://styles/mapbox/light-v11" },
   { id: "satellite", label: "Satellite", url: "mapbox://styles/mapbox/satellite-streets-v12" },
 ];
 // 3D uses Mapbox Standard (3D buildings, and light for the time of day) in place of the Map style while it's on.
@@ -1034,6 +1034,28 @@ const mapLoaded = new Promise((r) => { map.once("load", r); map.once("style.load
   const check = () => (map.isStyleLoaded() ? r() : setTimeout(check, 150)); setTimeout(check, 150); });
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
+// Changing basemaps: the current picture stays on top while the new style loads underneath, then fades out once
+// the new one has drawn, so the change is a short crossfade instead of a flash. ("done" runs as the fade starts.)
+function swapStyle(url, done) {
+  document.querySelector(".style-fade")?.remove();
+  if (reduceMotion) { map.once("style.load", () => done?.()); map.setStyle(url, { diff: false }); return; }
+  const src = map.getCanvas();
+  map.once("render", () => { // (the map's picture can only be copied right after it draws)
+    const snap = document.createElement("canvas");
+    snap.className = "style-fade"; snap.width = src.width; snap.height = src.height;
+    snap.style.width = src.style.width; snap.style.height = src.style.height;
+    try { snap.getContext("2d").drawImage(src, 0, 0); src.after(snap); } catch {}
+    let finished = false;
+    const finish = () => {
+      if (finished) return; finished = true;
+      snap.style.opacity = "0"; setTimeout(() => snap.remove(), 500); done?.();
+    };
+    map.once("style.load", () => { map.once("idle", finish); setTimeout(finish, 1200); }); // (moving buses can keep "idle" away)
+    setTimeout(finish, 6000); // (never leave the old picture up)
+    map.setStyle(url, { diff: false }); // full reload so our layers are re-added on style.load
+  });
+  map.triggerRepaint();
+}
 map.addControl({
   onAdd() {
     const el = document.createElement("div");
@@ -1043,17 +1065,17 @@ map.addControl({
       const b = BASEMAPS.find((x) => x.id === e.target.dataset.id);
       if (!b || b.id === basemap.id) return;
       if (b.id === "map" && basemap === STANDARD_3D) { basemapBefore3D = b; try { localStorage.setItem("gmt-basemap", b.id); } catch {} return; } // (already showing Map's 3D version)
-      // In 3D, "Map" means its 3D version (Standard); Grayscale or Satellite show as themselves.
+      // In 3D, "Map" means its 3D version (Standard); Satellite shows as itself.
       if (three.on && b.id === "map") { basemapBefore3D = b; basemap = STANDARD_3D; } else { basemap = b; if (three.on) basemapBefore3D = b; }
       try { localStorage.setItem("gmt-basemap", b.id); } catch {}
       el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === b.id));
-      map.setStyle(basemap.url, { diff: false }); // full reload so our layers are re-added on style.load
+      swapStyle(basemap.url);
     };
     return el;
   },
   onRemove() {},
 }, "top-right"); // added first, so it sits in the corner with zoom and locate below it
-// "?" just left of the Map / Grayscale / Satellite buttons: Helpful hints. Shows a label beside every map button;
+// "?" just left of the Map / Satellite buttons: Helpful hints. Shows a label beside every map button;
 // click ? again to hide them.
 map.addControl({
   onAdd() {
@@ -1491,32 +1513,35 @@ function setThreeD(on) {
     map.setMaxPitch(80); map.dragRotate.enable(); map.keyboard.enableRotation();
     BUS_GL()?.init(map).then((ok) => { if (ok) applyLighting(); }); // loads three.js the first time 3D is turned on
     startFleet();
-    if (!basemap.standard) { // 3D buildings and lighting come with Mapbox Standard: switch to it while 3D is on
-      basemapBefore3D = basemap; // (back to this basemap after 3D)
-      basemap = STANDARD_3D;
-      document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === "map"));
-      map.setStyle(basemap.url, { diff: false });
-    } else try { map.setConfigProperty("basemap", "show3dObjects", true); } catch {}
     // Tilt and frame the routes shown (the legend's selection, or this page's route) -- on the system map, only the
     // urban fixed routes (and the Sunday circulators): commuter/LINK Express, Shopping and Neighborhood Specials are
     // left out so the view stays on the Burlington core. If none of those are shown, frame whatever is.
-    const shown = visibleRoutes(), urban = shown.filter((id) => routeParam || ["local", "sunday"].includes(routes[id]?.group));
-    const vis = urban.length ? urban : shown, b = new mapboxgl.LngLatBounds();
-    linesData.features.filter((f) => vis.includes(f.properties.route_id)).forEach((f) => f.geometry.coordinates.forEach((c) => b.extend(c)));
-    if (b.isEmpty()) map.easeTo({ pitch: 60, duration: reduceMotion ? 0 : 900 });
-    else map.fitBounds(b, { padding: panelPad(), pitch: 60, bearing: map.getBearing(), duration: reduceMotion ? 0 : 1100 });
+    const tilt = () => { if (!three.on) return;
+      const shown = visibleRoutes(), urban = shown.filter((id) => routeParam || ["local", "sunday"].includes(routes[id]?.group));
+      const vis = urban.length ? urban : shown, b = new mapboxgl.LngLatBounds();
+      linesData.features.filter((f) => vis.includes(f.properties.route_id)).forEach((f) => f.geometry.coordinates.forEach((c) => b.extend(c)));
+      if (b.isEmpty()) map.easeTo({ pitch: 60, duration: reduceMotion ? 0 : 900 });
+      else map.fitBounds(b, { padding: panelPad(), pitch: 60, bearing: map.getBearing(), duration: reduceMotion ? 0 : 1100 });
+    };
+    // 3D buildings and lighting come with Mapbox Standard: crossfade to it while 3D is on, then tilt.
+    if (!basemap.standard) {
+      basemapBefore3D = basemap; // (back to this basemap after 3D)
+      basemap = STANDARD_3D;
+      document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === "map"));
+      swapStyle(basemap.url, tilt);
+    } else { try { map.setConfigProperty("basemap", "show3dObjects", true); } catch {} tilt(); }
     toast(`${tapOrClick()} any bus to ride along.`);
     applyLighting(); // night, dusk, dawn or day for Burlington right now
   } else {
     stopFollow(); exitStopView(); stopFleet();
     map.easeTo({ pitch: 0, bearing: 0, duration: reduceMotion ? 0 : 700 });
     setTimeout(() => { if (!three.on) { map.setMaxPitch(0); map.dragRotate.disable(); map.keyboard.disableRotation(); } }, reduceMotion ? 0 : 750);
-    try { map.setConfigProperty("basemap", "show3dObjects", false); } catch {}
+    if (basemap !== STANDARD_3D) try { map.setConfigProperty("basemap", "show3dObjects", false); } catch {} // (otherwise the buildings go with the crossfade below)
     headlights.clear(); applyLighting(); // back to daylight in 2D
     if (basemap === STANDARD_3D) { // back to the basemap from before 3D (normally GMT's Map style)
       basemap = basemapBefore3D || BASEMAPS[0]; basemapBefore3D = null;
       document.querySelectorAll(".basemaps button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.id === basemap.id));
-      setTimeout(() => { if (!three.on && basemap !== STANDARD_3D) map.setStyle(basemap.url, { diff: false }); }, reduceMotion ? 0 : 750); // after the camera levels out
+      setTimeout(() => { if (!three.on && basemap !== STANDARD_3D) swapStyle(basemap.url); }, reduceMotion ? 0 : 750); // after the camera levels out
     }
   }
 }
@@ -2123,9 +2148,8 @@ function setPickingSpot(on) {
 }
 // Hover labels on map buttons (location, choose a location, 3D, full screen). Mapbox adds some buttons a moment
 // after the map starts, so this listens on the page and reads each button's label when hovered.
-const BASEMAP_HINTS = { map: "GMT map, like the printed bus guide", light: "Grayscale map", satellite: "Satellite photos with street names" };
+const BASEMAP_HINTS = { map: "GMT map, like the printed bus guide", satellite: "Satellite photos with street names" };
 const HOVER_LABELS = {
-  '.basemaps button[data-id="light"]': () => BASEMAP_HINTS.light,
   '.basemaps button[data-id="map"]': () => BASEMAP_HINTS.map,
   '.basemaps button[data-id="satellite"]': () => BASEMAP_HINTS.satellite,
   ".mapboxgl-ctrl-zoom-in": () => "Zoom in",
@@ -3338,8 +3362,6 @@ async function gtfsHeadsignsForRoute(rid) {
   return gtfsHeadsignCache.get(key);
 }
 async function refreshBuses() {
-  // Legend issues must never interrupt the GPS network poll.
-  try { markRoutes(); } catch (err) { console.warn("GMT route legend update failed:", err); }
   const status = document.getElementById("status");
   if (!liveReady) { setBusStatus(PREVIEW ? "Preview: scheduled times from the test schedule (no live buses)." : "Live buses aren’t connected yet. Showing scheduled times."); return; }
   try {
@@ -4205,22 +4227,19 @@ function stopHtml(s, arrivals, allTimes, feedLive) {
       ${a.trip ? `<button type="button" class="dep-open" aria-expanded="false" title="Show this trip's times at each stop">${esc(a.headsign ? "To " + a.headsign : "This trip")}</button>` : `<span>${esc(a.headsign ? "To " + a.headsign : "")}</span>`}
       <span class="when ${a.live ? "live" : ""}">${when(a.time)}<small>${a.live ? "Live" : "Scheduled"}</small>${a.trip && busForTrip(a.trip, a.route_id) ? busTag(a) : ""}</span></div></li>`).join("")}</ol>`;
 
-  // At and near the stop, as plain lines: "No ADA boarding pad", "Shelter, seating and a posted schedule",
-  // "Food, shopping and a public restroom nearby".
-  const listOf = (xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
-  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
-  const feats = [];
-  if (s.ada_pad === "yes") feats.push("ADA boarding pad");
-  else if (s.ada_pad === "no") feats.push("No ADA boarding pad");
-  else if (s.wheelchair === "yes") feats.push("Wheelchair accessible");
-  else if (s.wheelchair === "no") feats.push("Not wheelchair accessible");
-  const has = (x) => (s.amenities || []).includes(x);
-  const at = [has("Shelter") && "shelter", has("Seating") && "seating", has("Schedule box") && "a posted schedule"].filter(Boolean);
-  if (at.length) feats.push(cap(listOf(at)));
+  // Stop amenities as a small table: each kind of amenity, then Yes or No (from GMT's stop survey, amenities.csv, and
+  // OpenStreetMap for what's nearby). "Not known" where the survey left it blank; no table if nothing is known.
+  const yn = (v) => (v === true ? "Yes" : v === false ? "No" : "");
+  const surveyed = (name) => ((s.amenities || []).includes(name) ? true : (s.amenities_no || []).includes(name) ? false : null);
+  const rows = [["Shelter", surveyed("Shelter")], ["Seating", surveyed("Seating")], ["Posted schedule", surveyed("Schedule box")]];
+  if (s.ada_pad || !s.wheelchair) rows.push(["ADA boarding pad", s.ada_pad === "yes" ? true : s.ada_pad === "no" ? false : null]);
+  else rows.push(["Wheelchair accessible", s.wheelchair === "yes"]);
+  for (const [label, name] of [["Bike rack", "Bike rack"], ["Trash can", "Trash can"], ["Lighting", "Lighting"], ["Arrival sign", "Arrival sign"]])
+    if (surveyed(name) !== null) rows.push([label, surveyed(name)]); // (only if the survey covered it)
   const n = s.nearby;
-  const near = [n?.food && "food", n?.shopping && "shopping", n?.restroom && "a public restroom"].filter(Boolean);
-  if (near.length) feats.push(`${cap(listOf(near))} nearby`);
-  const featHtml = feats.length ? `<ul class="feats" aria-label="At and near this stop">${feats.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+  if (n) rows.push(["Food nearby", !!n.food], ["Shopping nearby", !!n.shopping], ["Public restroom nearby", !!n.restroom]);
+  const featHtml = rows.some(([, v]) => v !== null) ? `<h3 class="sp-sub" id="feat-h">Stop amenities</h3>
+    <table class="feats" aria-labelledby="feat-h"><tbody>${rows.map(([label, v]) => `<tr><th scope="row">${esc(label)}</th><td${v === null ? ' class="unk"' : ""}>${v === null ? "Not known" : yn(v)}</td></tr>`).join("")}</tbody></table>` : "";
 
   const rs = (routeParam ? [routeParam] : (todayStopRoutesCache.get(s.stop_id) || s.routes)).map((id) => routes[id]).filter(Boolean);
   const rider = ridershipHtml(s);
@@ -4330,7 +4349,7 @@ async function refreshDetours() {
   detourInfo = { byRoute, closedStops: Object.fromEntries(Object.entries(closedStops).map(([k, v]) => [k, [...v]])), tempStops };
   detourGeo = { type: "FeatureCollection", features: feats };
   map.getSource("detours")?.setData(detourGeo);
-  applyFilters(); markRoutes(); if (openStopId) refreshPopup();
+  applyFilters(); if (openStopId) refreshPopup();
 }
 // The part of a route's usual shape between two points (the one of its shapes that passes closest to both,
 // in the right order). Used for the closed stretch of a detour and for trip planner rides.
@@ -4473,7 +4492,7 @@ async function refreshAlerts(force) {
     a.systemWide = !a.routes.length && !a.stops.length;
   }
   debugInfo.alerts = alertsList.length; renderDebug();
-  renderAlertBanner(); markRoutes(); if (openStopId) refreshPopup();
+  renderAlertBanner(); if (openStopId) refreshPopup();
   if (routeParam) { const el = document.getElementById("route-alerts"); if (el) el.innerHTML = routeAlertsBox(alertsFor({ route: routeParam }), el.querySelector("details")?.open); }
 }
 // Alerts that apply to a route, a stop (and its routes), or everything shown.
@@ -4559,7 +4578,7 @@ function renderAlertBanner() {
   el.querySelector(".ab-list").innerHTML = alertsHtml(list);
   placeAlerts();
 }
-// Computers: the alerts button sits centered over the map, unless that runs into the Map / Grayscale / Satellite
+// Computers: the alerts button sits centered over the map, unless that runs into the Map / Satellite
 // buttons (a stop's panel open beside a narrow window): then it moves beside the ? button, or under it.
 function placeAlerts() {
   const el = document.getElementById("alert-banner"); if (!el) return;
@@ -4573,21 +4592,6 @@ function placeAlerts() {
   if (hit(r(), bm)) { el.classList.remove("ab-side"); el.classList.add("ab-low"); }
 }
 map.on("resize", () => requestAnimationFrame(placeAlerts));
-// Warning mark next to routes in the legend that have an alert or a detour today.
-function markRoutes() {
-  document.querySelectorAll(".route-row").forEach((row) => {
-    const id = row.dataset.route;
-    const routeAlerts = alertsList.filter((a) => a.routes.includes(id));
-    // A trip modification can outlive a deleted Swiftly Rider Alert.
-    // Only current Rider Alerts trigger the route-list warning icon.
-    const n = routeAlerts.length;
-    let mark = row.querySelector(".rwarn");
-    if (!n) { mark?.remove(); return; }
-    if (!mark) { mark = document.createElement("span"); mark.className = "rwarn"; row.querySelector(".rname").after(mark); }
-    mark.innerHTML = ICON.warn; mark.title = "Service alert";
-    mark.setAttribute("aria-label", mark.title); mark.setAttribute("role", "img");
-  });
-}
 
 // ---------- searching places and addresses (Vermont only) ----------
 // Mapbox Search Box finds places (City Hall, hospitals, schools, businesses) as well as addresses and towns.
