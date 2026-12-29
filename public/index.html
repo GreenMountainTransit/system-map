@@ -1401,10 +1401,11 @@ const canThreeD = () => desktopTools() || sideways(); // a mouse or touchpad is 
 // A little extra for the curious: turn a phone sideways and the map fills the screen in 3D, showing the routes that
 // were chosen in the list; tap any bus to ride along behind it. Turn it back upright to return to the usual map.
 const sideways = () => mobileOS() && innerWidth > innerHeight && innerHeight <= 520;
-let sidewaysCam = null;
+let sidewaysCam = null, mapReady = false;
+map.once("load", () => { mapReady = true; });
 function checkSideways() {
   const on = sideways(); if (on === document.body.classList.contains("sideways")) return;
-  if (on && !map.loaded()) return map.once("load", checkSideways);
+  if (on && !mapReady) return map.once("load", checkSideways); // (only before the map first loads: map.loaded() is also false whenever tiles are loading)
   document.body.classList.toggle("sideways", on);
   map.resize();
   if (on) {
@@ -2491,7 +2492,7 @@ function ensureBusLayer() {
     // Use isStyleLoaded() to wait for the style to be usable.
     if (!map.isStyleLoaded()) return false;
     if (!map.getSource("buses")) {
-      map.addSource("buses", { type: "geojson", data: lastBuses });
+      map.addSource("buses", { type: "geojson", data: shownBuses() });
     }
     // Remove the temporary troubleshooting dots. Only route-number bus badges
     // should be visible, including after route filtering and basemap changes.
@@ -2550,7 +2551,7 @@ map.on("styledata", () => {
 setInterval(() => {
   if (!document.hidden && Object.keys(routes).length && !map.getLayer("buses")) {
     if (ensureBusLayer() && map.getSource("buses")) {
-      map.getSource("buses").setData(lastBuses); syncBusLabel(true);
+      map.getSource("buses").setData(shownBuses()); syncBusLabel(true);
       if (map.getLayer("route-lines")) applyFilters();
     }
   }
@@ -2618,7 +2619,7 @@ function addOverlay() {
     })).catch(() => {}); }
   if (!map.getSource("routes")) map.addSource("routes", { type: "geojson", data: linesData, lineMetrics: true }); // lineMetrics: for the draw-in animation
   if (!map.getSource("stops")) map.addSource("stops", { type: "geojson", data: stopsData });
-  if (!map.getSource("buses")) map.addSource("buses", { type: "geojson", data: lastBuses });
+  if (!map.getSource("buses")) map.addSource("buses", { type: "geojson", data: shownBuses() });
   const sat = basemap.id === "satellite";
   // Local routes draw on top of commuter, Sunday, shopping and Neighborhood Special routes where they overlap.
   const onTop = ["match", ["get", "group"], "local", 1, 0];
@@ -3022,15 +3023,27 @@ function highlight(ids, soft = false) {
 
 // ---------- hover tooltips (mouse only; the same details are in popups and the panel) ----------
 const tip = document.getElementById("tip");
+// Hovering is kept calm: the pointer has to be right on a line, stop or bus (3 px), and rest there briefly before
+// the other routes fade and a tooltip opens, so sweeping the mouse across the map doesn't set everything flashing.
+// The pointer cursor still changes right away, so it's clear what can be clicked.
+const HOVER_MS = 220, UNHOVER_MS = 160;
+const hov = { key: null, timer: 0, f: null, pt: null };
 map.on("mousemove", (e) => {
   if (!map.getLayer("route-lines")) return;
-  const b = 6, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
+  if (e.originalEvent?.buttons) { clearTimeout(hov.timer); return; } // dragging the map
+  const b = 3, box = [[e.point.x - b, e.point.y - b], [e.point.x + b, e.point.y + b]];
   const layers = view === "frequency" && !routeParam ? ["buses", "freq-lines", "freq-low"] : ["buses", "stops", "route-lines"];
   const feats = map.queryRenderedFeatures(box, { layers: layers.filter((id) => map.getLayer(id)) });
-  const f = feats[0];
+  const f = feats[0], p = f?.properties;
   map.getCanvas().style.cursor = f ? "pointer" : "";
-  if (!f) { hideTip(); unhover(); return; }
-  const p = f.properties;
+  const key = !f ? null : f.layer.id === "stops" ? `s|${p.stop_id}` : f.layer.id === "buses" ? `b|${p.id}` : `r|${p.route_id ?? p.routes}`;
+  hov.f = f; hov.pt = e.point;
+  if (key === hov.key) { if (f && !tip.hidden) placeTip(e.point); return; }
+  hov.key = key; clearTimeout(hov.timer);
+  hov.timer = setTimeout(() => (hov.f ? showHover(hov.f, hov.pt) : (hideTip(), unhover())), f ? HOVER_MS : UNHOVER_MS);
+});
+function showHover(f, point) {
+  const e = { point }, p = f.properties;
   if (f.layer.id === "stops") {
     const s = stopsById[p.stop_id];
     const ids = s.routes.filter((id) => visibleRoutes().includes(id));
@@ -3054,15 +3067,17 @@ map.on("mousemove", (e) => {
     highlight([p.route_id]);
     showTip(e.point, `<h3>${chip(r)} ${esc(r.long_name)}</h3>${r.description ? `<p style="margin:0">${esc(r.description)}</p>` : ""}<p class="t-freq" style="margin:4px 0 0">${esc(freqLine(r))}</p>`);
   }
-});
-map.getCanvasContainer().addEventListener("mouseleave", () => { hideTip(); unhover(); });
+}
+map.getCanvasContainer().addEventListener("mouseleave", () => { clearTimeout(hov.timer); hov.key = null; hideTip(); unhover(); });
 // Back to the open stop's routes (or to all routes) when the pointer leaves the hovered one.
 function unhover() { if (openPopup?.isOpen?.()) return; if (openStopId && hlBase) highlight(hlBase, true); else if (!openStopId) highlight([]); }
 function routeTipRow(r, withDesc) {
   return `<div class="t-route">${chip(r)}<div><p><strong>${esc(r.long_name)}</strong></p>${withDesc && r.description ? `<p class="t-desc">${esc(r.description)}</p>` : ""}<p class="t-freq">${esc(freqLine(r))}</p></div></div>`;
 }
 function showTip(pt, html) {
-  tip.innerHTML = html; tip.hidden = false;
+  tip.innerHTML = html; tip.hidden = false; placeTip(pt);
+}
+function placeTip(pt) {
   const W = document.getElementById("wrap").clientWidth, H = document.getElementById("wrap").clientHeight;
   const w = tip.offsetWidth, h = tip.offsetHeight;
   const ox = document.getElementById("map").offsetLeft; // the map sits to the right of the docked panel
@@ -3260,15 +3275,44 @@ window.GMTMapGPS = Object.freeze({
   refresh: () => tick(true)
 });
 
+// Where a bus is drawn on the 2D map: its GPS spot moved onto its route's line, as the 3D bus does. GPS readings
+// often land a little off the street; a reading more than 40 m from every line of its route (a detour, a bus on its
+// way to the garage) is drawn where it was reported. Only the drawing moves: the reported spot is used everywhere else.
+const SNAP_METERS = 40;
+const prepped = new WeakMap(); // route line -> measured line
+function onRouteLine(f, prefer) { // prefer: the line the bus was last drawn on
+  const p = f.properties, c = f.geometry.coordinates;
+  let best = null;
+  for (const lf of linesData?.features || []) {
+    if (lf.properties.route_id !== p.route_id || lf.geometry?.type !== "LineString") continue;
+    let line = prepped.get(lf); if (!line) prepped.set(lf, (line = prepLine(lf.geometry.coordinates)));
+    const pr = projectOnLine(line, c, line === prefer?.line ? prefer.s : undefined);
+    if (!(pr.d <= SNAP_METERS)) continue;
+    // Both directions often share a street: prefer the line that runs the way the bus is heading.
+    const b = bearingOf(pointAt(line, pr.s - 10), pointAt(line, pr.s + 10));
+    const wrongWay = p.heading != null && p.speed !== 0 && Math.abs(((p.heading - b + 540) % 360) - 180) > 100;
+    // Several versions of a route often share the same streets: stay on the one already in use.
+    const score = pr.d + (wrongWay ? 25 : 0) - (line === prefer?.line ? 8 : 0);
+    if (!best || score < best.score) best = { score, line, s: pr.s };
+  }
+  return best ? { c: pointAt(best.line, best.s), line: best.line, s: best.s } : { c: [...c], line: null, s: null };
+}
+// The buses as drawn on the map right now (on their lines, and part way along a glide).
+function shownBuses() {
+  return { type: "FeatureCollection", features: lastBuses.features.map((f) => {
+    const id = String(f.properties.id), c = bus2D.shown.get(id) || bus2D.targets.get(id)?.to;
+    return c ? { ...f, geometry: { ...f.geometry, coordinates: c } } : f;
+  }) };
+}
 // Smooth only the 2D map display between Swiftly GPS updates.
 // Never extrapolate beyond reported coordinates or alter the underlying GPS positions.
-const bus2D = { shown: new Map(), targets: new Map(), raf: 0, lastPaint: 0 };
+const bus2D = { shown: new Map(), shownS: new Map(), targets: new Map(), raf: 0, lastPaint: 0 };
 const BUS_2D_GLIDE_MS = REFRESH_MS - 750;
 const BUS_2D_MAX_JUMP_METERS = 350;
 function stopBus2DAnimation() {
   if (bus2D.raf) cancelAnimationFrame(bus2D.raf);
   bus2D.raf = 0;
-  bus2D.shown.clear();
+  bus2D.shown.clear(); bus2D.shownS.clear();
   bus2D.targets.clear();
   bus2D.lastPaint = 0;
 }
@@ -3287,12 +3331,16 @@ function bus2DFrame(now) {
     const target = bus2D.targets.get(id);
     if (!target) { features.push(f); continue; }
     const fraction = Math.min(1, Math.max(0, (now - target.started) / BUS_2D_GLIDE_MS));
-    // Linear time interpolation: the marker never runs beyond its last actual GPS report.
-    const c = [
+    // Linear time interpolation: the marker never runs beyond its last actual GPS report. Along the route line
+    // when both reports are on the same line (so the bus turns corners), otherwise in a straight line.
+    let c, sNow = fraction >= 1 ? target.s : null;
+    if (target.along) { sNow = target.s0 + (target.s - target.s0) * fraction; c = pointAt(target.line, sNow); }
+    else c = [
       target.from[0] + (target.to[0] - target.from[0]) * fraction,
       target.from[1] + (target.to[1] - target.from[1]) * fraction
     ];
     bus2D.shown.set(id, c);
+    if (sNow != null) bus2D.shownS.set(id, sNow); else bus2D.shownS.delete(id);
     if (fraction < 1) moving = true;
     features.push({ ...f, geometry: { ...f.geometry, coordinates: c } });
   }
@@ -3304,7 +3352,7 @@ function bus2DFrame(now) {
 function syncBusLabel(fromData) { // (fromData: the buses were just drawn at their reported spots, not mid-glide)
   const id = openPopup?._busId; if (!id || !openPopup.isOpen()) return;
   const reported = lastBuses.features.find((f) => String(f.properties.id) === id)?.geometry.coordinates;
-  const c = fromData ? reported : bus2D.shown.get(id) || reported;
+  const c = (fromData ? bus2D.targets.get(id)?.to : bus2D.shown.get(id)) || reported;
   if (c) openPopup.setLngLat(c);
 }
 function updateBus2D(data) {
@@ -3312,30 +3360,34 @@ function updateBus2D(data) {
   const incoming = new Set();
   let moving = false;
   for (const f of data.features) {
-    const id = String(f.properties.id), to = f.geometry.coordinates;
+    const id = String(f.properties.id), old = bus2D.targets.get(id);
+    const snap = onRouteLine(f, old?.line ? { line: old.line, s: bus2D.shownS.get(id) ?? old.s } : null), to = snap.c;
     incoming.add(id);
-    const old = bus2D.targets.get(id);
     const from = bus2D.shown.get(id) || old?.to || to;
+    // Glide along the line if the bus was last drawn on the same line and has moved forward along it.
+    const s0 = old?.line && old.line === snap.line ? bus2D.shownS.get(id) ?? projectOnLine(snap.line, from, old.s).s : null;
+    const along = s0 != null && snap.s - s0 > 1 && snap.s - s0 <= BUS_2D_MAX_JUMP_METERS;
     const changedGps = !old || old.gps !== f.properties.time || meters(old.to, to) > 0.4;
     if (old && !changedGps) {
       // A cache hit is not a new ping: continue the current glide instead of restarting it.
       if (now - old.started < BUS_2D_GLIDE_MS && meters(old.from, old.to) > 1) moving = true;
       continue;
     }
-    const jump = meters(from, to);
+    const jump = along ? snap.s - s0 : meters(from, to);
     const animate = !reduceMotion && changedGps && old &&
       f.properties.service_status !== "leaving_soon" &&
       jump > 1 && jump <= BUS_2D_MAX_JUMP_METERS;
     bus2D.targets.set(id, {
       from: animate ? [...from] : [...to], to: [...to],
+      line: snap.line, s: snap.s, s0, along: animate && along,
       started: now, gps: f.properties.time
     });
-    if (!animate) bus2D.shown.set(id, [...to]);
+    if (!animate) { bus2D.shown.set(id, [...to]); if (snap.s != null) bus2D.shownS.set(id, snap.s); else bus2D.shownS.delete(id); }
     else moving = true;
   }
   for (const id of bus2D.targets.keys()) if (!incoming.has(id)) {
     bus2D.targets.delete(id);
-    bus2D.shown.delete(id);
+    bus2D.shown.delete(id); bus2D.shownS.delete(id);
   }
   if (bus2D.raf) cancelAnimationFrame(bus2D.raf);
   bus2D.raf = 0;
@@ -3350,11 +3402,12 @@ document.addEventListener("visibilitychange", () => {
     if (bus2D.raf) cancelAnimationFrame(bus2D.raf);
     bus2D.raf = 0;
   } else {
-    for (const target of bus2D.targets.values()) {
-      target.from = [...target.to];
+    for (const [id, target] of bus2D.targets) {
+      target.from = [...target.to]; target.along = false;
       target.started = performance.now() - BUS_2D_GLIDE_MS;
+      bus2D.shown.set(id, [...target.to]); if (target.s != null) bus2D.shownS.set(id, target.s);
     }
-    if (map.getSource("buses")) { map.getSource("buses").setData(lastBuses); syncBusLabel(true); }
+    if (map.getSource("buses")) { map.getSource("buses").setData(shownBuses()); syncBusLabel(true); }
   }
 });
 
