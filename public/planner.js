@@ -78,6 +78,12 @@
       const { ymd, dow } = L().shiftYmd(target.ymd, o);
       return { midnight: localMidnight(ymd), ymd, on: L().servicesOn(cal, ymd, dow) };
     });
+    // Stops on a trip where riders can't get on (nb) or off (na): from GTFS pickup_type / drop_off_type 1.
+    const noOnOff = (st) => {
+      const nb = new Set(), na = new Set();
+      st.forEach((x, i) => { if (x[3] & 1) nb.add(i); if (x[3] & 2) na.add(i); });
+      return { ...(nb.size ? { nb } : {}), ...(na.size ? { na } : {}) };
+    };
     const patterns = [], byKey = new Map();
     for (const r of meta.routes) {
       let sched;
@@ -93,7 +99,7 @@
         }
         const sched = trip.st.map((x) => day.midnight + x[1]);
         // times = what the search uses (live when available); sched = the timetable; src/midnight/ymd for live updates.
-        patterns[byKey.get(key)].trips.push({ id: trip.t, headsign: trip.h, times: sched.slice(), sched, src: trip, midnight: day.midnight, ymd: day.ymd, live: false });
+        patterns[byKey.get(key)].trips.push({ id: trip.t, headsign: trip.h, times: sched.slice(), sched, src: trip, midnight: day.midnight, ymd: day.ymd, live: false, ...noOnOff(trip.st) });
       }
     }
     // Stay on board: when a trip ends where the next trip on the same block (same bus) and route begins, within
@@ -114,7 +120,13 @@
           if (!byKey.has(key)) { byKey.set(key, patterns.length); patterns.push({ route: A.p.route, stops: stopsThru, trips: [] }); }
           // At the turnaround stop, the time is when the bus leaves again (boarding there means waiting for that).
           const sched = [...A.t.sched.slice(0, aEnd), ...B.t.sched];
+          // No pickup / no drop-off stops of both halves. At the turnaround, getting off is the first half's last stop
+          // and getting on is the second half's first stop.
+          const nb = new Set([...(A.t.nb || [])].filter((i) => i < aEnd)), na = new Set(A.t.na || []);
+          for (const j of B.t.nb || []) nb.add(aEnd + j);
+          for (const j of B.t.na || []) if (j > 0) na.add(aEnd + j);
           patterns[byKey.get(key)].trips.push({ id: `${A.t.id}+${B.t.id}`, headsign: B.t.headsign, times: sched.slice(), sched, live: false, ymd: A.t.ymd,
+            ...(nb.size ? { nb } : {}), ...(na.size ? { na } : {}),
             parts: [{ t: A.t, n: aEnd, route: A.p.route }, { t: B.t, n: B.t.sched.length, route: B.p.route }], stayAt: aEnd, firstHeadsign: A.t.headsign,
             ...(A.p.route !== B.p.route ? { thenRoute: B.p.route } : {}) });
         }
@@ -187,7 +199,7 @@
         let trip = null, boardPos = -1, boardStop = -1;
         for (let pos = start; pos < p.stops.length; pos++) {
           const s = p.stops[pos]; if (s == null) continue;
-          if (trip && usable(s)) {
+          if (trip && usable(s) && !trip.na?.has(pos)) {
             const arr = trip.times[pos];
             if (arr < bestRide[s] && arr < cutoff) {
               tau[k][s] = arr; bestRide[s] = arr; if (arr < best[s]) best[s] = arr; newly.add(s);
@@ -198,7 +210,7 @@
           const ready = tau[k - 1][s] + (k > 1 && label[k - 1][s]?.kind === "ride" && !n.timedSelf.has(s) ? TRANSFER_BUFFER : 0);
           if (ready < INF && usable(s) && pos < p.stops.length - 1 && (!trip || ready <= trip.times[pos])) {
             let t = null; // the trip that actually leaves soonest (live delays can reorder buses)
-            for (const x of p.trips) { const d = x.times[pos]; if (d >= ready && isFinite(d) && (!t || d < t.times[pos])) t = x; }
+            for (const x of p.trips) { const d = x.times[pos]; if (d >= ready && isFinite(d) && !x.nb?.has(pos) && (!t || d < t.times[pos])) t = x; }
             if (t && t !== trip) { trip = t; boardPos = pos; boardStop = s; }
             // The same next bus, but the bus you're already on also gets here first: stay on it and change here instead.
             // E.g. the 756 runs on to the Downtown Transit Center, so change there to the Route 2 bus rather than catching
@@ -301,10 +313,10 @@
           const earliest=state.ready+(k>1 && state.kind==='ride' && !n.timedSelf.has(s)?TRANSFER_BUFFER:0);
           for (const trip of pattern.trips) {
             const dep=trip.times[pos];
-            if (!Number.isFinite(dep) || dep<earliest || dep>horizon) continue;
+            if (!Number.isFinite(dep) || dep<earliest || dep>horizon || trip.nb?.has(pos)) continue;
             for (let a=pos+1;a<pattern.stops.length;a++) {
               const stop=pattern.stops[a], arr=trip.times[a];
-              if (stop==null || !accessible(stop) || !Number.isFinite(arr) || arr<dep || arr>horizon) continue;
+              if (stop==null || !accessible(stop) || !Number.isFinite(arr) || arr<dep || arr>horizon || trip.na?.has(a)) continue;
               const turns = trip.parts && trip.thenRoute && trip.stayAt != null && pos < trip.stayAt && a > trip.stayAt; // becomes another route
               put(k,{stop,ready:arr,walk:state.walk,chg:state.chg+1+(turns?1:0),prev:state,kind:'ride',pattern:pi,trip,b:pos,a});
             }

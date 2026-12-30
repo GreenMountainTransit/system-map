@@ -352,6 +352,7 @@
         for (let i = 0; i < trip.st.length - 1; i++) { // buses aren't boardable at their final stop
           const sid = trip.st[i][0];
           if (stop && sid !== stop) continue;
+          if (trip.st[i][3] & 1) continue; // drop-off only at this stop (GTFS pickup_type 1)
           const scheduled = day.midnight + trip.st[i][1];
           if (all) { if (scheduled < clock.midnight || scheduled >= clock.midnight + 86400 + 3 * 3600) continue; }
           else if (scheduled < clock.now - 3 * 3600 || scheduled > clock.now + 30 * 3600) continue;
@@ -386,6 +387,7 @@
   async function tempStopTimes(stopId) {
     if (!RELAY) return [];
     const tus = await relayTripUpdates(), out = [];
+    if (status("/v1/trip-updates").state !== "fresh") return out; // (no stale predictions)
     for (const [trip, tu] of tus) for (const u of tu.updates) if (u.stop === stopId && u.time) out.push({ trip, time: u.time });
     return out;
   }
@@ -397,6 +399,7 @@
     vehicles, arrivals, decodeTripUpdates, liveStatus,
     // shared with the trip planner (planner.js): live predictions for EVERY trip and stop, via the relay
     data, localClock, shiftYmd, servicesOn, applyRealtime, serviceDayStart,
-    liveTrips: () => (RELAY ? relayTripUpdates() : Promise.resolve(null)),
+    // Stale predictions (the relay says it couldn't refresh them, or they're over 90 s old) aren't used: scheduled times instead.
+    liveTrips: async () => { if (!RELAY) return null; const t = await relayTripUpdates(); return status("/v1/trip-updates").state === "fresh" ? t : null; },
   };
 })();
