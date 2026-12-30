@@ -53,6 +53,9 @@ const routes = read("routes.txt");
 const trips = read("trips.txt");
 const stops = read("stops.txt");
 const stopTimes = read("stop_times.txt");
+// Frequency-based trips ("every 15 min from 7 to 9") aren't supported: GMT's feed lists every trip by its times.
+// If frequencies.txt ever has rows, say so in the build log.
+try { if (read("frequencies.txt").length) console.warn("WARNING: frequencies.txt has rows. The map only uses the times in stop_times.txt, so those trips will show at their listed times only."); } catch {}
 const shapes = read("shapes.txt", true);
 const calendar = read("calendar.txt", true);
 const calendarDates = read("calendar_dates.txt", true);
@@ -88,7 +91,10 @@ for (const st of stopTimes) {
   const isTimepoint = hasTimepointColumn ? st.timepoint === "1" : t != null;
   if (isTimepoint) timepointStops.add(st.stop_id);
   if (!byTrip.has(st.trip_id)) byTrip.set(st.trip_id, []);
-  byTrip.get(st.trip_id).push([st.stop_id, t, +st.stop_sequence]);
+  // 4th item, only where it applies: 1 = no pickup here (GTFS pickup_type 1), 2 = no drop-off (drop_off_type 1), 3 = neither.
+  // The trip planner won't board or leave a bus there, and stop pages don't list it as a departure.
+  const noBoard = st.pickup_type === "1" ? 1 : 0, noAlight = st.drop_off_type === "1" ? 2 : 0;
+  byTrip.get(st.trip_id).push(noBoard | noAlight ? [st.stop_id, t, +st.stop_sequence, noBoard | noAlight] : [st.stop_id, t, +st.stop_sequence]);
 }
 for (const list of byTrip.values()) {
   list.sort((a, b) => a[2] - b[2]);
