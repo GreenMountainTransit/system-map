@@ -199,6 +199,7 @@
   .te-time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .sp-titles { flex: 1; min-width: 0; } .sp-coords { margin: 1px 0 0; font-size: .75rem; color: var(--faint); font-variant-numeric: tabular-nums; }
   .pl-leave { display: inline-block; margin-right: 8px; font-size: .875rem; font-weight: 700; color: var(--live); }
+  .pl-leave.hurry { color: #a14b06; } /* (4.5:1 or better on the card backgrounds) */
   .pl-nomore .pl-pager-none { margin: 10px 0 2px; } .pl-nomore .pl-pager-none button { background: #fff; }
   .pl-nomore { margin: 10px 0; padding: 10px 12px; border-radius: 4px; background: #fff7e6; border: 1px solid #f0d49a; font-size: .875rem; line-height: 1.45; color: var(--ink); }
   .pl-nomore .pl-nextday { display: block; margin-top: 8px; border: 0; border-radius: 4px; background: var(--gmt); color: #fff; font: inherit; font-weight: 700; padding: 7px 12px; cursor: pointer; }
@@ -5197,6 +5198,8 @@ function planDays() {
     return d.toLocaleDateString("en-US", innerWidth <= 1100 ? { weekday: "long", timeZone: "UTC" } : { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
   });
 }
+// "Leave now" today: also offer a bus that a brisk walk can still catch (see "Hurry" in planner.js).
+const hurryPrefs = (prefs) => ({ ...prefs, hurry: planState.when === "now" && !planState.dayOffset && !planState.paging });
 function planDepart() {
   const off = planState.dayOffset || 0;
   if ((planState.when === "now" && !off) || !planState.time) return off ? GMTPlanner.dayAt(off).midnight + 8 * 3600 : Math.floor(Date.now() / 1000);
@@ -5373,7 +5376,7 @@ async function planTrip(force) {
     const prefs = loadPrefs(), elev = prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null;
     planState.result = planState.when === "by" && planState.time
       ? await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, arriveBy: planDepart(), prefs, dayOffset: planState.dayOffset || 0, elev })
-      : await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, depart: planDepart(), prefs, dayOffset: planState.dayOffset || 0, elev });
+      : await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, depart: planDepart(), prefs: hurryPrefs(prefs), dayOffset: planState.dayOffset || 0, elev });
     planState.alt = null; fetchAlternatives();
     drivingMiles(planState.from.c, planState.to.c).then(() => { const el = document.getElementById("pl-results"); if (el && planState.result) { setPlanResults(el); } });
   } catch (err) { planState.result = { options: [], error: true }; }
@@ -5424,7 +5427,7 @@ async function checkLive() {
     const prefs = loadPrefs(), elev = prefs.bike ? await bikeElevations(planState.from.c, planState.to.c) : null;
     r = planState.when === "by" && planState.time
       ? await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, arriveBy: planDepart(), prefs, dayOffset: 0, elev })
-      : await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, depart: planDepart(), prefs, dayOffset: 0, elev });
+      : await GMTPlanner.plan({ from: planState.from.c, to: planState.to.c, depart: planDepart(), prefs: hurryPrefs(prefs), dayOffset: 0, elev });
   } catch { return; }
   if (view !== "plan" || !planState.result) return;
   planState.result = r;
@@ -5437,7 +5440,7 @@ async function checkLive() {
 }
 // How long a step really takes: a ride by its times; a walk or bike ride by the street directions once they've loaded
 // (the planner's first estimate is a quick straight-line one, which can be well off where streets wind or climb).
-function legSecs(l) { return l.kind === "ride" ? l.arr - l.dep : (walkInfo.get(walkKey(l))?.secs ?? l.secs); }
+function legSecs(l) { return l.kind === "ride" ? l.arr - l.dep : l.hurry ? l.secs : (walkInfo.get(walkKey(l))?.secs ?? l.secs); } // (hurry: the time there is to catch the bus)
 // When to set off and when you'll arrive, from the buses' times and those walking/biking times -- so the trip card,
 // its steps, "Leave in" and the bike note always agree.
 function tripTimes(o) {
@@ -5595,7 +5598,7 @@ function planResultsHtml() {
           .filter(Boolean).map((x) => `<span>${x}</span>`).join("")}</span>
         ${r.prefs?.accessible ? accessNote(o) : ""}
         <span class="pl-badges">@@BADGE@@</span></button><button type="button" class="pl-cshare" data-share="${i}" aria-label="Share this trip">${ICON.share}<span>Share</span></button>${open ? `${bikeBusIntro(o)}<ol class="pl-steps">${stepsHtml(o)}</ol>${bikeClimbHtml(o)}${costHtml(o)}` : ""}</li>`;
-    return { bus: true, arrive: tt.end, depart: tt.start, walk: walkS, rides: o.rides, html };
+    return { bus: true, hurry: !!o.hurry, arrive: tt.end, depart: tt.start, walk: walkS, rides: o.rides, html };
   });
   // Walk / Bike the whole way: arriving at start + travel time (or, for "Arrive by", leaving that long before).
   for (const k of ["walk", "bike"]) {
@@ -5638,7 +5641,7 @@ function planResultsHtml() {
     let leave = "";
     if (e.bus && !planState.dayOffset && isFinite(e.depart)) { // bus trips only: biking or walking, you can leave any time
       const mins = Math.round((e.depart - Date.now() / 1000) / 60);
-      leave = `<span class="pl-leave">${mins <= 0 ? "Leave now" : mins < 90 ? `Leave in ${mins} min` : `Leave at ${clock(e.depart)}`}</span>`;
+      leave = `<span class="pl-leave${e.hurry ? " hurry" : ""}">${e.hurry ? "Hurry: leave now" : mins <= 0 ? "Leave now" : mins < 90 ? `Leave in ${mins} min` : `Leave at ${clock(e.depart)}`}</span>`;
     }
     return e.html.replace("@@BADGE@@", leave + (tag ? `<span class="pl-fast-tag">${tag}</span>` : ""));
   }).join("");
@@ -5754,6 +5757,11 @@ function stepsHtml(o) {
     if (l.kind === "walk" || l.kind === "bike") {
       const info = walkInfo.get(walkKey(l)), bike = l.kind === "bike";
       const up = bike && info?.climb != null ? Math.round((info.climb * 3.281) / 10) * 10 : null;
+      if (l.hurry) { // a bus that a brisk walk can still catch
+        out.push(row("tl-seg", "", "s-walk", `<span class="tl-move">${ICON.walk}Walk quickly, ${dur(l.secs)}${info ? `, ${dist(info.meters)}` : ""}</span>`
+          + `<span class="st-sub">At a usual pace this walk takes about ${dur(info?.secs ?? l.usualSecs)}. If you miss the bus, the next trip is listed below.</span>`));
+        return;
+      }
       out.push(row("tl-seg", "", "s-walk", `<span class="tl-move">${bike ? ICON.bike : ICON.walk}${bike ? "Bike" : "Walk"} ${dur(info?.secs ?? l.secs)}${info ? `, ${dist(info.meters)}${up != null ? `, ${up ? `${up} ft uphill` : "no climbing"}` : ""}` : ""}</span>`
         + (bike ? `<span class="st-sub">Bike paths, bike lanes and quieter streets where available${i === 0 ? ". GMT buses have space for two bikes on the front rack." : ""}</span>` : "")));
       return;

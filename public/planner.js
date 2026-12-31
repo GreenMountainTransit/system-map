@@ -25,6 +25,8 @@
   const DIRECT_WALK_M = 1600;     // also offer "just walk" if it's under about 20 minutes
   const BIKE_MPS = 4.2;           // cycling speed, about 9.5 mph
   const BIKE_ACCESS_M = 3200;     // bike-friendly mode: cycle up to ~2 miles to the first stop / from the last stop
+  const HURRY_SECS = 120;         // "Leave now": also offer a bus missed by up to 2 minutes at the usual walking pace...
+  const HURRY_PACE = 0.6;         // ...if a walk 40% quicker than the usual estimate makes it (a brisk 3.5 mph on direct streets)
   const BIKE_SHORT_M = 1000;      // ...but look for trips with a short ride (~5 min) to and from the bus too
 
   const L = () => globalThis.GMTLive;
@@ -646,6 +648,26 @@
       const FAR = 60 * 60;
       if (arriveBy) { const last = Math.max(...result.options.map((o) => o.arrive)); result.options = result.options.filter((o) => o.arrive >= last - FAR); }
       else { const first = Math.min(...result.options.map((o) => o.depart)); result.options = result.options.filter((o) => o.depart <= first + FAR); }
+    }
+    // Hurry ("Leave now" only): a bus you'd miss by a minute or two at the usual walking pace, if a brisk walk to the
+    // first stop makes it and it gets there sooner than every trip above. The page marks it "Hurry: leave now".
+    // Not for wheelchair or bike trips, or Least walking.
+    if (prefs.hurry && !arriveBy && !prefs.bike && !prefs.accessible && prefs.sort !== "walk") {
+      const early = [], seen = new Set();
+      collect(n, from, to, depart - HURRY_SECS, { ...opt, preferWalking: false }, early, seen);
+      const soonest = Math.min(...result.options.map((o) => o.arrive));
+      const pick = finish(early, from, to).options.filter((o) => {
+        const w = o.legs[0], ride = o.legs[1];
+        if (o.depart >= depart || w?.kind !== "walk" || ride?.kind !== "ride") return false;
+        const left = ride.dep - depart; // seconds from now until that bus leaves
+        return left >= 60 && left >= w.secs * HURRY_PACE && o.arrive < soonest && o.arrive - depart < walkSecs(meters(from, to)); // (and quicker than walking the whole way)
+      }).sort((a, b) => a.arrive - b.arrive)[0];
+      if (pick) {
+        const w = pick.legs[0];
+        pick.legs[0] = { ...w, secs: pick.legs[1].dep - depart, usualSecs: w.secs, hurry: true };
+        pick.hurry = true; pick.depart = depart;
+        result.options.unshift(pick);
+      }
     }
     // No bus trips left on this day: find the next day with service for this trip, and its first departure, so the
     // page can say so plainly ("Buses run again tomorrow (Monday) from 5:42 AM") instead of mixing days.
