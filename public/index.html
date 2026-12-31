@@ -3435,7 +3435,10 @@ async function refreshBuses() {
   if (!liveReady) { setBusStatus(PREVIEW ? "Preview: scheduled times from the test schedule (no live buses)." : "Live buses aren’t connected yet. Showing scheduled times."); return; }
   try {
     const data = await GMTLive.vehicles();
+    const m = data.meta || {};
+    debugInfo.buses = `${m.feed?.state || "?"}${m.feed?.ageSeconds != null ? `, ${m.feed.ageSeconds}s old` : ""}, ${m.reported ?? "?"} reported, ${m.shown ?? "?"} kept`;
     data.features = data.features.filter((f) => routes[f.properties.route_id]);
+    if (debugOn) debugInfo.buses += `, ${data.features.length} on GMT routes`;
     // GTFS trip_headsign is authoritative for live bus destinations. Swiftly's
     // vehicle headsign is only a fallback if the published trip cannot be matched.
     const headsignByRoute = new Map(await Promise.all(
@@ -3463,6 +3466,7 @@ async function refreshBuses() {
     }
     lastBuses = data;
     updateBus2D(data);
+    if (debugOn) renderDebug();
     if (followState) followBus();
     const n = visibleRoutes().reduce((sum, id) => sum + (liveCounts[id] || 0), 0);
     if (status) {
@@ -3490,7 +3494,7 @@ async function refreshBuses() {
     if (status) {
       setBusStatus("Live bus locations are unavailable. Scheduled times still work.", true);
     }
-    console.warn("GMT live vehicle update failed:", e);
+    noteError("live buses", e); // (shown in the ?debug=1 box)
   }
 }
 
@@ -4543,6 +4547,7 @@ function renderDebug() {
   el.textContent = [
     `relay: ${relayReady ? "on" : "off"}${debugInfo.relayErr ? " ∙ error: " + debugInfo.relayErr : ""}`,
     `buses on map: ${lastBuses.features.length}`,
+    `bus feed: ${debugInfo.buses || "not loaded yet"}`,
     `today (Vermont): ${ymdToday()}`,
     `detours from Swiftly: ${debugInfo.detoursIn} ∙ running today: ${debugInfo.detoursToday} ∙ shapes drawn: ${debugInfo.drawn}`,
     `alerts: ${debugInfo.alerts}`,
